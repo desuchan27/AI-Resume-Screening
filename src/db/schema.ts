@@ -24,7 +24,9 @@ export const userRoleEnum = pgEnum("user_role", ["ADMIN", "SUPERADMIN"]);
 
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
-  name: text("name").notNull(),
+  firstName: text("firstName").notNull(),
+  middleInitial: text("middle_initial"),
+  lastName: text("last_name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
