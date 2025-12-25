@@ -12,18 +12,21 @@ export default async function LoginPage() {
   });
 
   if (session) {
-    redirect("/admin");
+    redirect("/");
   }
 
-  const superAdmins = await db.select().from(user).where(eq(user.role, "SUPERADMIN"));
+  const superAdmins = await db
+    .select()
+    .from(user)
+    .where(eq(user.role, "SUPERADMIN"));
 
   if (superAdmins.length === 0) {
-    redirect("/getting-started")
+    redirect("/getting-started");
   }
-  
+
   return (
     <div className="w-full md:max-w-2xl xl:max-w-7xl mx-auto flex flex-col gap-[1rem] md:py-[2rem]">
       <LoginForm />
     </div>
-  )
+  );
 }
