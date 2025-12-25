@@ -79,16 +79,38 @@ export const jobPosting = pgTable("job_posting", {
   title: text("title").notNull(),
   description: text("description").notNull(), 
   
-  // Based on "Job Details" UI: Separate lists for Human and AI
-  qualifications: jsonb("qualifications").$type<string[]>().notNull(), // The bullet points
-  mandatoryCriteria: jsonb("mandatory_criteria").$type<string[]>().notNull(), // AI Mandatory tags
-  softSkills: jsonb("soft_skills").$type<string[]>().notNull(), // AI Soft skill tags
-  
   status: jobStatusEnum("status").default("DRAFT").notNull(),
   postedAt: timestamp("posted_at"), 
   deadline: timestamp("deadline"),  
 
   createdBy: text("created_by").references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+// QUALIFICATIONS: The bullet points for human-readable job qualifications
+export const jobQualifications = pgTable("job_qualifications", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  qualification: text("qualification").notNull(), // e.g., "Graduate of Bachelor of Science in Medical Technology"
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+// MANDATORY CRITERIA: AI screening mandatory tags
+export const mandatoryCriteria = pgTable("mandatory_criteria", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  criteria: text("criteria").notNull(), // e.g., "[Education] B.S. Medical Technology"
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+// SOFT SKILLS: AI screening soft skill tags
+export const softSkills = pgTable("soft_skills", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  skill: text("skill").notNull(), // e.g., "[Skill] Computer Literate"
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
@@ -153,11 +175,35 @@ export const aiAnalysis = pgTable("ai_analysis", {
 // --- RELATIONS ---
 
 export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
+  qualifications: many(jobQualifications),
+  mandatoryCriteria: many(mandatoryCriteria),
+  softSkills: many(softSkills),
   requirements: many(jobRequirement),
   applications: many(jobApplication),
   creator: one(user, {
     fields: [jobPosting.createdBy],
     references: [user.id],
+  }),
+}));
+
+export const jobQualificationsRelations = relations(jobQualifications, ({ one }) => ({
+  posting: one(jobPosting, {
+    fields: [jobQualifications.jobPostingId],
+    references: [jobPosting.id],
+  }),
+}));
+
+export const mandatoryCriteriaRelations = relations(mandatoryCriteria, ({ one }) => ({
+  posting: one(jobPosting, {
+    fields: [mandatoryCriteria.jobPostingId],
+    references: [jobPosting.id],
+  }),
+}));
+
+export const softSkillsRelations = relations(softSkills, ({ one }) => ({
+  posting: one(jobPosting, {
+    fields: [softSkills.jobPostingId],
+    references: [jobPosting.id],
   }),
 }));
 
@@ -205,13 +251,19 @@ export const schema = {
   session,
   verification,
   
-  jobPosting,  
+  jobPosting,
+  jobQualifications,
+  mandatoryCriteria,
+  softSkills,
   jobRequirement,
   jobApplication,
   applicationAttachment,
   aiAnalysis,
 
   jobPostingRelations,
+  jobQualificationsRelations,
+  mandatoryCriteriaRelations,
+  softSkillsRelations,
   jobRequirementRelations,
   jobApplicationRelations,
   applicationAttachmentRelations,
