@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
 import { jobPosting, jobQualifications, mandatoryCriteria, softSkills } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
+import { generateSlug, generateUniqueSlug } from "@/lib/utils";
 
 export const createJob = async (
   title: string,
@@ -28,17 +29,29 @@ export const createJob = async (
 
     // Use transaction to ensure all-or-nothing operation
     const result = await db.transaction(async (tx) => {
-      // 1. Create job posting
+      // 1. Generate unique slug from title
+      const baseSlug = generateSlug(title);
+      
+      // Check for existing slugs with similar pattern
+      const existingJobs = await tx
+        .select({ slug: jobPosting.slug })
+        .from(jobPosting)
+        .where(like(jobPosting.slug, `${baseSlug}%`));
+      
+      const existingSlugs = existingJobs.map(job => job.slug);
+      const uniqueSlug = generateUniqueSlug(baseSlug, existingSlugs);
+
+      // 2. Create job posting
       const jobId = crypto.randomUUID();
       const [newJob] = await tx
         .insert(jobPosting)
         .values({
           id: jobId,
           title,
+          slug: uniqueSlug,
           description,
           status,
           deadline,
-          postedAt: status === "ACTIVE" ? new Date() : null,
           createdBy: session.user.id,
         })
         .returning();
@@ -117,21 +130,66 @@ export const updateJob = async (
       throw new Error("Unauthorized: Only admins can update job postings");
     }
 
-    // Update postedAt if status is changing to ACTIVE
-    const updateData = {
-      ...data,
-      postedAt: data.status === "ACTIVE" ? new Date() : undefined,
-    };
+    // Use transaction to ensure all-or-nothing operation
+    const updatedJob = await db.transaction(async (tx) => {
+      // 1. Update job posting
+      const [job] = await tx
+        .update(jobPosting)
+        .set({
+          ...data,
+          status: data.status,
+        })
+        .where(eq(jobPosting.id, jobId))
+        .returning();
 
-    const [updatedJob] = await db
-      .update(jobPosting)
-      .set(updateData)
-      .where(eq(jobPosting.id, jobId))
-      .returning();
+      if (!job) {
+        throw new Error("Job posting not found");
+      }
 
-    if (!updatedJob) {
-      throw new Error("Job posting not found");
-    }
+      // 2. Update qualifications
+      if (data.qualifications) {
+        await tx.delete(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId));
+        if (data.qualifications.length > 0) {
+          await tx.insert(jobQualifications).values(
+            data.qualifications.map((qual) => ({
+              id: crypto.randomUUID(),
+              jobPostingId: jobId,
+              qualification: qual,
+            }))
+          );
+        }
+      }
+
+      // 3. Update mandatory criteria
+      if (data.mandatoryCriteria) {
+        await tx.delete(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId));
+        if (data.mandatoryCriteria.length > 0) {
+          await tx.insert(mandatoryCriteria).values(
+            data.mandatoryCriteria.map((criteria) => ({
+              id: crypto.randomUUID(),
+              jobPostingId: jobId,
+              criteria: criteria,
+            }))
+          );
+        }
+      }
+
+      // 4. Update soft skills
+      if (data.softSkills) {
+        await tx.delete(softSkills).where(eq(softSkills.jobPostingId, jobId));
+        if (data.softSkills.length > 0) {
+          await tx.insert(softSkills).values(
+            data.softSkills.map((skill) => ({
+              id: crypto.randomUUID(),
+              jobPostingId: jobId,
+              skill: skill,
+            }))
+          );
+        }
+      }
+
+      return job;
+    });
 
     return { success: true, job: updatedJob };
   } catch (error) {
@@ -142,6 +200,58 @@ export const updateJob = async (
         error instanceof Error
           ? error.message
           : "Failed to update job posting. Please try again.",
+    };
+  }
+};
+
+export const getJobBySlug = async (slug: string) => {
+  try {
+    // Get job posting by slug
+    const [job] = await db
+      .select()
+      .from(jobPosting)
+      .where(eq(jobPosting.slug, slug))
+      .limit(1);
+
+    if (!job) {
+      return { success: false, message: "Job not found" };
+    }
+
+    // Get qualifications
+    const qualifications = await db
+      .select()
+      .from(jobQualifications)
+      .where(eq(jobQualifications.jobPostingId, job.id));
+
+    // Get mandatory criteria
+    const criteria = await db
+      .select()
+      .from(mandatoryCriteria)
+      .where(eq(mandatoryCriteria.jobPostingId, job.id));
+
+    // Get soft skills
+    const skills = await db
+      .select()
+      .from(softSkills)
+      .where(eq(softSkills.jobPostingId, job.id));
+
+    return {
+      success: true,
+      job: {
+        ...job,
+        qualifications: qualifications.map(q => q.qualification),
+        mandatoryCriteria: criteria.map(c => c.criteria),
+        softSkills: skills.map(s => s.skill),
+      },
+    };
+  } catch (error) {
+    console.error("Error fetching job:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to fetch job posting. Please try again.",
     };
   }
 };
