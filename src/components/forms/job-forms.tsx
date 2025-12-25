@@ -1,7 +1,7 @@
 "use client";
 
 import { createJob } from "@/server/job";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
 import {
@@ -36,6 +36,37 @@ export function NewJobForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  // Track if form has any data (unsaved changes)
+  useEffect(() => {
+    const hasData =
+      formData.title.trim() !== "" ||
+      formData.description.trim() !== "" ||
+      formData.qualifications.length > 0 ||
+      formData.mandatoryCriteria.length > 0 ||
+      formData.softSkills.length > 0 ||
+      formData.deadline !== "";
+
+    setHasUnsavedChanges(hasData && !success);
+  }, [formData, success]);
+
+  // Warn user before leaving page with unsaved changes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = ""; // Chrome requires returnValue to be set
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [hasUnsavedChanges]);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -135,6 +166,54 @@ export function NewJobForm() {
     }));
   };
 
+  // Edit state for mandatory criteria tags
+  const [editingCriteriaIndex, setEditingCriteriaIndex] = useState<
+    number | null
+  >(null);
+  const [editingCriteriaValue, setEditingCriteriaValue] = useState("");
+
+  const handleEditCriteria = (index: number) => {
+    setEditingCriteriaIndex(index);
+    setEditingCriteriaValue(formData.mandatoryCriteria[index]);
+  };
+
+  const handleSaveCriteria = () => {
+    if (editingCriteriaValue.trim() && editingCriteriaIndex !== null) {
+      setFormData((prev) => ({
+        ...prev,
+        mandatoryCriteria: prev.mandatoryCriteria.map((c, i) =>
+          i === editingCriteriaIndex ? editingCriteriaValue.trim() : c
+        ),
+      }));
+    }
+    setEditingCriteriaIndex(null);
+    setEditingCriteriaValue("");
+  };
+
+  // Edit state for soft skills tags
+  const [editingSkillIndex, setEditingSkillIndex] = useState<number | null>(
+    null
+  );
+  const [editingSkillValue, setEditingSkillValue] = useState("");
+
+  const handleEditSkill = (index: number) => {
+    setEditingSkillIndex(index);
+    setEditingSkillValue(formData.softSkills[index]);
+  };
+
+  const handleSaveSkill = () => {
+    if (editingSkillValue.trim() && editingSkillIndex !== null) {
+      setFormData((prev) => ({
+        ...prev,
+        softSkills: prev.softSkills.map((s, i) =>
+          i === editingSkillIndex ? editingSkillValue.trim() : s
+        ),
+      }));
+    }
+    setEditingSkillIndex(null);
+    setEditingSkillValue("");
+  };
+
   const handleSyncWithAI = () => {
     console.log("Syncing with AI! 🤖✨");
   };
@@ -147,6 +226,66 @@ export function NewJobForm() {
     formData.qualifications.length > 0 &&
     formData.mandatoryCriteria.length > 0 &&
     formData.softSkills.length > 0;
+
+  const handleSaveAsDraft = async () => {
+    setError("");
+    setSuccess(false);
+    setLoading(true);
+
+    const {
+      title,
+      description,
+      qualifications,
+      mandatoryCriteria,
+      softSkills,
+      deadline,
+    } = formData;
+
+    // For draft, only title is required
+    if (!title.trim()) {
+      setError("Job title is required to save as draft");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const result = await createJob(
+        title,
+        description || "Draft - No description yet",
+        qualifications,
+        mandatoryCriteria,
+        softSkills,
+        deadline ? new Date(deadline) : null,
+        "DRAFT" // Force status to DRAFT
+      );
+
+      if (result.success) {
+        setSuccess(true);
+        setSuccessMessage("Draft saved successfully! Redirecting...");
+        setHasUnsavedChanges(false); // Clear unsaved changes flag
+        // Reset form
+        setFormData({
+          title: "",
+          description: "",
+          qualifications: [],
+          mandatoryCriteria: [],
+          softSkills: [],
+          status: "DRAFT",
+          deadline: "",
+        });
+        // Redirect to jobs page after short delay
+        setTimeout(() => {
+          window.location.href = "/";
+        }, 1500);
+      } else {
+        setError(result.message || "Failed to save draft");
+      }
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Something went wrong");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -190,6 +329,7 @@ export function NewJobForm() {
 
       if (result.success) {
         setSuccess(true);
+        setSuccessMessage("Job posted successfully! Redirecting...");
         // Reset form
         setFormData({
           title: "",
@@ -220,7 +360,7 @@ export function NewJobForm() {
       {success && (
         <div className="px-4 py-3 rounded-lg bg-green-50 border border-green-200">
           <p className="text-[0.875rem] text-green-800 font-medium">
-            ✓ Job posted successfully! Redirecting...
+            ✓ {successMessage}
           </p>
         </div>
       )}
@@ -413,14 +553,39 @@ export function NewJobForm() {
               <div className="flex flex-col gap-[1rem]">
                 {/* Tags Display */}
                 <div className="flex flex-wrap gap-[0.5rem]">
-                  {formData.mandatoryCriteria.map((criteria, index) => (
-                    <Tag
-                      key={index}
-                      onRemove={() => handleRemoveMandatoryCriteria(index)}
-                    >
-                      {criteria}
-                    </Tag>
-                  ))}
+                  {formData.mandatoryCriteria.map((criteria, index) =>
+                    editingCriteriaIndex === index ? (
+                      <div
+                        key={index}
+                        className="inline-flex items-center gap-[0.5rem]"
+                      >
+                        <input
+                          type="text"
+                          value={editingCriteriaValue}
+                          onChange={(e) =>
+                            setEditingCriteriaValue(e.target.value)
+                          }
+                          onKeyPress={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSaveCriteria();
+                            }
+                          }}
+                          onBlur={handleSaveCriteria}
+                          className="px-3 py-1.5 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                          autoFocus
+                        />
+                      </div>
+                    ) : (
+                      <Tag
+                        key={index}
+                        onClick={() => handleEditCriteria(index)}
+                        onRemove={() => handleRemoveMandatoryCriteria(index)}
+                      >
+                        {criteria}
+                      </Tag>
+                    )
+                  )}
                 </div>
 
                 {/* Add Input */}
@@ -440,7 +605,7 @@ export function NewJobForm() {
                   />
                   <Button
                     type="button"
-                    variant="primary"
+                    variant="outlined"
                     onClick={handleAddMandatoryCriteria}
                     rightIcon={<Plus className="w-4 h-4" />}
                   >
@@ -461,14 +626,37 @@ export function NewJobForm() {
               <div className="flex flex-col gap-[1rem]">
                 {/* Tags Display */}
                 <div className="flex flex-wrap gap-[0.5rem]">
-                  {formData.softSkills.map((skill, index) => (
-                    <Tag
-                      key={index}
-                      onRemove={() => handleRemoveSoftSkill(index)}
-                    >
-                      {skill}
-                    </Tag>
-                  ))}
+                  {formData.softSkills.map((skill, index) =>
+                    editingSkillIndex === index ? (
+                      <div
+                        key={index}
+                        className="inline-flex items-center gap-[0.5rem]"
+                      >
+                        <input
+                          type="text"
+                          value={editingSkillValue}
+                          onChange={(e) => setEditingSkillValue(e.target.value)}
+                          onKeyPress={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSaveSkill();
+                            }
+                          }}
+                          onBlur={handleSaveSkill}
+                          className="px-3 py-1.5 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                          autoFocus
+                        />
+                      </div>
+                    ) : (
+                      <Tag
+                        key={index}
+                        onClick={() => handleEditSkill(index)}
+                        onRemove={() => handleRemoveSoftSkill(index)}
+                      >
+                        {skill}
+                      </Tag>
+                    )
+                  )}
                 </div>
 
                 {/* Add Input */}
@@ -488,7 +676,7 @@ export function NewJobForm() {
                   />
                   <Button
                     type="button"
-                    variant="primary"
+                    variant="outlined"
                     onClick={handleAddSoftSkill}
                     rightIcon={<Plus className="w-4 h-4" />}
                   >
@@ -520,14 +708,24 @@ export function NewJobForm() {
             </p>
           </div>
         </div>
-        <Button
-          variant="accent"
-          type="submit"
-          disabled={!isFormValid}
-          rightIcon={<ArrowRight className="w-4 h-4" />}
-        >
-          Post Job
-        </Button>
+        <div className="flex gap-[0.5rem]">
+          <Button
+            variant="outlined"
+            type="button"
+            onClick={handleSaveAsDraft}
+            disabled={!formData.title.trim() || loading}
+          >
+            Save as Draft
+          </Button>
+          <Button
+            variant="accent"
+            type="submit"
+            disabled={!isFormValid || loading}
+            rightIcon={<ArrowRight className="w-4 h-4" />}
+          >
+            Submit
+          </Button>
+        </div>
       </div>
     </form>
   );
