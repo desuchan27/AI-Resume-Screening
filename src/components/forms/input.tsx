@@ -70,19 +70,16 @@ export const Input = forwardRef<
             className={baseClasses}
           />
         ) : type === "date" ? (
-          <div className="relative">
-            <input
-              ref={ref as React.Ref<HTMLInputElement>}
-              type="date"
-              id={inputId}
-              name={name}
-              placeholder={placeholder}
-              value={value}
-              onChange={onChange}
-              className={`${baseClasses} pr-10`}
-            />
-            <CalendarIcon className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 pointer-events-none" />
-          </div>
+          <input
+            ref={ref as React.Ref<HTMLInputElement>}
+            type="date"
+            id={inputId}
+            name={name}
+            placeholder={placeholder}
+            value={value}
+            onChange={onChange}
+            className={baseClasses}
+          />
         ) : leftIcon ? (
           <div className="relative">
             <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
