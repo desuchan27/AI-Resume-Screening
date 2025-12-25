@@ -12,5 +12,8 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-    matcher: ["/admin"], // Specify the routes the middleware applies to
+    matcher: [
+        "/admin/:path*", // Protect /admin and all sub-routes
+        "/((?!login|getting-started|reset-password|api|_next/static|_next/image|favicon.ico).*)", // Protect all routes except login, getting-started, reset-password, and Next.js internals
+    ],
 };
