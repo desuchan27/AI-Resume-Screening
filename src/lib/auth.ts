@@ -18,7 +18,16 @@ export const auth = betterAuth({
       role: {
         type: "string",
         input: false,
-      }
+      },
+      firstName: {
+        type: "string",
+      },
+      middleInitial: {
+        type: "string",
+      },
+      lastName: {
+        type: "string",
+      },
     }
   },
   plugins: [nextCookies()],
