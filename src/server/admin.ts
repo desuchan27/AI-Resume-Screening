@@ -9,12 +9,12 @@ import { auth } from "@/lib/auth";
 import { eq } from "drizzle-orm";
 
 export const createAdmin = async (
-  email: "",
+  email: string,
   password: string,
   firstName: string,
   middleInitial: string,
   lastName: string,
-  role: "SUPERADMIN" | "ADMIN"
+  // role: "SUPERADMIN" | "ADMIN"
 ) => {
   try {
     // check for existing superadmins
@@ -24,7 +24,7 @@ export const createAdmin = async (
       .where(eq(user.role, "SUPERADMIN"));
 
     // if none exists then create new superadmin
-    if (superAdmins.length === 0 && role === "SUPERADMIN") {
+    if (superAdmins.length === 0) {
       await auth.api.signUpEmail({
         body: {
           email,
