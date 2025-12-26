@@ -77,10 +77,10 @@ export const verification = pgTable("verification", {
 export const jobPosting = pgTable("job_posting", {
   id: text("id").primaryKey(),
   title: text("title").notNull(),
+  slug: text("slug").notNull().unique(), // URL-friendly version of title
   description: text("description").notNull(), 
   
   status: jobStatusEnum("status").default("DRAFT").notNull(),
-  postedAt: timestamp("posted_at"), 
   deadline: timestamp("deadline"),  
 
   createdBy: text("created_by").references(() => user.id, { onDelete: "cascade" }),

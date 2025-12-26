@@ -8,16 +8,21 @@ type InputProps = {
   isMandatory?: boolean;
   type?: "text" | "email" | "password" | "date";
   variant?: "default" | "textarea";
+  size?: "sm" | "md" | "lg";
   placeholder?: string;
   value?: string;
   onChange?: (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => void;
+  onKeyDown?: (
+    e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => void;
   name?: string;
   id?: string;
   rows?: number;
   className?: string;
   leftIcon?: React.ReactNode;
+  autoFocus?: boolean;
 };
 
 export const Input = forwardRef<
@@ -30,19 +35,28 @@ export const Input = forwardRef<
       isMandatory = false,
       type = "text",
       variant = "default",
+      size = "md",
       placeholder,
       value,
       onChange,
+      onKeyDown,
       name,
       id,
       rows = 4,
       className = "",
       leftIcon,
+      autoFocus = false,
     },
     ref
   ) => {
-    const baseClasses =
-      "w-full px-[1rem] py-[0.5rem] border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all";
+    // Size variants to match button sizes
+    const sizeClasses = {
+      sm: "px-3 py-1.5 text-sm",
+      md: "px-[1rem] py-[0.5rem] text-base",
+      lg: "px-6 py-3 text-lg",
+    };
+
+    const baseClasses = `w-full ${sizeClasses[size]} border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all`;
 
     const inputId = id || name;
 
@@ -66,7 +80,9 @@ export const Input = forwardRef<
             placeholder={placeholder}
             value={value}
             onChange={onChange}
+            onKeyDown={onKeyDown}
             rows={rows}
+            autoFocus={autoFocus}
             className={baseClasses}
           />
         ) : type === "date" ? (
@@ -78,6 +94,8 @@ export const Input = forwardRef<
             placeholder={placeholder}
             value={value}
             onChange={onChange}
+            onKeyDown={onKeyDown}
+            autoFocus={autoFocus}
             className={baseClasses}
           />
         ) : leftIcon ? (
@@ -93,6 +111,8 @@ export const Input = forwardRef<
               placeholder={placeholder}
               value={value}
               onChange={onChange}
+              onKeyDown={onKeyDown}
+              autoFocus={autoFocus}
               className={`${baseClasses} pl-10`}
             />
           </div>
@@ -105,6 +125,8 @@ export const Input = forwardRef<
             placeholder={placeholder}
             value={value}
             onChange={onChange}
+            onKeyDown={onKeyDown}
+            autoFocus={autoFocus}
             className={baseClasses}
           />
         )}
