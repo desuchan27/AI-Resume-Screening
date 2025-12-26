@@ -14,13 +14,16 @@ import {
   ArrowRight,
   X,
   PlusIcon,
+  Table,
 } from "lucide-react";
 import {
   TableBody,
   TableContainer,
   TableHeader,
-} from "../container/table-container";
-import { Tag } from "../ui/tag";
+} from "@/components/container/table-container";
+import { Tag } from "@/components/ui/tag";
+import { StatusDropdown } from "@/components/ui/status-dropdown";
+import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import Separator from "../layout/separator";
 import { Switch } from "../buttons/switch";
 
@@ -574,7 +577,7 @@ export function NewJobForm() {
                             }
                           }}
                           onBlur={handleSaveCriteria}
-                          className="px-3 py-1.5 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                          className="border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
                           autoFocus
                         />
                       </div>
@@ -734,21 +737,38 @@ export function NewJobForm() {
 }
 
 import { getJobBySlug, updateJob } from "@/server/job";
-import { useParams } from "next/navigation";
 
-export function Qualifications() {
-  // Keeping name as requested, though functionality is broader
-  const params = useParams();
-  const slug = params?.slug as string;
+type JobDetailsEditorProps = {
+  slug: string;
+};
 
+export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
   const [job, setJob] = useState<any>(null);
+  const [title, setTitle] = useState<string>("");
+  const [description, setDescription] = useState<string>("");
   const [qualifications, setQualifications] = useState<string[]>([]);
   const [mandatoryCriteria, setMandatoryCriteria] = useState<string[]>([]);
   const [softSkills, setSoftSkills] = useState<string[]>([]);
+  const [deadline, setDeadline] = useState<string>("");
+  const [status, setStatus] = useState<"DRAFT" | "ACTIVE" | "CLOSED">("DRAFT");
 
   const [loading, setLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
-  // const [isUpdating, setIsUpdating] = useState(false); // Can be used for global loading state
+  const [successMessage, setSuccessMessage] = useState("");
+  const [hasChanges, setHasChanges] = useState(false);
+
+  // Confirmation modal for closing job
+  const [showCloseConfirmation, setShowCloseConfirmation] = useState(false);
+  const [closeConfirmationSlug, setCloseConfirmationSlug] = useState("");
+  const [pendingStatus, setPendingStatus] = useState<
+    "DRAFT" | "ACTIVE" | "CLOSED" | null
+  >(null);
+
+  // Confirmation modal for deleting job
+  const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+  const [deleteConfirmationSlug, setDeleteConfirmationSlug] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Fetch job data
   useEffect(() => {
@@ -758,9 +778,22 @@ export function Qualifications() {
         const result = await getJobBySlug(slug);
         if (result.success && result.job) {
           setJob(result.job);
+          setTitle(result.job.title || "");
+          setDescription(result.job.description || "");
           setQualifications(result.job.qualifications || []);
           setMandatoryCriteria(result.job.mandatoryCriteria || []);
           setSoftSkills(result.job.softSkills || []);
+          // Filter out ARCHIVED status, default to DRAFT
+          const jobStatus =
+            result.job.status === "ARCHIVED"
+              ? "DRAFT"
+              : result.job.status || "DRAFT";
+          setStatus(jobStatus as "DRAFT" | "ACTIVE" | "CLOSED");
+          setDeadline(
+            result.job.deadline
+              ? new Date(result.job.deadline).toISOString().split("T")[0]
+              : ""
+          );
         } else {
           setError(result.message || "Failed to load job");
         }
@@ -774,400 +807,792 @@ export function Qualifications() {
     fetchJob();
   }, [slug]);
 
-  // Generic Update Handler
-  const updateField = async (
-    field: "qualifications" | "mandatoryCriteria" | "softSkills",
-    newValue: string[]
-  ) => {
+  // Track changes
+  useEffect(() => {
     if (!job) return;
-    try {
-      // Optimistic update
-      if (field === "qualifications") setQualifications(newValue);
-      if (field === "mandatoryCriteria") setMandatoryCriteria(newValue);
-      if (field === "softSkills") setSoftSkills(newValue);
+    const originalDeadline = job.deadline
+      ? new Date(job.deadline).toISOString().split("T")[0]
+      : "";
 
+    const changed =
+      title !== (job.title || "") ||
+      description !== (job.description || "") ||
+      JSON.stringify(qualifications) !== JSON.stringify(job.qualifications) ||
+      JSON.stringify(mandatoryCriteria) !==
+        JSON.stringify(job.mandatoryCriteria) ||
+      JSON.stringify(softSkills) !== JSON.stringify(job.softSkills) ||
+      deadline !== originalDeadline ||
+      status !== (job.status || "DRAFT");
+
+    setHasChanges(changed);
+  }, [
+    title,
+    description,
+    qualifications,
+    mandatoryCriteria,
+    softSkills,
+    deadline,
+    status,
+    job,
+  ]);
+
+  // Save all changes
+  const handleSave = async () => {
+    if (!job || !hasChanges) return;
+
+    setIsSaving(true);
+    setError("");
+    setSuccessMessage("");
+
+    try {
       const result = await updateJob(job.id, {
-        [field]: newValue,
+        title,
+        description,
+        qualifications,
+        mandatoryCriteria,
+        softSkills,
+        deadline: deadline ? new Date(deadline) : null,
+        status,
       });
 
-      if (!result.success) {
-        // Revert on failure (simplified, ideally would re-fetch)
-        setError(result.message || `Failed to update ${field}`);
+      if (result.success) {
+        setSuccessMessage("Changes saved successfully!");
+        setJob(result.job);
+        setHasChanges(false);
+        setTimeout(() => setSuccessMessage(""), 3000);
+      } else {
+        setError(result.message || "Failed to save changes");
       }
     } catch (err) {
-      setError("Failed to save changes");
+      setError("An error occurred while saving");
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  // --- UI Helpers ---
+  // Cancel changes with confirmation
+  const handleCancel = () => {
+    if (!hasChanges) return;
 
-  // Reusable List/Tag Editor Logic could be extracted, but keeping inline for simplicity/speed as requested
-  const [editingId, setEditingId] = useState<string | null>(null); // format: "type-index"
-  const [editValue, setEditValue] = useState("");
-  const [addingType, setAddingType] = useState<string | null>(null); // "qualifications" | "mandatory" | "soft"
-  const [addValue, setAddValue] = useState("");
+    const confirmed = window.confirm(
+      "Are you sure you want to cancel? All unsaved changes will be lost."
+    );
 
-  const handleStartEdit = (type: string, index: number, value: string) => {
-    setEditingId(`${type}-${index}`);
-    setEditValue(value);
-  };
-
-  const handleSaveEdit = async (
-    type: "qualifications" | "mandatoryCriteria" | "softSkills",
-    index: number
-  ) => {
-    if (!editValue.trim()) return;
-
-    let list =
-      type === "qualifications"
-        ? qualifications
-        : type === "mandatoryCriteria"
-        ? mandatoryCriteria
-        : softSkills;
-    const newList = [...list];
-    newList[index] = editValue.trim();
-
-    await updateField(type, newList);
-    setEditingId(null);
-    setEditValue("");
-  };
-
-  const handleAddItem = async (
-    type: "qualifications" | "mandatoryCriteria" | "softSkills"
-  ) => {
-    if (!addValue.trim()) {
-      setAddingType(null);
-      return;
+    if (confirmed && job) {
+      // Revert to original values
+      setTitle(job.title || "");
+      setDescription(job.description || "");
+      setQualifications(job.qualifications || []);
+      setMandatoryCriteria(job.mandatoryCriteria || []);
+      setSoftSkills(job.softSkills || []);
+      setStatus(job.status || "DRAFT");
+      setDeadline(
+        job.deadline ? new Date(job.deadline).toISOString().split("T")[0] : ""
+      );
+      setError("");
+      setSuccessMessage("");
     }
-
-    let list =
-      type === "qualifications"
-        ? qualifications
-        : type === "mandatoryCriteria"
-        ? mandatoryCriteria
-        : softSkills;
-    const newList = [...list, addValue.trim()];
-
-    await updateField(type, newList);
-    setAddValue("");
-    setAddingType(null);
   };
 
-  const handleDeleteItem = async (
-    type: "qualifications" | "mandatoryCriteria" | "softSkills",
-    index: number
-  ) => {
-    let list =
-      type === "qualifications"
-        ? qualifications
-        : type === "mandatoryCriteria"
-        ? mandatoryCriteria
-        : softSkills;
-    const newList = list.filter((_, i) => i !== index);
-    await updateField(type, newList);
+  // Handle status change with confirmation for CLOSED and DRAFT
+  const handleStatusChange = (newStatus: "DRAFT" | "ACTIVE" | "CLOSED") => {
+    // Show confirmation for DRAFT or CLOSED (but not when already in that status)
+    if (
+      (newStatus === "CLOSED" && status !== "CLOSED") ||
+      (newStatus === "DRAFT" && status !== "DRAFT")
+    ) {
+      setPendingStatus(newStatus);
+      setShowCloseConfirmation(true);
+      setCloseConfirmationSlug("");
+    } else {
+      // Direct change for OPEN or same status
+      setStatus(newStatus);
+    }
   };
 
-  if (loading)
+  // Confirm status change
+  const handleConfirmClose = () => {
+    if (!job || !pendingStatus) return;
+
+    if (closeConfirmationSlug === job.slug) {
+      setStatus(pendingStatus);
+      setShowCloseConfirmation(false);
+      setCloseConfirmationSlug("");
+      setPendingStatus(null);
+    } else {
+      setError("Incorrect job slug. Please try again.");
+      setTimeout(() => setError(""), 3000);
+    }
+  };
+
+  // Cancel status change
+  const handleCancelClose = () => {
+    setShowCloseConfirmation(false);
+    setCloseConfirmationSlug("");
+    setPendingStatus(null);
+  };
+
+  // Handle delete job
+  const handleDeleteJob = () => {
+    setShowDeleteConfirmation(true);
+    setDeleteConfirmationSlug("");
+  };
+
+  // Confirm delete job
+  const handleConfirmDelete = async () => {
+    if (!job) return;
+
+    if (deleteConfirmationSlug === job.slug) {
+      setIsDeleting(true);
+      try {
+        // TODO: Implement deleteJob server action
+        // const result = await deleteJob(job.id);
+        // if (result.success) {
+        //   window.location.href = '/recruitment';
+        // }
+        alert(
+          "Delete functionality will be implemented with deleteJob server action"
+        );
+      } catch (err) {
+        setError("Failed to delete job");
+      } finally {
+        setIsDeleting(false);
+        setShowDeleteConfirmation(false);
+        setDeleteConfirmationSlug("");
+      }
+    } else {
+      setError("Incorrect job slug. Please try again.");
+      setTimeout(() => setError(""), 3000);
+    }
+  };
+
+  // Cancel delete job
+  const handleCancelDelete = () => {
+    setShowDeleteConfirmation(false);
+    setDeleteConfirmationSlug("");
+  };
+
+  // Add/Remove/Edit handlers for qualifications
+  const [addingQual, setAddingQual] = useState(false);
+  const [qualInput, setQualInput] = useState("");
+  const [editingQualIndex, setEditingQualIndex] = useState<number | null>(null);
+  const [editingQualValue, setEditingQualValue] = useState("");
+
+  const handleAddQualification = () => {
+    if (qualInput.trim()) {
+      setQualifications([...qualifications, qualInput.trim()]);
+      setQualInput("");
+      setAddingQual(false);
+    }
+  };
+
+  const handleEditQualification = (index: number) => {
+    setEditingQualIndex(index);
+    setEditingQualValue(qualifications[index]);
+  };
+
+  const handleSaveQualification = () => {
+    if (editingQualValue.trim() && editingQualIndex !== null) {
+      const newQuals = [...qualifications];
+      newQuals[editingQualIndex] = editingQualValue.trim();
+      setQualifications(newQuals);
+      setEditingQualIndex(null);
+      setEditingQualValue("");
+    }
+  };
+
+  const handleRemoveQualification = (index: number) => {
+    setQualifications(qualifications.filter((_, i) => i !== index));
+  };
+
+  // Add/Remove/Edit handlers for mandatory criteria
+  const [addingCriteria, setAddingCriteria] = useState(false);
+  const [criteriaInput, setCriteriaInput] = useState("");
+  const [editingCriteriaIndex, setEditingCriteriaIndex] = useState<
+    number | null
+  >(null);
+  const [editingCriteriaValue, setEditingCriteriaValue] = useState("");
+
+  const handleAddCriteria = () => {
+    if (criteriaInput.trim()) {
+      setMandatoryCriteria([...mandatoryCriteria, criteriaInput.trim()]);
+      setCriteriaInput("");
+      setAddingCriteria(false);
+    }
+  };
+
+  const handleEditCriteria = (index: number) => {
+    setEditingCriteriaIndex(index);
+    setEditingCriteriaValue(mandatoryCriteria[index]);
+  };
+
+  const handleSaveCriteria = () => {
+    if (editingCriteriaValue.trim() && editingCriteriaIndex !== null) {
+      const newCriteria = [...mandatoryCriteria];
+      newCriteria[editingCriteriaIndex] = editingCriteriaValue.trim();
+      setMandatoryCriteria(newCriteria);
+      setEditingCriteriaIndex(null);
+      setEditingCriteriaValue("");
+    }
+  };
+
+  const handleRemoveCriteria = (index: number) => {
+    setMandatoryCriteria(mandatoryCriteria.filter((_, i) => i !== index));
+  };
+
+  // Add/Remove/Edit handlers for soft skills
+  const [addingSkill, setAddingSkill] = useState(false);
+  const [skillInput, setSkillInput] = useState("");
+  const [editingSkillIndex, setEditingSkillIndex] = useState<number | null>(
+    null
+  );
+  const [editingSkillValue, setEditingSkillValue] = useState("");
+
+  const handleAddSkill = () => {
+    if (skillInput.trim()) {
+      setSoftSkills([...softSkills, skillInput.trim()]);
+      setSkillInput("");
+      setAddingSkill(false);
+    }
+  };
+
+  const handleEditSkill = (index: number) => {
+    setEditingSkillIndex(index);
+    setEditingSkillValue(softSkills[index]);
+  };
+
+  const handleSaveSkill = () => {
+    if (editingSkillValue.trim() && editingSkillIndex !== null) {
+      const newSkills = [...softSkills];
+      newSkills[editingSkillIndex] = editingSkillValue.trim();
+      setSoftSkills(newSkills);
+      setEditingSkillIndex(null);
+      setEditingSkillValue("");
+    }
+  };
+
+  const handleRemoveSkill = (index: number) => {
+    setSoftSkills(softSkills.filter((_, i) => i !== index));
+  };
+
+  if (loading) {
     return (
-      <div className="p-4">
-        <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
       </div>
     );
+  }
+
   if (!job) return null;
 
   return (
     <div className="flex flex-col gap-6 w-full">
-      <div className="flex flex-col xl:flex-row gap-6">
-        {/* LEFT COLUMN: Qualifications List */}
-        <div className="flex flex-col gap-[1rem] min-w-0">
-          <div className="flex flex-row justify-between items-center">
-            <h2 className="text-[1.5rem] font-bold">Qualifications</h2>
-            <Button
-              type="button"
-              variant="primary"
-              rightIcon={<Sparkles className="w-4 h-4" />}
-            >
-              Sync With AI
-            </Button>
-          </div>
-          <div className="border border-slate-200 rounded-lg bg-white overflow-hidden shadow-sm">
-            <div className="flex flex-row justify-between items-center px-4 py-3 border-b border-slate-100 bg-white">
-              <span className="font-semibold text-[1rem]">Qualifications</span>
+      {/* Success/Error Messages */}
+      {successMessage && (
+        <div className="px-4 py-3 rounded-lg bg-green-50 border border-green-200">
+          <p className="text-sm text-green-800 font-medium">
+            ✓ {successMessage}
+          </p>
+        </div>
+      )}
+      {error && (
+        <div className="px-4 py-3 rounded-lg bg-red-50 border border-red-200">
+          <p className="text-sm text-red-800 font-medium">✗ {error}</p>
+        </div>
+      )}
+
+      <div className="flex flex-col xl:flex-row gap-[1rem] xl:gap-[1.5rem]">
+        {/* Qualifications Section */}
+        <div className="w-full xl:w-1/2 flex flex-col gap-[1rem]">
+          <h3 className="text-[1.125rem] font-semibold">Qualifications</h3>
+          <Button rightIcon={<Sparkles className="w-4 h-4" />}>
+            Sync With AI
+          </Button>
+          <TableContainer>
+            <TableHeader className="flex flex-row justify-between items-center">
+              <h2 className="text-[1rem] font-semibold">Qualifications</h2>
               <Button
                 type="button"
                 variant="ghost"
-                rightIcon={<Plus className="w-4 h-4" />}
+                size="sm"
                 iconOnly
-                onClick={() => setAddingType("qualifications")}
-              ></Button>
-            </div>
-
-            {addingType === "qualifications" && (
-              <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-100 bg-slate-50">
+                onClick={() => setAddingQual(true)}
+                rightIcon={<Plus className="w-4 h-4" />}
+              />
+            </TableHeader>
+            {qualifications.map((qual, index) => (
+              <TableBody key={index} className="border-b border-slate-200">
+                {editingQualIndex === index ? (
+                  <div className="flex flex-row justify-between gap-[0.5rem] items-center">
+                    <Input
+                      type="text"
+                      value={editingQualValue}
+                      onChange={(e) => setEditingQualValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleSaveQualification();
+                        } else if (e.key === "Escape") {
+                          setEditingQualIndex(null);
+                          setEditingQualValue("");
+                        }
+                      }}
+                      autoFocus
+                      size="sm"
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      iconOnly
+                      onClick={handleSaveQualification}
+                      rightIcon={<Check className="w-4 h-4" />}
+                    />
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      size="sm"
+                      iconOnly
+                      onClick={() => {
+                        setEditingQualIndex(null);
+                        setEditingQualValue("");
+                      }}
+                      rightIcon={<X className="w-4 h-4" />}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-row gap-[0.5rem]">
+                    <span className="flex-1 text-sm">{qual}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      onClick={() => handleEditQualification(index)}
+                      rightIcon={<Pencil className="w-4 h-4" />}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      onClick={() => handleRemoveQualification(index)}
+                      rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+                    />
+                  </div>
+                )}
+              </TableBody>
+            ))}
+            {addingQual && (
+              <TableBody className="flex flex-col gap-[0.5rem] border-t border-slate-200">
                 <Input
                   type="text"
-                  value={addValue}
-                  onChange={(e) => setAddValue(e.target.value)}
-                  placeholder="Add qualification..."
-                  className="flex-1 px-3 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  placeholder="Enter qualification..."
+                  value={qualInput}
+                  onChange={(e) => setQualInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddQualification();
+                    }
+                  }}
+                  size="sm"
+                  className="flex-1"
                 />
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleAddItem("qualifications")}
-                    className="p-2 hover:bg-green-100 rounded text-green-600"
+                <div className="flex flex-row justify-end gap-[0.5rem]">
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    size="sm"
+                    onClick={() => {
+                      setAddingQual(false);
+                      setQualInput("");
+                    }}
+                    rightIcon={<X className="w-4 h-4" />}
                   >
-                    <Check className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setAddingType(null)}
-                    className="p-2 hover:bg-red-100 rounded text-red-600"
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleAddQualification}
+                    rightIcon={<PlusIcon className="w-4 h-4" />}
                   >
-                    <X className="w-4 h-4" />
-                  </button>
+                    Add
+                  </Button>
                 </div>
-              </div>
+              </TableBody>
             )}
-
-            <div className="flex flex-col">
-              {qualifications.map((qual, index) => {
-                const isEditing = editingId === `qualifications-${index}`;
-                return (
-                  <div
-                    key={index}
-                    className="flex flex-row items-center justify-between gap-[1rem] px-4 py-3 border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors"
-                  >
-                    {isEditing ? (
-                      <div className="flex-1 flex gap-2 mr-2">
-                        <input
-                          type="text"
-                          value={editValue}
-                          onChange={(e) => setEditValue(e.target.value)}
-                          onKeyDown={(e) =>
-                            e.key === "Enter" &&
-                            handleSaveEdit("qualifications", index)
-                          }
-                          className="flex-1 px-2 py-1 border border-blue-200 rounded bg-blue-50 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          autoFocus
-                        />
-                        <Button
-                          onClick={() =>
-                            handleSaveEdit("qualifications", index)
-                          }
-                          variant="ghost"
-                          iconOnly
-                          rightIcon={<Check className="w-4 h-4" />}
-                          className="!bg-green-50"
-                        />
-                      </div>
-                    ) : (
-                      <span className="flex-1 text-[0.875rem] text-gray-700">
-                        {qual}
-                      </span>
-                    )}
-
-                    {!isEditing && (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          onClick={() =>
-                            handleDeleteItem("qualifications", index)
-                          }
-                          variant="ghost"
-                          iconOnly
-                          rightIcon={
-                            <Trash2 className="w-4 h-4 text-red-500" />
-                          }
-                          className="!bg-red-50"
-                        />
-                        <Button
-                          onClick={() =>
-                            handleStartEdit("qualifications", index, qual)
-                          }
-                          variant="ghost"
-                          iconOnly
-                          rightIcon={<Pencil className="w-4 h-4" />}
-                        />
-                        {/* <button
-                          onClick={() =>
-                            handleDeleteItem("qualifications", index)
-                          }
-                          className="w-8 h-8 flex items-center justify-center bg-red-50 hover:bg-red-100 rounded-md transition-colors text-red-500"
-                        >
-                          <Trash2 className="w-4 h-4 text-red-500" />
-                        </button>
-                        <button
-                          onClick={() =>
-                            handleStartEdit("qualifications", index, qual)
-                          }
-                          className="w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-md transition-colors text-gray-600"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button> */}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {qualifications.length === 0 && !addingType && (
-                <div className="p-6 text-center text-sm text-gray-400 italic">
-                  No qualifications added.
-                </div>
-              )}
-            </div>
-          </div>
+            {qualifications.length === 0 && !addingQual && (
+              <p className="text-sm text-gray-400 italic text-center py-4">
+                No qualifications added yet
+              </p>
+            )}
+          </TableContainer>
         </div>
-
-        {/* RIGHT COLUMN: AI Screening Criteria */}
-        <div className="flex-1 min-w-0 flex flex-col gap-6">
-          <h2 className="text-[1.5rem] font-bold">AI Screening Criteria</h2>
-
-          {/* Mandatory Criteria */}
-          <div className="border border-slate-200 rounded-lg bg-white overflow-hidden shadow-sm">
-            <div className="flex flex-row justify-between items-center px-4 py-3 border-b border-slate-100 bg-white">
-              <span className="font-semibold text-[1rem]">
+        <div className="w-full xl:w-1/2 flex flex-col gap-[1rem]">
+          <h3 className="text-[1.125rem] font-semibold">
+            AI Screening Criteria
+          </h3>
+          {/* Mandatory Criteria Section */}
+          <TableContainer>
+            <TableHeader className="flex flex-row justify-between items-center">
+              <h2 className="text-[1.125rem] font-semibold">
                 Mandatory Criteria
-              </span>
+              </h2>
               <Button
-                onClick={() => setAddingType("mandatory")}
+                type="button"
                 variant="ghost"
+                size="sm"
                 iconOnly
-                rightIcon={<PlusIcon />}
-              ></Button>
-              {/* <button
-                onClick={() => setAddingType("mandatory")}
-                className="w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
-              >
-                <Plus className="w-4 h-4 text-gray-600" />
-              </button> */}
-            </div>
-
-            {addingType === "mandatory" && (
-              <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-100 bg-slate-50">
-                <input
-                  type="text"
-                  value={addValue}
-                  onChange={(e) => setAddValue(e.target.value)}
-                  onKeyDown={(e) =>
-                    e.key === "Enter" && handleAddItem("mandatoryCriteria")
-                  }
-                  placeholder="Add criteria..."
-                  className="flex-1 px-3 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  autoFocus
-                />
-                <div className="flex gap-2">
-                  <Button
-                    onClick={() => handleAddItem("mandatoryCriteria")}
-                    className="p-2 hover:bg-green-100 rounded text-green-600"
-                  >
-                    <Check className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    onClick={() => setAddingType(null)}
-                    className="p-2 hover:bg-red-100 rounded text-red-600"
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            <div className="p-4 flex flex-wrap gap-2">
-              {mandatoryCriteria.map((criteria, index) => {
-                // Simple tag display for criteria as per screenshot
-                return (
+                onClick={() => setAddingCriteria(true)}
+                rightIcon={<Plus className="w-4 h-4" />}
+              />
+            </TableHeader>
+            <TableBody className="flex flex-wrap gap-[0.5rem]">
+              {mandatoryCriteria.map((criteria, index) =>
+                editingCriteriaIndex === index ? (
                   <div
                     key={index}
-                    className="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-sm text-gray-700 border border-slate-200"
+                    className="inline-flex items-center gap-[0.5rem]"
+                  >
+                    <Input
+                      type="text"
+                      value={editingCriteriaValue}
+                      onChange={(e) => setEditingCriteriaValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleSaveCriteria();
+                        } else if (e.key === "Escape") {
+                          setEditingCriteriaIndex(null);
+                          setEditingCriteriaValue("");
+                        }
+                      }}
+                      autoFocus
+                      size="sm"
+                      className="rounded-full text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      iconOnly
+                      onClick={handleSaveCriteria}
+                      rightIcon={<Check className="w-4 h-4" />}
+                    />
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      size="sm"
+                      iconOnly
+                      onClick={() => {
+                        setEditingCriteriaIndex(null);
+                        setEditingCriteriaValue("");
+                      }}
+                      rightIcon={<X className="w-4 h-4" />}
+                    />
+                  </div>
+                ) : (
+                  <Tag
+                    key={index}
+                    onClick={() => handleEditCriteria(index)}
+                    onRemove={() => handleRemoveCriteria(index)}
                   >
                     {criteria}
-                    <button
-                      onClick={() =>
-                        handleDeleteItem("mandatoryCriteria", index)
-                      }
-                      className="ml-2 p-0.5 hover:bg-slate-200 rounded-full text-slate-400 hover:text-red-500 transition-colors"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-              })}
-              {mandatoryCriteria.length === 0 && !addingType && (
-                <div className="text-sm text-gray-400 italic">
-                  No mandatory criteria added.
-                </div>
+                  </Tag>
+                )
               )}
-            </div>
-          </div>
-
-          {/* Soft Skills */}
-          <div className="border border-slate-200 rounded-lg bg-white overflow-hidden shadow-sm">
-            <div className="flex flex-row justify-between items-center px-4 py-3 border-b border-slate-100 bg-white">
-              <span className="font-semibold text-[1rem]">
-                Soft Skill Tags (For more AI Analysis)
-              </span>
-              <button
-                onClick={() => setAddingType("soft")}
-                className="w-8 h-8 flex items-center justify-center bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
-              >
-                <Plus className="w-4 h-4 text-gray-600" />
-              </button>
-            </div>
-
-            {addingType === "soft" && (
-              <div className="flex items-center gap-3 px-4 py-3 border-b border-slate-100 bg-slate-50">
-                <input
+              {mandatoryCriteria.length === 0 && !addingCriteria && (
+                <p className="text-sm text-gray-400 italic w-full text-center py-4">
+                  No mandatory criteria added yet
+                </p>
+              )}
+            </TableBody>
+            {addingCriteria && (
+              <TableBody className="flex flex-col gap-[0.5rem] border-t border-slate-200">
+                <Input
                   type="text"
-                  value={addValue}
-                  onChange={(e) => setAddValue(e.target.value)}
-                  onKeyDown={(e) =>
-                    e.key === "Enter" && handleAddItem("softSkills")
-                  }
-                  placeholder="Add soft skill..."
-                  className="flex-1 px-3 py-1.5 border border-slate-200 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  autoFocus
+                  placeholder="Enter criteria..."
+                  value={criteriaInput}
+                  onChange={(e) => setCriteriaInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddCriteria();
+                    }
+                  }}
+                  size="sm"
+                  className="flex-1"
                 />
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => handleAddItem("softSkills")}
-                    className="p-2 hover:bg-green-100 rounded text-green-600"
+                <div className="flex flex-row justify-end gap-[0.5rem]">
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    size="sm"
+                    onClick={() => {
+                      setAddingCriteria(false);
+                      setCriteriaInput("");
+                    }}
+                    rightIcon={<X className="w-4 h-4" />}
                   >
-                    <Check className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => setAddingType(null)}
-                    className="p-2 hover:bg-red-100 rounded text-red-600"
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleAddCriteria}
+                    rightIcon={<PlusIcon className="w-4 h-4" />}
                   >
-                    <X className="w-4 h-4" />
-                  </button>
+                    Add
+                  </Button>
                 </div>
-              </div>
+              </TableBody>
             )}
-
-            <div className="p-4 flex flex-wrap gap-2">
-              {softSkills.map((skill, index) => {
-                return (
+          </TableContainer>
+          {/* Soft Skills Section */}
+          <TableContainer>
+            <TableHeader className="flex flex-row justify-between items-center">
+              <h2 className="text-[1.125rem] font-semibold">Soft Skills</h2>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={() => setAddingSkill(true)}
+                rightIcon={<Plus className="w-4 h-4" />}
+              />
+            </TableHeader>
+            <TableBody className="flex flex-wrap gap-2">
+              {softSkills.map((skill, index) =>
+                editingSkillIndex === index ? (
                   <div
                     key={index}
-                    className="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 text-sm text-gray-700 border border-slate-200"
+                    className="inline-flex items-center gap-[0.5rem]"
+                  >
+                    <Input
+                      type="text"
+                      value={editingSkillValue}
+                      onChange={(e) => setEditingSkillValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleSaveSkill();
+                        } else if (e.key === "Escape") {
+                          setEditingSkillIndex(null);
+                          setEditingSkillValue("");
+                        }
+                      }}
+                      autoFocus
+                      size="sm"
+                      className="rounded-full text-sm"
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      iconOnly
+                      onClick={handleSaveSkill}
+                      rightIcon={<Check className="w-4 h-4" />}
+                    />
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      size="sm"
+                      iconOnly
+                      onClick={() => {
+                        setEditingSkillIndex(null);
+                        setEditingSkillValue("");
+                      }}
+                      rightIcon={<X className="w-4 h-4" />}
+                    />
+                  </div>
+                ) : (
+                  <Tag
+                    key={index}
+                    onClick={() => handleEditSkill(index)}
+                    onRemove={() => handleRemoveSkill(index)}
                   >
                     {skill}
-                    <button
-                      onClick={() => handleDeleteItem("softSkills", index)}
-                      className="ml-2 p-0.5 hover:bg-slate-200 rounded-full text-slate-400 hover:text-red-500 transition-colors"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                );
-              })}
-              {softSkills.length === 0 && !addingType && (
-                <div className="text-sm text-gray-400 italic">
-                  No soft skills added.
-                </div>
+                  </Tag>
+                )
               )}
-            </div>
+              {softSkills.length === 0 && !addingSkill && (
+                <p className="text-sm text-gray-400 italic w-full text-center py-4">
+                  No soft skills added yet
+                </p>
+              )}
+            </TableBody>
+            {addingSkill && (
+              <TableBody className="flex flex-col gap-[0.5rem] border-t border-slate-200">
+                <Input
+                  type="text"
+                  placeholder="Enter soft skill..."
+                  value={skillInput}
+                  onChange={(e) => setSkillInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddSkill();
+                    }
+                  }}
+                  size="sm"
+                  className="flex-1"
+                />
+                <div className="flex flex-row justify-end gap-[0.5rem]">
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    size="sm"
+                    onClick={() => {
+                      setAddingSkill(false);
+                      setSkillInput("");
+                    }}
+                    rightIcon={<X className="w-4 h-4" />}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={handleAddSkill}
+                    rightIcon={<Check className="w-4 h-4" />}
+                  >
+                    Add
+                  </Button>
+                </div>
+              </TableBody>
+            )}
+          </TableContainer>
+        </div>
+      </div>
+
+      {/* Job Details Section */}
+      <div className="flex flex-col gap-[1rem]">
+        <h2 className="text-[1.125rem] font-semibold">Job Details</h2>
+
+        <div className="flex flex-row gap-[0.5rem]">
+          {/* Job Title */}
+          <Input
+            label="Job Title"
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Enter job title..."
+            className="w-full"
+          />
+          {/* Application Deadline */}
+          <Input
+            type="date"
+            label="Application Deadline"
+            value={deadline}
+            onChange={(e) => setDeadline(e.target.value)}
+            className="w-full"
+          />
+        </div>
+
+        {/* Job Description */}
+        <Input
+          label="Description"
+          variant="textarea"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Enter job description..."
+          rows={6}
+        />
+      </div>
+
+      <Separator />
+
+      {/* Save/Cancel Buttons */}
+      <div className="flex justify-between items-center">
+        {/* Left side: Delete button */}
+        <Button
+          type="button"
+          variant="destructive"
+          onClick={handleDeleteJob}
+          disabled={isSaving || isDeleting}
+          rightIcon={<Trash2 className="w-4 h-4" />}
+        >
+          Delete Job
+        </Button>
+
+        {/* Right side: Status and action buttons */}
+        <div className="flex items-center gap-4">
+          {/* Status Switcher */}
+          <div className="flex items-center gap-3">
+            <label className="text-sm font-medium text-gray-700">Status:</label>
+            <StatusDropdown
+              value={status}
+              onChange={handleStatusChange}
+              disabled={isSaving}
+            />
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant="outlined"
+              onClick={handleCancel}
+              disabled={!hasChanges || isSaving}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="accent"
+              onClick={handleSave}
+              disabled={!hasChanges || isSaving}
+              isLoading={isSaving}
+              rightIcon={!isSaving && <Check className="w-5 h-5" />}
+            >
+              {isSaving ? "Saving..." : "Save Changes"}
+            </Button>
           </div>
         </div>
       </div>
+
+      {/* Status Change Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showCloseConfirmation}
+        onClose={handleCancelClose}
+        onConfirm={handleConfirmClose}
+        title={
+          pendingStatus === "DRAFT" ? "Set to Draft?" : "Close Job Posting?"
+        }
+        description={
+          pendingStatus === "DRAFT"
+            ? "This will remove the job from the public hiring page and stop accepting new applications. The job will be saved as a draft."
+            : "This will remove the job from the public hiring page and stop accepting new applications. This action can be reversed by changing the status back to Open."
+        }
+        confirmText={pendingStatus === "DRAFT" ? "Set to Draft" : "Close Job"}
+        variant="warning"
+        requireSlugConfirmation
+        slug={job?.slug}
+        slugValue={closeConfirmationSlug}
+        onSlugChange={setCloseConfirmationSlug}
+      />
+
+      {/* Delete Confirmation Modal */}
+      <ConfirmationModal
+        isOpen={showDeleteConfirmation}
+        onClose={handleCancelDelete}
+        onConfirm={handleConfirmDelete}
+        title="Delete Job Permanently?"
+        description="This action cannot be undone. This will permanently delete the job posting, all associated applications, and remove it from all systems."
+        confirmText="Delete Permanently"
+        variant="destructive"
+        requireSlugConfirmation
+        slug={job?.slug}
+        slugValue={deleteConfirmationSlug}
+        onSlugChange={setDeleteConfirmationSlug}
+        isLoading={isDeleting}
+      />
     </div>
   );
 }
