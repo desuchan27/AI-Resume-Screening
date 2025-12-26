@@ -255,3 +255,36 @@ export const getJobBySlug = async (slug: string) => {
     };
   }
 };
+
+export const deleteJob = async (jobId: string) => {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+
+    if (!session) {
+      throw new Error("Unauthorized: You must be logged in to delete a job");
+    }
+
+    if (session.user.role !== "ADMIN" && session.user.role !== "SUPERADMIN") {
+      throw new Error("Unauthorized: Only admins can delete job postings");
+    }
+
+    // Use transaction to ensure all-or-nothing operation
+    await db.transaction(async (tx) => {
+      // Delete related data first (foreign key constraints)
+      await tx.delete(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId));
+      await tx.delete(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId));
+      await tx.delete(softSkills).where(eq(softSkills.jobPostingId, jobId));
+      
+      // Finally delete the job posting itself
+      await tx.delete(jobPosting).where(eq(jobPosting.id, jobId));
+    });
+
+    return { success: true, message: "Job deleted successfully" };
+  } catch (error) {
+    console.error("Error deleting job:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to delete job",
+    };
+  }
+};

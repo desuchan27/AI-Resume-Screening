@@ -26,6 +26,7 @@ import { StatusDropdown } from "@/components/ui/status-dropdown";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import Separator from "../layout/separator";
 import { Switch } from "../buttons/switch";
+import { getJobBySlug, updateJob, deleteJob } from "@/server/job";
 
 export function NewJobForm() {
   const [formData, setFormData] = useState({
@@ -736,8 +737,6 @@ export function NewJobForm() {
   );
 }
 
-import { getJobBySlug, updateJob } from "@/server/job";
-
 type JobDetailsEditorProps = {
   slug: string;
 };
@@ -945,17 +944,18 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
     if (deleteConfirmationSlug === job.slug) {
       setIsDeleting(true);
       try {
-        // TODO: Implement deleteJob server action
-        // const result = await deleteJob(job.id);
-        // if (result.success) {
-        //   window.location.href = '/recruitment';
-        // }
-        alert(
-          "Delete functionality will be implemented with deleteJob server action"
-        );
+        const result = await deleteJob(job.id);
+        if (result.success) {
+          // Redirect to recruitment page after successful deletion
+          window.location.href = "/recruitment";
+        } else {
+          setError(result.message || "Failed to delete job");
+          setIsDeleting(false);
+          setShowDeleteConfirmation(false);
+          setDeleteConfirmationSlug("");
+        }
       } catch (err) {
         setError("Failed to delete job");
-      } finally {
         setIsDeleting(false);
         setShowDeleteConfirmation(false);
         setDeleteConfirmationSlug("");

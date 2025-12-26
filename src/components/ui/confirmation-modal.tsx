@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Button } from "@/components/buttons/button";
 import { Input } from "@/components/forms/input";
 
@@ -34,6 +35,8 @@ export function ConfirmationModal({
   onSlugChange,
   isLoading = false,
 }: ConfirmationModalProps) {
+  const [isShaking, setIsShaking] = useState(false);
+
   if (!isOpen) return null;
 
   const variantStyles = {
@@ -59,6 +62,16 @@ export function ConfirmationModal({
 
   const styles = variantStyles[variant];
   const canConfirm = !requireSlugConfirmation || slugValue === slug;
+
+  const handleConfirmClick = () => {
+    if (!canConfirm && requireSlugConfirmation && slugValue) {
+      // Trigger shake animation when slug is incorrect
+      setIsShaking(true);
+      setTimeout(() => setIsShaking(false), 500);
+    } else {
+      onConfirm();
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
@@ -90,7 +103,9 @@ export function ConfirmationModal({
             {requireSlugConfirmation && slug && (
               <>
                 <div
-                  className={`${styles.highlightBg} border ${styles.highlightBorder} rounded-lg p-3 mb-4`}
+                  className={`${styles.highlightBg} border ${
+                    styles.highlightBorder
+                  } rounded-lg p-3 mb-4 ${isShaking ? "animate-shake" : ""}`}
                 >
                   <p className={`text-sm ${styles.highlightText}`}>
                     To confirm, please type the job slug:
@@ -110,12 +125,17 @@ export function ConfirmationModal({
                     if (e.key === "Enter" && canConfirm) {
                       e.preventDefault();
                       onConfirm();
+                    } else if (e.key === "Enter" && !canConfirm) {
+                      e.preventDefault();
+                      setIsShaking(true);
+                      setTimeout(() => setIsShaking(false), 500);
                     } else if (e.key === "Escape") {
                       onClose();
                     }
                   }}
                   autoFocus
                   size="sm"
+                  className={isShaking ? "animate-shake" : ""}
                 />
               </>
             )}
@@ -133,10 +153,12 @@ export function ConfirmationModal({
               <Button
                 type="button"
                 variant="primary"
-                onClick={onConfirm}
-                disabled={!canConfirm || isLoading}
+                onClick={handleConfirmClick}
+                disabled={isLoading}
                 isLoading={isLoading}
-                className={`flex-1 ${styles.buttonClass}`}
+                className={`flex-1 ${styles.buttonClass} ${
+                  !canConfirm && !isLoading ? "opacity-50" : ""
+                }`}
               >
                 {confirmText}
               </Button>
