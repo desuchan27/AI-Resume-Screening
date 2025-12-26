@@ -5,7 +5,7 @@ import { forwardRef } from "react";
 
 type ButtonProps = {
   children?: React.ReactNode;
-  variant?: "primary" | "outlined" | "accent" | "ghost";
+  variant?: "primary" | "outlined" | "accent" | "ghost" | "destructive";
   size?: "sm" | "md" | "lg";
   isLoading?: boolean;
   disabled?: boolean;
@@ -63,6 +63,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         isDisabled
           ? "bg-slate-50 text-gray-400 cursor-not-allowed hover:bg-slate-50"
           : ""
+      }`,
+      destructive: `bg-red-600 text-white font-bold hover:bg-red-700 focus:ring-red-500 ${
+        isDisabled ? "bg-red-400 cursor-not-allowed hover:bg-red-400" : ""
       }`,
     };
 
