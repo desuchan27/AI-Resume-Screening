@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 export default async function JobPage({
   params,
 }: {
-  params: { slug: string };
+  params: Promise<{ slug: string }>;
 }) {
-  const { slug } = params;
+  // Await params before accessing properties (Next.js 15 requirement)
+  const { slug } = await params;
   const result = await getJobBySlug(slug);
 
   if (!result.success || !result.job) {
@@ -15,7 +16,7 @@ export default async function JobPage({
 
   return (
     <div className="p-8">
-      <h1 className="text-3xl font-bold">{result.job.title}</h1>
+      <h1 className="text-3xl font-bold">TODO: ranking table</h1>
     </div>
   );
 }
