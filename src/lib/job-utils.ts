@@ -15,15 +15,15 @@ export const getEffectiveJobStatus = (job: {
 };
 
 /**
- * Filter tabs configuration for job listing
- * Matches the database schema: DRAFT, ACTIVE, CLOSED, ARCHIVED
+ * Job filter tabs for list views
+ * Aligned with JOB_STATUS_OPTIONS for consistency
  */
 export const JOB_FILTER_TABS = [
   { label: "All", value: "All" },
+  { label: "Draft", value: "DRAFT" },
   { label: "Open", value: "ACTIVE" },
-  { label: "Deadline", value: "Deadline" },
   { label: "Closed", value: "CLOSED" },
-  { label: "Trash", value: "ARCHIVED" },
+  { label: "Archived", value: "ARCHIVED" },
 ] as const;
 
 /**
