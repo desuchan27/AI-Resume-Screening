@@ -5,7 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import { JOB_STATUS_OPTIONS } from "@/lib/job-utils";
 
 type StatusOption = {
-  value: "DRAFT" | "ACTIVE" | "CLOSED";
+  value: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
   label: string;
   color: string;
   icon: React.ReactNode;
@@ -31,7 +31,7 @@ const statusOptions: StatusOption[] = JOB_STATUS_OPTIONS.filter(
   const { color, bgClass } = colorMap[opt.value];
 
   return {
-    value: opt.value as "DRAFT" | "ACTIVE" | "CLOSED",
+    value: opt.value,
     label: opt.label,
     color,
     icon: <div className={`w-2.5 h-2.5 rounded-full ${bgClass}`} />,
@@ -99,7 +99,7 @@ export function StatusDropdown({
               key={option.value}
               type="button"
               onClick={() => {
-                onChange(option.value);
+                onChange(option.value as "DRAFT" | "ACTIVE" | "CLOSED");
                 setIsOpen(false);
               }}
               className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-slate-50 transition-colors ${
