@@ -2,6 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
+import { JOB_STATUS_OPTIONS } from "@/lib/job-utils";
 
 type StatusOption = {
   value: "DRAFT" | "ACTIVE" | "CLOSED";
@@ -16,26 +17,26 @@ type StatusDropdownProps = {
   disabled?: boolean;
 };
 
-const statusOptions: StatusOption[] = [
-  {
-    value: "DRAFT",
-    label: "Draft",
-    color: "#F97316",
-    icon: <div className="w-2.5 h-2.5 rounded-full bg-orange-500" />,
-  },
-  {
-    value: "ACTIVE",
-    label: "Open",
-    color: "#10B981",
-    icon: <div className="w-2.5 h-2.5 rounded-full bg-green-500" />,
-  },
-  {
-    value: "CLOSED",
-    label: "Closed",
-    color: "#6B7280",
-    icon: <div className="w-2.5 h-2.5 rounded-full bg-gray-500" />,
-  },
-];
+// Map JOB_STATUS_OPTIONS to include icons and colors
+const statusOptions: StatusOption[] = JOB_STATUS_OPTIONS.filter(
+  (opt) => opt.value !== "ARCHIVED" // Exclude ARCHIVED from dropdown
+).map((opt) => {
+  const colorMap = {
+    DRAFT: { color: "#F97316", bgClass: "bg-orange-500" },
+    ACTIVE: { color: "#10B981", bgClass: "bg-green-500" },
+    CLOSED: { color: "#6B7280", bgClass: "bg-gray-500" },
+    ARCHIVED: { color: "#94A3B8", bgClass: "bg-slate-400" },
+  };
+
+  const { color, bgClass } = colorMap[opt.value];
+
+  return {
+    value: opt.value as "DRAFT" | "ACTIVE" | "CLOSED",
+    label: opt.label,
+    color,
+    icon: <div className={`w-2.5 h-2.5 rounded-full ${bgClass}`} />,
+  };
+});
 
 export function StatusDropdown({
   value,

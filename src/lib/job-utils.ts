@@ -35,3 +35,15 @@ export const JOB_STATUS_OPTIONS = [
   { label: "Closed", value: "CLOSED" },
   { label: "Archived", value: "ARCHIVED" },
 ] as const;
+
+/**
+ * Job sorting options for list views
+ */
+export const JOB_SORT_OPTIONS = [
+  { label: "Latest", value: "latest" },
+  { label: "Applicants", value: "applicants" },
+  { label: "Job Title", value: "title" },
+] as const;
+
+export type JobSortOption = typeof JOB_SORT_OPTIONS[number]["value"];
+
