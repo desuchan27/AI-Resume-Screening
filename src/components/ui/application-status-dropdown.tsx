@@ -2,6 +2,7 @@
 
 import { Check } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   APPLICATION_STATUS_CONFIG,
   ApplicationStatus,
@@ -35,16 +36,71 @@ export function ApplicationStatusDropdown({
   disabled = false,
 }: ApplicationStatusDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
+  const [mounted, setMounted] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const selectedOption = statusOptions.find((opt) => opt.value === value);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Calculate dropdown position
+  const updatePosition = () => {
+    if (buttonRef.current) {
+      const rect = buttonRef.current.getBoundingClientRect();
+      const dropdownHeight = 200;
+      const dropdownWidth = 160;
+
+      let top = rect.bottom + 4;
+      let left = rect.left;
+
+      if (top + dropdownHeight > window.innerHeight) {
+        top = rect.top - dropdownHeight - 4;
+      }
+
+      if (left + dropdownWidth > window.innerWidth) {
+        left = rect.right - dropdownWidth;
+      }
+
+      if (left < 0) {
+        left = 4;
+      }
+
+      if (top < 0) {
+        top = rect.bottom + 4;
+      }
+
+      setDropdownPosition({
+        top: Math.max(4, top),
+        left: Math.max(4, left),
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      updatePosition();
+      window.addEventListener("scroll", updatePosition, true);
+      window.addEventListener("resize", updatePosition);
+
+      return () => {
+        window.removeEventListener("scroll", updatePosition, true);
+        window.removeEventListener("resize", updatePosition);
+      };
+    }
+  }, [isOpen]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
         dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
+        !dropdownRef.current.contains(event.target as Node) &&
+        buttonRef.current &&
+        !buttonRef.current.contains(event.target as Node)
       ) {
         setIsOpen(false);
       }
@@ -54,9 +110,50 @@ export function ApplicationStatusDropdown({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  const dropdownContent =
+    isOpen && mounted ? (
+      <div
+        ref={dropdownRef}
+        className="fixed w-40 bg-white border border-slate-200 rounded-lg shadow-lg z-[9999]"
+        style={{
+          top: `${dropdownPosition.top}px`,
+          left: `${dropdownPosition.left}px`,
+        }}
+      >
+        {statusOptions.map((option, index) => (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => {
+              onChange(option.value);
+              setIsOpen(false);
+            }}
+            className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-slate-50 transition-colors ${
+              option.value === value ? "bg-slate-50" : ""
+            } ${
+              index === 0
+                ? "rounded-t-lg"
+                : index === statusOptions.length - 1
+                ? "rounded-b-lg"
+                : ""
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {option.icon}
+              <span className="font-medium">{option.label}</span>
+            </div>
+            {option.value === value && (
+              <Check className="w-4 h-4 text-blue-500" />
+            )}
+          </button>
+        ))}
+      </div>
+    ) : null;
+
   return (
-    <div className="relative" ref={dropdownRef}>
+    <>
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => !disabled && setIsOpen(!isOpen)}
         disabled={disabled}
@@ -83,37 +180,10 @@ export function ApplicationStatusDropdown({
         </svg>
       </button>
 
-      {isOpen && (
-        <div className="absolute left-0 mt-1 w-40 bg-white border border-slate-200 rounded-lg shadow-lg z-50">
-          {statusOptions.map((option, index) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => {
-                onChange(option.value);
-                setIsOpen(false);
-              }}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-slate-50 transition-colors ${
-                option.value === value ? "bg-slate-50" : ""
-              } ${
-                index === 0
-                  ? "rounded-t-lg"
-                  : index === statusOptions.length - 1
-                  ? "rounded-b-lg"
-                  : ""
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {option.icon}
-                <span className="font-medium">{option.label}</span>
-              </div>
-              {option.value === value && (
-                <Check className="w-4 h-4 text-blue-500" />
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+      {mounted &&
+        typeof document !== "undefined" &&
+        dropdownContent &&
+        createPortal(dropdownContent, document.body)}
+    </>
   );
 }
