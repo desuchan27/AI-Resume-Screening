@@ -20,7 +20,13 @@ export function PageTabs({ tabs, className = "" }: PageTabsProps) {
   return (
     <div className={`flex items-end gap-[0.5rem] ${className}`}>
       {tabs.map((tab) => {
-        const isActive = pathname === tab.href;
+        // Check if current path matches the tab href
+        let isActive = pathname === tab.href;
+
+        // Special case: Ranking tab should also be active for applicant pages
+        if (!isActive && tab.label === "Ranking") {
+          isActive = pathname.startsWith(tab.href + "/applicants/");
+        }
 
         return (
           <Link key={tab.href} href={tab.href}>

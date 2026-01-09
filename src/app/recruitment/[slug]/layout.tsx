@@ -3,6 +3,8 @@ import { Title } from "@/components/typography/title";
 import { getJobBySlug } from "@/server/job";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { PageTabs } from "@/components/ui/page-tabs";
+import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
+import { JobHeaderWrapper } from "@/components/layout/job-header-wrapper";
 
 export default async function RecruitmentLayout({
   children,
@@ -34,35 +36,21 @@ export default async function RecruitmentLayout({
     ? `Deadline: ${formatDeadline(job.deadline)}`
     : "No deadline set";
 
-  // Breadcrumb items
-  const breadcrumbItems = [
-    { label: "Recruitment", href: "/recruitment" },
-    { label: jobTitle },
-  ];
-
-  // Page tabs
   const pageTabs = [
     { label: "Ranking", href: `/recruitment/${slug}` },
     { label: "Job Details", href: `/recruitment/${slug}/details` },
   ];
 
   return (
-    <div className="flex flex-col gap-[3rem]">
-      <div className="flex flex-col gap-[1rem]">
-        <Breadcrumb items={breadcrumbItems} />
-        <div className="flex flex-col md:flex-row justify-between border-b border-slate-200">
-          <div className="flex flex-row justify-between items-center">
-            <Title
-              title={jobTitle}
-              subtitle={deadlineText}
-              textAlign="left"
-              className="!pt-0 !pb-[1rem]"
-            />
-          </div>
-          <PageTabs tabs={pageTabs} />
-        </div>
+    <BreadcrumbProvider>
+      <div className="flex flex-col gap-[3rem]">
+        <JobHeaderWrapper
+          jobTitle={jobTitle}
+          deadlineText={deadlineText}
+          pageTabs={pageTabs}
+        />
+        {children}
       </div>
-      {children}
-    </div>
+    </BreadcrumbProvider>
   );
 }
