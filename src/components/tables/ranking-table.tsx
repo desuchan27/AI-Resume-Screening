@@ -10,6 +10,7 @@ import {
   ArrowUp,
   ArrowDown,
   Check,
+  ArrowRight,
 } from "lucide-react";
 import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
@@ -360,18 +361,19 @@ export function RankingTable({
                       )}
                     </div>
                   </td>
-                  <td className="max-w-md">
+                  <td className="w-full max-w-md flex flex-col justify-end items-start gap-[0.5rem]">
                     <span className="text-[1rem] font-semibold">
                       {app.gradeLabel}
                     </span>
-                    <p className="mt-[0.5rem] line-clamp-2 text-slate-500">
+                    <p className="line-clamp-2 text-sm text-slate-500">
                       {app.remarks}
                     </p>
                     <Link
                       href={`/recruitment/${jobSlug}/applicants/${app.id}`}
-                      className="text-sm text-blue-600 hover:text-blue-700 hover:underline mt-1 inline-block"
+                      className="text-sm text-blue-500 font-semibold hover:underline justify-self-end"
                     >
                       Read more
+                      <ArrowRight className="w-4 h-4 ml-4 inline-block" />
                     </Link>
                   </td>
                   <td onClick={(e) => e.stopPropagation()}>
