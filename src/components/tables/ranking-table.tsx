@@ -265,28 +265,40 @@ export function RankingTable({
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:font-medium [&>th]:text-slate-600 [&>th]:px-[0.875rem] [&>th]:py-[0.875rem]">
+              <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:px-[0.875rem] [&>th]:py-[0.875rem]">
                 <th
-                  className="w-24 cursor-pointer hover:bg-slate-50 transition-colors select-none"
+                  className={`w-24 cursor-pointer hover:bg-slate-50 transition-colors select-none ${
+                    sortBy === "ranking"
+                      ? "font-bold text-black bg-slate-50"
+                      : "font-medium text-slate-600"
+                  }`}
                   onClick={() => handleColumnSort("ranking")}
                 >
                   Rank{renderSortIcon("ranking")}
                 </th>
                 <th
-                  className="cursor-pointer hover:bg-slate-50 transition-colors select-none"
+                  className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
+                    sortBy === "name"
+                      ? "font-bold text-black"
+                      : "font-medium text-slate-600"
+                  }`}
                   onClick={() => handleColumnSort("name")}
                 >
                   Name{renderSortIcon("name")}
                 </th>
                 <th
-                  className="cursor-pointer hover:bg-slate-50 transition-colors select-none"
+                  className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
+                    sortBy === "submission"
+                      ? "font-bold text-black"
+                      : "font-medium text-slate-600"
+                  }`}
                   onClick={() => handleColumnSort("submission")}
                 >
                   Date{renderSortIcon("submission")}
                 </th>
-                <th>Grade</th>
-                <th>Remarks</th>
-                <th>Status</th>
+                <th className="font-medium text-slate-600">Grade</th>
+                <th className="font-medium text-slate-600">Remarks</th>
+                <th className="font-medium text-slate-600">Status</th>
               </tr>
             </thead>
             <tbody>
