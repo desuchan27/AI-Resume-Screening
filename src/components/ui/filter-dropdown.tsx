@@ -2,6 +2,7 @@
 
 import { ChevronDown } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
+import { APPLICATION_STATUS_CONFIG } from "@/lib/application-status-config";
 
 type FilterOption = {
   label: string;
@@ -44,18 +45,8 @@ export function FilterDropdown({
 
   // Get color class based on status
   const getColorClass = (optionValue: string) => {
-    switch (optionValue) {
-      case "DRAFT":
-        return "bg-orange-500";
-      case "ACTIVE":
-        return "bg-green-500";
-      case "CLOSED":
-        return "bg-red-500";
-      case "ARCHIVED":
-        return "bg-slate-400";
-      default:
-        return "bg-slate-300";
-    }
+    const status = optionValue as keyof typeof APPLICATION_STATUS_CONFIG;
+    return APPLICATION_STATUS_CONFIG[status]?.bgColor || "bg-slate-300";
   };
 
   return (

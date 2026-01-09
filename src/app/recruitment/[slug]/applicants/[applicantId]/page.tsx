@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/buttons/button";
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
+import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
 
 export default async function ApplicantDetailPage({
   params,
@@ -292,6 +293,14 @@ export default async function ApplicantDetailPage({
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Status Controls - Fixed at bottom */}
+        <div className="mt-8">
+          <ApplicantStatusControls
+            applicationId={applicantId}
+            initialStatus={app.status}
+          />
         </div>
       </div>
     </>
