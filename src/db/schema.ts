@@ -106,6 +106,7 @@ export const mandatoryCriteria = pgTable("mandatory_criteria", {
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
+
 // SOFT SKILLS: AI screening soft skill tags
 export const softSkills = pgTable("soft_skills", {
   id: text("id").primaryKey(),
@@ -114,6 +115,16 @@ export const softSkills = pgTable("soft_skills", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
+
+// RED FLAG TRAITS: AI screening negative indicators
+export const redFlagTraits = pgTable("red_flag_traits", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  trait: text("trait").notNull(), // e.g., "[Experience] Less than 1 year per job", "[Employment] Gaps longer than 6 months"
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
 
 // REQUIREMENTS: Global document requirement templates
 export const jobRequirement = pgTable("job_requirement", {
@@ -182,6 +193,7 @@ export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
   qualifications: many(jobQualifications),
   mandatoryCriteria: many(mandatoryCriteria),
   softSkills: many(softSkills),
+  redFlags: many(redFlagTraits),
   requirements: many(jobRequirement),
   applications: many(jobApplication),
   creator: one(user, {
@@ -211,6 +223,12 @@ export const softSkillsRelations = relations(softSkills, ({ one }) => ({
   }),
 }));
 
+export const redFlagTraitsRelations = relations(redFlagTraits, ({ one }) => ({
+  posting: one(jobPosting, {
+    fields: [redFlagTraits.jobPostingId],
+    references: [jobPosting.id],
+  }),
+}));
 
 
 export const jobApplicationRelations = relations(jobApplication, ({ one, many }) => ({
@@ -252,6 +270,7 @@ export const schema = {
   jobQualifications,
   mandatoryCriteria,
   softSkills,
+  redFlagTraits,
   jobRequirement,
   jobApplication,
   applicationAttachment,
@@ -261,6 +280,7 @@ export const schema = {
   jobQualificationsRelations,
   mandatoryCriteriaRelations,
   softSkillsRelations,
+  redFlagTraitsRelations,
   jobApplicationRelations,
   applicationAttachmentRelations,
   aiAnalysisRelations,
