@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { updateApplicationStatus } from "@/server/application";
+import { ScoreCircle } from "@/components/ui/score-circle";
 
 // Application status options based on applicationStatusEnum
 const APPLICATION_STATUS_OPTIONS = [
@@ -345,15 +346,11 @@ export function RankingTable({
                   <td>
                     <div className="flex flex-col items-start justify-start">
                       {app.grade !== null ? (
-                        <>
-                          <div className="flex items-start justify-start gap-2">
-                            <div className="w-12 h-12 rounded-full border-4 border-green-500 flex items-center justify-center">
-                              <span className="text-sm font-bold">
-                                {app.grade}
-                              </span>
-                            </div>
-                          </div>
-                        </>
+                        <ScoreCircle
+                          score={app.grade}
+                          size="small"
+                          showLabel={false}
+                        />
                       ) : (
                         <span className="text-sm text-slate-400">
                           Not scored

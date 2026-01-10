@@ -29,10 +29,11 @@ export const APPLICATION_STATUS_CONFIG = {
   },
   WAITLISTED: {
     label: "Waitlisted",
-    color: "#F59E0B",
-    bgColor: "bg-amber-500",
-    textColor: "text-amber-700",
-    bgLight: "bg-amber-50",
+    color: "#22C55E",
+    bgColor: "bg-green-500",
+    textColor: "text-green-700",
+    bgLight: "bg-green-50",
+    borderColor: "border-green-500",
   },
   INTERVIEW: {
     label: "Interview",

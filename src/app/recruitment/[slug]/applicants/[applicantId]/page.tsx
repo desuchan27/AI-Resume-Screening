@@ -14,6 +14,8 @@ import {
 import { Button } from "@/components/buttons/button";
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
 import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
+import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
+import { ScoreCircle } from "@/components/ui/score-circle";
 
 export default async function ApplicantDetailPage({
   params,
@@ -99,21 +101,10 @@ export default async function ApplicantDetailPage({
 
                 {/* Status Badge */}
                 <div className="flex justify-center mb-6">
-                  <span
-                    className={`inline-flex items-center px-3 py-1 rounded-full text-sm font-medium ${
-                      app.status === "PENDING"
-                        ? "bg-yellow-100 text-yellow-800"
-                        : app.status === "QUALIFIED"
-                        ? "bg-green-100 text-green-800"
-                        : app.status === "UNQUALIFIED"
-                        ? "bg-red-100 text-red-800"
-                        : app.status === "WAITLISTED"
-                        ? "bg-blue-100 text-blue-800"
-                        : "bg-purple-100 text-purple-800"
-                    }`}
-                  >
-                    {app.status}
-                  </span>
+                  <ApplicationStatusBadge
+                    status={app.status}
+                    variant="profile"
+                  />
                 </div>
 
                 {/* Contact Info */}
@@ -145,17 +136,12 @@ export default async function ApplicantDetailPage({
                 {/* AI Score */}
                 {app.grade !== null && (
                   <div className="border-t border-slate-200 pt-6">
-                    <h3 className="text-sm font-medium text-slate-600 mb-3">
+                    <h3 className="text-sm font-medium text-slate-600 mb-4 text-center">
                       AI Assessment
                     </h3>
-                    <div className="flex items-center justify-center mb-2">
-                      <div className="w-20 h-20 rounded-full border-4 border-green-500 flex items-center justify-center">
-                        <span className="text-2xl font-bold">{app.grade}</span>
-                      </div>
+                    <div className="flex justify-center">
+                      <ScoreCircle score={app.grade} label={app.gradeLabel} />
                     </div>
-                    <p className="text-center text-sm font-medium text-slate-700">
-                      {app.gradeLabel}
-                    </p>
                   </div>
                 )}
               </div>
