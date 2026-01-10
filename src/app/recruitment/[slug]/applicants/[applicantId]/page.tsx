@@ -16,6 +16,7 @@ import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
 import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
 import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
 import { ScoreCircle } from "@/components/ui/score-circle";
+import Separator from "@/components/layout/separator";
 
 export default async function ApplicantDetailPage({
   params,
@@ -63,52 +64,50 @@ export default async function ApplicantDetailPage({
       {/* Main Content */}
       <div className="min-h-screen">
         {/* Back Button */}
-        <div className="max-w-7xl mx-auto px-8 pt-4">
-          <Link
-            href={`/recruitment/${slug}`}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            Back to Applicants
-          </Link>
-        </div>
 
         {/* Main Content */}
         <div className="max-w-7xl mx-auto px-8 py-8">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-[2rem]">
             {/* Left Column - Applicant Info */}
             <div className="lg:col-span-1">
-              <div className="bg-white rounded-lg border border-slate-200 p-6">
-                {/* Avatar */}
-                <div className="flex justify-center mb-4">
-                  {app.image ? (
-                    <img
-                      src={app.image}
-                      alt={app.name}
-                      className="w-32 h-32 rounded-full object-cover"
+              <div className="sticky top-8 flex flex-col gap-[2rem] max-h-[calc(100vh-4rem)] overflow-y-auto bg-white rounded-lg border border-slate-200 p-[2rem]">
+                <Link
+                  href={`/recruitment/${slug}`}
+                  className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 transition-colors w-fit hover:border-b"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Back to Applicants
+                </Link>
+                <div className="flex flex-col gap-[0.5rem]">
+                  {/* Avatar */}
+                  <div className="flex justify-center">
+                    {app.image ? (
+                      <img
+                        src={app.image}
+                        alt={app.name}
+                        className="w-32 h-32 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-32 h-32 rounded-full bg-slate-200 flex items-center justify-center">
+                        <User className="w-16 h-16 text-slate-500" />
+                      </div>
+                    )}
+                  </div>
+                  {/* Name */}
+                  <h1 className="text-2xl font-bold text-center text-slate-900">
+                    {app.name}
+                  </h1>
+                  {/* Status Badge */}
+                  <div className="flex justify-center">
+                    <ApplicationStatusBadge
+                      status={app.status}
+                      variant="profile"
                     />
-                  ) : (
-                    <div className="w-32 h-32 rounded-full bg-slate-200 flex items-center justify-center">
-                      <User className="w-16 h-16 text-slate-500" />
-                    </div>
-                  )}
-                </div>
-
-                {/* Name */}
-                <h1 className="text-2xl font-bold text-center text-slate-900 mb-1">
-                  {app.name}
-                </h1>
-
-                {/* Status Badge */}
-                <div className="flex justify-center mb-6">
-                  <ApplicationStatusBadge
-                    status={app.status}
-                    variant="profile"
-                  />
+                  </div>
                 </div>
 
                 {/* Contact Info */}
-                <div className="space-y-3 mb-6">
+                <div className="flex flex-col gap-[1rem]">
                   <div className="flex items-center gap-3 text-slate-600">
                     <Mail className="w-5 h-5 flex-shrink-0" />
                     <a
@@ -133,9 +132,11 @@ export default async function ApplicantDetailPage({
                   </div>
                 </div>
 
+                <Separator />
+
                 {/* AI Score */}
                 {app.grade !== null && (
-                  <div className="border-t border-slate-200 pt-6">
+                  <div className="flex flex-col gap-[1rem]">
                     <h3 className="text-sm font-medium text-slate-600 mb-4 text-center">
                       AI Assessment
                     </h3>
@@ -150,7 +151,7 @@ export default async function ApplicantDetailPage({
             {/* Right Column - Details */}
             <div className="lg:col-span-2 space-y-6">
               {/* Personal Information */}
-              <div className="bg-white rounded-lg border border-slate-200 p-6">
+              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <h2 className="text-xl font-bold text-slate-900 mb-4">
                   Personal Information
                 </h2>
@@ -179,7 +180,7 @@ export default async function ApplicantDetailPage({
               </div>
 
               {/* Application Responses */}
-              <div className="bg-white rounded-lg border border-slate-200 p-6">
+              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <h2 className="text-xl font-bold text-slate-900 mb-4">
                   Application Responses
                 </h2>
@@ -212,7 +213,7 @@ export default async function ApplicantDetailPage({
               </div>
 
               {/* AI Analysis */}
-              <div className="bg-white rounded-lg border border-slate-200 p-6">
+              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <h2 className="text-xl font-bold text-slate-900 mb-4">
                   AI Analysis
                 </h2>
@@ -224,7 +225,7 @@ export default async function ApplicantDetailPage({
               </div>
 
               {/* Documents */}
-              <div className="bg-white rounded-lg border border-slate-200 p-6">
+              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <h2 className="text-xl font-bold text-slate-900 mb-4">
                   Documents
                 </h2>

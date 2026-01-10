@@ -15,7 +15,7 @@ export function ScoreCircle({
 }: ScoreCircleProps) {
   // Determine color based on score
   const getScoreColor = (score: number) => {
-    if (score <= 30) return { stroke: "#EF4444", text: "text-red-600" }; // Red
+    if (score <= 35) return { stroke: "#EF4444", text: "text-red-600" }; // Red
     if (score <= 60) return { stroke: "#F97316", text: "text-orange-600" }; // Orange
     return { stroke: "#10B981", text: "text-green-600" }; // Green
   };
