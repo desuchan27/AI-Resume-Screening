@@ -1,0 +1,278 @@
+"use client";
+
+import { useState } from "react";
+import { Job } from "@/types/job";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Button } from "@/components/buttons/button";
+import {
+  Edit2Icon,
+  ChevronLeft,
+  ChevronRight,
+  SearchIcon,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
+} from "lucide-react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  getEffectiveJobStatus,
+  JOB_FILTER_TABS,
+  JOB_SORT_OPTIONS,
+  JobSortOption,
+} from "@/lib/job-utils";
+import { TableContainer } from "@/components/container/table-container";
+import { Input } from "@/components/forms/input";
+import { FilterDropdown } from "@/components/ui/filter-dropdown";
+
+type JobListTableProps = {
+  jobs: Array<
+    Job & {
+      applicationCount: number;
+      updatedBy: string;
+    }
+  >;
+};
+
+export function JobListTable({ jobs }: JobListTableProps) {
+  const router = useRouter();
+  const [selectedJobs, setSelectedJobs] = useState<Set<string>>(new Set());
+  const [statusFilter, setStatusFilter] = useState<string>("All");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [sortBy, setSortBy] = useState<JobSortOption>("title");
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [searchTerm, setSearchTerm] = useState("");
+  const itemsPerPage = 8;
+
+  // Handle column header click for sorting
+  const handleColumnSort = (column: JobSortOption) => {
+    if (sortBy === column) {
+      // Toggle direction if clicking the same column
+      setSortDirection(sortDirection === "asc" ? "desc" : "asc");
+    } else {
+      // Set new sort with default direction
+      setSortBy(column);
+      setSortDirection(column === "title" ? "asc" : "desc");
+    }
+  };
+
+  // Render sort icon for table headers
+  const renderSortIcon = (column: JobSortOption) => {
+    if (sortBy !== column) {
+      return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
+    }
+    return sortDirection === "asc" ? (
+      <ArrowUp className="w-4 h-4 ml-1 inline-block" />
+    ) : (
+      <ArrowDown className="w-4 h-4 ml-1 inline-block" />
+    );
+  };
+
+  // Filter jobs based on effective status and search term
+  const filteredJobs = jobs.filter((job) => {
+    const effectiveStatus = getEffectiveJobStatus(job);
+
+    // Search filter
+    if (
+      searchTerm &&
+      !job.title.toLowerCase().includes(searchTerm.toLowerCase())
+    ) {
+      return false;
+    }
+
+    // Status filter
+    if (statusFilter === "All") return true;
+
+    // For DRAFT, ACTIVE, CLOSED, ARCHIVED - match the effective status
+    return effectiveStatus === statusFilter;
+  });
+
+  // Sort filtered jobs
+  const sortedJobs = [...filteredJobs].sort((a, b) => {
+    let comparison = 0;
+
+    switch (sortBy) {
+      case "latest":
+        comparison =
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        break;
+      case "applicants":
+        comparison = b.applicationCount - a.applicationCount;
+        break;
+      case "title":
+        comparison = a.title.localeCompare(b.title);
+        break;
+      default:
+        return 0;
+    }
+
+    // Reverse if ascending
+    return sortDirection === "asc" ? -comparison : comparison;
+  });
+
+  // Pagination
+  const totalPages = Math.ceil(sortedJobs.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const currentJobs = sortedJobs.slice(startIndex, endIndex);
+
+  // Toggle job selection
+  const toggleJobSelection = (jobId: string) => {
+    const newSelected = new Set(selectedJobs);
+    if (newSelected.has(jobId)) {
+      newSelected.delete(jobId);
+    } else {
+      newSelected.add(jobId);
+    }
+    setSelectedJobs(newSelected);
+  };
+
+  // Format date
+  const formatDate = (date: Date | null | undefined) => {
+    if (!date) return "-";
+    return new Date(date).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  };
+
+  return (
+    <div className="flex flex-col gap-[1.5rem]">
+      {/* Filter and Search Bar */}
+      <div className="flex flex-row gap-[0.5rem]">
+        <FilterDropdown
+          options={[...JOB_FILTER_TABS]}
+          value={statusFilter}
+          onChange={(value) => {
+            setStatusFilter(value);
+            setCurrentPage(1);
+          }}
+        />
+        <Input
+          type="text"
+          placeholder="Search positions..."
+          leftIcon={<SearchIcon className="w-4 h-4" />}
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setCurrentPage(1); // Reset to first page on search
+          }}
+          className="flex-1"
+        />
+      </div>
+      <TableContainer>
+        {/* Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:font-medium [&>th]:text-slate-600 [&>th]:px-[0.875rem] [&>th]:py-[0.875rem]">
+                <th
+                  className="cursor-pointer hover:bg-slate-50 transition-colors select-none"
+                  onClick={() => handleColumnSort("title")}
+                >
+                  Job Position{renderSortIcon("title")}
+                </th>
+                <th
+                  className="cursor-pointer hover:bg-slate-50 transition-colors select-none"
+                  onClick={() => handleColumnSort("applicants")}
+                >
+                  Applicants{renderSortIcon("applicants")}
+                </th>
+                <th>Status</th>
+                <th>Updated By</th>
+                <th
+                  className="cursor-pointer hover:bg-slate-50 transition-colors select-none"
+                  onClick={() => handleColumnSort("latest")}
+                >
+                  Last Updated{renderSortIcon("latest")}
+                </th>
+                <th>Deadline</th>
+                <th className="!p-0 w-12"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {currentJobs.map((job) => (
+                <tr
+                  key={job.id}
+                  className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem]"
+                >
+                  <td>
+                    <Link
+                      href={`/recruitment/${job.slug}`}
+                      className="font-semibold text-black hover:text-slate-700 hover:underline transition-colors cursor-pointer"
+                    >
+                      {job.title}
+                    </Link>
+                  </td>
+                  <td>{job.applicationCount}</td>
+                  <td>
+                    <StatusBadge status={getEffectiveJobStatus(job)} />
+                  </td>
+                  <td>{job.updatedBy}</td>
+                  <td className="!text-slate-500 !font-light">
+                    {formatDate(job.updatedAt)}
+                  </td>
+                  <td className="!text-slate-500 !font-light">
+                    {formatDate(job.deadline)}
+                  </td>
+                  <td>
+                    <Link
+                      href={`/recruitment/${job.slug}/details`}
+                      className="inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-slate-100 transition-colors text-slate-600 hover:text-slate-900"
+                      title="Edit job details"
+                    >
+                      <Edit2Icon className="w-4 h-4" />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between pt-4 border-t border-slate-200">
+            <p className="text-sm text-slate-600">
+              {startIndex + 1}-{Math.min(endIndex, sortedJobs.length)} of{" "}
+              {sortedJobs.length} items
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outlined"
+                size="sm"
+                iconOnly
+                rightIcon={<ChevronLeft className="w-4 h-4" />}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+              />
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                (page) => (
+                  <Button
+                    key={page}
+                    variant={currentPage === page ? "primary" : "outlined"}
+                    size="sm"
+                    onClick={() => setCurrentPage(page)}
+                  >
+                    {page}
+                  </Button>
+                )
+              )}
+              <Button
+                variant="outlined"
+                size="sm"
+                iconOnly
+                rightIcon={<ChevronRight className="w-4 h-4" />}
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
+                disabled={currentPage === totalPages}
+              />
+            </div>
+          </div>
+        )}
+      </TableContainer>
+    </div>
+  );
+}

@@ -115,12 +115,13 @@ export const softSkills = pgTable("soft_skills", {
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
-// REQUIREMENTS: The specific DOCUMENTS they must upload
+// REQUIREMENTS: Global document requirement templates
 export const jobRequirement = pgTable("job_requirement", {
   id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
   name: text("name").notNull(), // e.g. "Application Letter", "Resume", "Diploma"
   isMandatory: boolean("is_mandatory").default(true),
+  acceptsMultiple: boolean("accepts_multiple").default(false), // Allow multiple file uploads
+  order: real("order").notNull().default(0), // For drag-and-drop ordering
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
@@ -139,6 +140,9 @@ export const jobApplication = pgTable("job_application", {
   email: text("email").notNull(),
   phone: text("phone").notNull(), 
 
+  // Applicant Image
+  applicantImage: text("applicant_image"), // URL to applicant's photo/profile picture
+  
   // Based on "Applicant Step 4: One Last Step"
   willingToBeAssignedInButuan: text("willing_to_be_assigned_in_butuan").notNull(), // "Yes", "No", "Nasipit", or custom
   willingToStartASAP: text("willing_to_start_asap").notNull(), // "Yes", "No", or custom
@@ -207,14 +211,7 @@ export const softSkillsRelations = relations(softSkills, ({ one }) => ({
   }),
 }));
 
-export const jobRequirementRelations = relations(jobRequirement, ({ one, many }) => ({
-  posting: one(jobPosting, {
-    fields: [jobRequirement.jobPostingId],
-    references: [jobPosting.id],
-  }),
-  // "Get all files uploaded for this specific requirement type across all applicants"
-  uploads: many(applicationAttachment), 
-}));
+
 
 export const jobApplicationRelations = relations(jobApplication, ({ one, many }) => ({
   posting: one(jobPosting, {
@@ -264,7 +261,6 @@ export const schema = {
   jobQualificationsRelations,
   mandatoryCriteriaRelations,
   softSkillsRelations,
-  jobRequirementRelations,
   jobApplicationRelations,
   applicationAttachmentRelations,
   aiAnalysisRelations,

@@ -23,7 +23,6 @@ export default async function JobDetailPage({ params }: PageProps) {
   return (
     <div className="w-full flex flex-col gap-[1.5rem]">
       <JobDetailsEditor slug={slug} />
-      <Separator />
     </div>
   );
 }

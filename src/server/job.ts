@@ -204,6 +204,56 @@ export const updateJob = async (
   }
 };
 
+export const getJobs = async () => {
+  try {
+    // Get all job postings with creator information and application counts
+    const jobs = await db.query.jobPosting.findMany({
+      with: {
+        creator: {
+          columns: {
+            id: true,
+            firstName: true,
+            lastName: true,
+          },
+        },
+        applications: {
+          columns: {
+            id: true,
+          },
+        },
+      },
+      orderBy: (jobPosting, { desc }) => [desc(jobPosting.updatedAt)],
+    });
+
+    const jobsWithCount = jobs.map((job) => ({
+      id: job.id,
+      title: job.title,
+      slug: job.slug,
+      description: job.description,
+      status: job.status,
+      deadline: job.deadline,
+      createdBy: job.createdBy,
+      createdAt: job.createdAt,
+      updatedAt: job.updatedAt,
+      applicationCount: job.applications.length,
+      updatedBy: job.creator
+        ? `${job.creator.firstName} ${job.creator.lastName}`
+        : "Unknown",
+    }));
+
+    return { success: true, jobs: jobsWithCount };
+  } catch (error) {
+    console.error("Error fetching jobs:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to fetch job postings. Please try again.",
+    };
+  }
+};
+
 export const getJobBySlug = async (slug: string) => {
   try {
     // Get job posting by slug

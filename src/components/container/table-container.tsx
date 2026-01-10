@@ -21,7 +21,7 @@ export const TableContainer = ({
 }: TableContainerProps) => {
   return (
     <div
-      className={`border border-slate-200 rounded-[0.5rem] overflow-hidden bg-white ${className}`}
+      className={`border border-slate-200 rounded-[0.5rem] overflow-visible bg-white ${className}`}
     >
       {children}
     </div>
