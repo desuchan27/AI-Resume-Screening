@@ -19,11 +19,11 @@ export const getEffectiveJobStatus = (job: {
  * Aligned with JOB_STATUS_OPTIONS for consistency
  */
 export const JOB_FILTER_TABS = [
-  { label: "All", value: "All" },
-  { label: "Draft", value: "DRAFT" },
-  { label: "Open", value: "ACTIVE" },
-  { label: "Closed", value: "CLOSED" },
-  { label: "Archived", value: "ARCHIVED" },
+  { label: "All", value: "All", color: "" },
+  { label: "Draft", value: "DRAFT", color: "bg-orange-500" },
+  { label: "Open", value: "ACTIVE", color: "bg-green-500" },
+  { label: "Closed", value: "CLOSED", color: "bg-slate-500" },
+  { label: "Archived", value: "ARCHIVED", color: "bg-purple-500" },
 ] as const;
 
 /**
