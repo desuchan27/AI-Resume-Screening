@@ -1,0 +1,309 @@
+"use server";
+
+import { GoogleGenAI } from "@google/genai";
+
+export async function generateJobDescription(jobTitle: string) {
+  try {
+    if (!jobTitle || jobTitle.trim() === "") {
+      return {
+        success: false,
+        message: "Job title is required to generate a description",
+      };
+    }
+
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+
+    const prompt = `You are a professional HR specialist. Generate a concise and professional job description for the position: "${jobTitle}".
+
+The job description should be a single, well-written paragraph (3-5 sentences) that includes:
+- What the organization is looking for
+- Key responsibilities
+- Important qualifications or skills required
+- Any essential personal qualities or traits
+
+Write in a professional, engaging tone. Keep it concise (around 100-150 words).
+
+Example format:
+"We are looking for dedicated Staff Nurses to join our clinical team at Manuel J. Santos Hospital. You will be responsible for providing high-quality patient care, administering medications, and collaborating with our medical staff to ensure the best outcomes for our patients. Candidates must demonstrate strong communication skills, emotional stamina, and the ability to maintain a cool demeanor under pressure."
+
+Do not include job title, deadline, salary information, or application instructions in the description.`;
+
+    const result = await genAI.models.generateContent({
+      model: "gemini-2.0-flash-exp",
+      contents: prompt,
+    });
+
+    const description = result.text;
+
+    if (!description) {
+      return {
+        success: false,
+        message: "Failed to generate description. Please try again.",
+      };
+    }
+
+    return {
+      success: true,
+      description: description.trim(),
+    };
+  } catch (error) {
+    console.error("Error generating job description:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to generate job description. Please try again.",
+    };
+  }
+}
+
+export async function polishJobDescription(currentDescription: string, jobTitle?: string) {
+  try {
+    if (!currentDescription || currentDescription.trim() === "") {
+      return {
+        success: false,
+        message: "Current description is required to polish",
+      };
+    }
+
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+
+    const titleContext = jobTitle ? ` for the position: "${jobTitle}"` : "";
+    const prompt = `You are a professional HR specialist. Polish and improve the following job description${titleContext}.
+
+Current description:
+"${currentDescription}"
+
+IMPORTANT INSTRUCTIONS (HIGHEST PRIORITY):
+- If the HR has added any specific instructions, requirements, or modifications to the text (e.g., "it should be female", "make it 2 sentences", "add X requirement"), you MUST incorporate these changes as the TOP PRIORITY.
+- User additions and instructions take precedence over general polishing guidelines.
+- Do NOT remove or ignore any content that appears to be user instructions or additions.
+
+General improvements to make (SECONDARY PRIORITY):
+- More professional and engaging tone
+- Clear and concise language
+- Well-structured with proper flow
+- Free of grammatical errors
+- Maintain a paragraph format (100-150 words unless user specifies otherwise)
+
+If the user has added specific instructions or requirements, integrate them naturally into the polished description. Return only the polished description as a single paragraph.
+
+Do not add job title, deadline, salary information, or application instructions unless specifically requested by the user.`;
+
+    const result = await genAI.models.generateContent({
+      model: "gemini-2.0-flash-exp",
+      contents: prompt,
+    });
+
+    const description = result.text;
+
+    if (!description) {
+      return {
+        success: false,
+        message: "Failed to polish description. Please try again.",
+      };
+    }
+
+    return {
+      success: true,
+      description: description.trim(),
+    };
+  } catch (error) {
+    console.error("Error polishing job description:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to polish job description. Please try again.",
+    };
+  }
+}
+
+export async function generateCriteriaFromQualifications(qualifications: string[], jobTitle?: string) {
+  try {
+    if (!qualifications || qualifications.length === 0) {
+      return {
+        success: false,
+        message: "Qualifications are required to generate criteria",
+      };
+    }
+
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+
+    const titleContext = jobTitle ? ` for the position: "${jobTitle}"` : "";
+    const qualsList = qualifications.map((q, i) => `${i + 1}. ${q}`).join('\n');
+    
+    const prompt = `You are an HR specialist. Based on the following job qualifications${titleContext}, generate:
+
+1. Mandatory Criteria (must-have requirements as short tags)
+2. Soft Skills (desirable personal qualities as short tags)
+
+Qualifications:
+${qualsList}
+
+Return ONLY a JSON object with this exact structure:
+{
+  "mandatoryCriteria": ["tag1", "tag2", "tag3"],
+  "softSkills": ["skill1", "skill2", "skill3"]
+}
+
+Guidelines:
+- Mandatory criteria should be specific, measurable requirements (e.g., "Bachelor's Degree", "5+ Years Experience", "Valid License")
+- Soft skills should be personal qualities (e.g., "Team Player", "Problem Solver", "Adaptable")
+- Keep tags short (2-4 words max)
+- Generate 4-6 items for each category
+- Return ONLY the JSON, no additional text`;
+
+    const result = await genAI.models.generateContent({
+      model: "gemini-2.0-flash-exp",
+      contents: prompt,
+    });
+
+    const responseText = result.text?.trim();
+    if (!responseText) {
+      return {
+        success: false,
+        message: "Failed to generate criteria. Please try again.",
+      };
+    }
+
+    // Parse JSON response
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return {
+        success: false,
+        message: "Invalid response format from AI",
+      };
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    return {
+      success: true,
+      mandatoryCriteria: parsed.mandatoryCriteria || [],
+      softSkills: parsed.softSkills || [],
+    };
+  } catch (error) {
+    console.error("Error generating criteria:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to generate criteria. Please try again.",
+    };
+  }
+}
+
+export async function generateRedFlags(qualifications: string[], existingRedFlags: string[], jobTitle?: string) {
+  try {
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+
+    const titleContext = jobTitle ? ` for the position: "${jobTitle}"` : "";
+    const qualsList = qualifications.map((q, i) => `${i + 1}. ${q}`).join('\n');
+    const existingList = existingRedFlags.length > 0 
+      ? `\n\nExisting red flags (generate DIFFERENT ones):\n${existingRedFlags.map((r, i) => `${i + 1}. ${r}`).join('\n')}`
+      : '';
+    
+    // If we already have red flags, don't generate opposites anymore, just more related ones
+    const shouldGenerateOpposites = existingRedFlags.length === 0;
+
+    const oppositesInstruction = shouldGenerateOpposites 
+      ? `1. The OPPOSITE of the required qualifications (e.g., if qualification is "5+ years experience", red flag is "Less than 2 years of relevant experience")` 
+      : ``;
+
+    const prompt = `You are an HR specialist. Based on the following job qualifications${titleContext}, generate red flag traits to watch out for in candidates.
+
+Qualifications:
+${qualsList}${existingList}
+
+Generate 3-5 red flag descriptions that are:
+${oppositesInstruction}
+${shouldGenerateOpposites ? "2." : "1."} Common concerning patterns for this role (e.g., "Frequent job changes", "Unexplained gaps")
+${shouldGenerateOpposites ? "3." : "2."} DIFFERENT from any existing red flags listed above
+
+Return ONLY a JSON array of strings:
+["red flag 1", "red flag 2", "red flag 3"]
+
+Guidelines:
+- Write in clear, human-readable sentences (not tags)
+- Be specific and actionable
+- Focus on objective, measurable concerns
+- Each should be 10-20 words
+- Return ONLY the JSON array, no additional text`;
+
+    const result = await genAI.models.generateContent({
+      model: "gemini-2.0-flash-exp",
+      contents: prompt,
+    });
+
+    const responseText = result.text?.trim();
+    if (!responseText) {
+      return {
+        success: false,
+        message: "Failed to generate red flags. Please try again.",
+      };
+    }
+
+    // Parse JSON response
+    const jsonMatch = responseText.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) {
+      return {
+        success: false,
+        message: "Invalid response format from AI",
+      };
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    return {
+      success: true,
+      redFlags: Array.isArray(parsed) ? parsed : [],
+    };
+  } catch (error) {
+    console.error("Error generating red flags:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to generate red flags. Please try again.",
+    };
+  }
+}
+
+export async function enhanceItem(text: string, type: "qualification" | "redFlag") {
+  try {
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    
+    const context = type === "qualification" 
+      ? "Make this job qualification clearer, more professional, and more specific." 
+      : "Make this candidate red flag description clearer, more objective, and professionally phrased.";
+
+    const prompt = `You are an HR specialist. ${context}
+
+Original Text: "${text}"
+
+Return ONLY the enhanced text as a single string. Do not add quotes or explanations.`;
+
+    const result = await genAI.models.generateContent({
+      model: "gemini-2.0-flash-exp",
+      contents: prompt,
+    });
+
+    const enhancedText = result.text?.trim();
+
+    if (!enhancedText) {
+       return { success: false, message: "Failed to enhance text" };
+    }
+
+    return { success: true, text: enhancedText };
+
+  } catch (error) {
+    console.error("Error enhancing item:", error);
+    return { success: false, message: "Failed to enhance item" };
+  }
+}
+

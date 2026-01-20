@@ -14,6 +14,7 @@ type ButtonProps = {
   onClick?: () => void;
   type?: "button" | "submit" | "reset";
   className?: string;
+  title?: string;
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -29,6 +30,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       onClick,
       type = "button",
       className = "",
+      title,
     },
     ref
   ) => {
@@ -75,6 +77,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         type={type}
         onClick={onClick}
         disabled={isDisabled}
+        title={title}
         className={`${baseStyles} ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
       >
         {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}

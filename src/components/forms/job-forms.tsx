@@ -1,20 +1,25 @@
 "use client";
 
 import { createJob } from "@/server/job";
+import { generateJobDescription, polishJobDescription } from "@/server/ai";
 import { useState, useEffect } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
 import {
-  Loader2,
-  Sparkles,
-  Trash2,
+  CalendarIcon,
   Plus,
+  ArrowRight,
+  Trash2,
+  X,
+  CheckCircle2,
+  AlertCircle,
+  HelpCircle,
+  Sparkles,
+  Loader2,
+  Wand2,
   Pencil,
   Check,
-  ArrowRight,
-  X,
   PlusIcon,
-  Table,
 } from "lucide-react";
 import {
   TableBody,
@@ -27,6 +32,12 @@ import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import Separator from "../layout/separator";
 import { Switch } from "../buttons/switch";
 import { getJobBySlug, updateJob, deleteJob } from "@/server/job";
+import { AIDescriptionModal } from "@/components/ui/ai-description-modal";
+import {
+  generateCriteriaFromQualifications,
+  generateRedFlags,
+  enhanceItem,
+} from "@/server/ai";
 
 export function NewJobForm() {
   const [formData, setFormData] = useState({
@@ -35,6 +46,7 @@ export function NewJobForm() {
     qualifications: [] as string[],
     mandatoryCriteria: [] as string[],
     softSkills: [] as string[],
+    redFlagTraits: [] as string[],
     status: "DRAFT" as "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED",
     deadline: "",
   });
@@ -44,6 +56,24 @@ export function NewJobForm() {
   const [success, setSuccess] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
+  const [isPolishingDescription, setIsPolishingDescription] = useState(false);
+  const [isSyncingCriteria, setIsSyncingCriteria] = useState(false);
+  const [isGeneratingRedFlags, setIsGeneratingRedFlags] = useState(false);
+  const [enhancingQualificationIndex, setEnhancingQualificationIndex] =
+    useState<number | null>(null);
+  const [enhancingRedFlagIndex, setEnhancingRedFlagIndex] = useState<
+    number | null
+  >(null);
+
+  // AI Modal state
+  const [showAIModal, setShowAIModal] = useState(false);
+  const [aiModalMode, setAIModalMode] = useState<"generate" | "polish">(
+    "generate"
+  );
+  const [aiGeneratedDescription, setAIGeneratedDescription] = useState<
+    string | null
+  >(null);
 
   // Track if form has any data (unsaved changes)
   useEffect(() => {
@@ -53,6 +83,7 @@ export function NewJobForm() {
       formData.qualifications.length > 0 ||
       formData.mandatoryCriteria.length > 0 ||
       formData.softSkills.length > 0 ||
+      formData.redFlagTraits.length > 0 ||
       formData.deadline !== "";
 
     setHasUnsavedChanges(hasData && !success);
@@ -127,8 +158,242 @@ export function NewJobForm() {
     }));
   };
 
-  const handleGenerateAI = () => {
-    console.log("Generated with AI! 🤖✨");
+  const handleGenerateAI = async () => {
+    if (!formData.title.trim()) {
+      setError("Please enter a job title first to generate a description");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
+
+    setAIModalMode("generate");
+    setShowAIModal(true);
+    setIsGeneratingDescription(true);
+    setAIGeneratedDescription(null);
+    setError("");
+
+    try {
+      const result = await generateJobDescription(formData.title);
+
+      if (result.success && result.description) {
+        setAIGeneratedDescription(result.description);
+      } else {
+        setError(result.message || "Failed to generate job description");
+        setTimeout(() => setError(""), 5000);
+        setShowAIModal(false);
+      }
+    } catch (err) {
+      setError("An error occurred while generating the description");
+      setTimeout(() => setError(""), 5000);
+      setShowAIModal(false);
+    } finally {
+      setIsGeneratingDescription(false);
+    }
+  };
+
+  const handlePolishAI = async () => {
+    if (!formData.description.trim()) {
+      setError("Please enter a job description first to polish it");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
+
+    setAIModalMode("polish");
+    setShowAIModal(true);
+    setIsPolishingDescription(true);
+    setAIGeneratedDescription(null);
+    setError("");
+
+    try {
+      const result = await polishJobDescription(
+        formData.description,
+        formData.title
+      );
+
+      if (result.success && result.description) {
+        setAIGeneratedDescription(result.description);
+      } else {
+        setError(result.message || "Failed to polish job description");
+        setTimeout(() => setError(""), 5000);
+        setShowAIModal(false);
+      }
+    } catch (err) {
+      setError("An error occurred while polishing the description");
+      setTimeout(() => setError(""), 5000);
+      setShowAIModal(false);
+    } finally {
+      setIsPolishingDescription(false);
+    }
+  };
+
+  const handleApplyAIDescription = (description: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      description: description,
+    }));
+    setShowAIModal(false);
+    setAIGeneratedDescription(null);
+  };
+
+  const handleCloseAIModal = () => {
+    setShowAIModal(false);
+    setAIGeneratedDescription(null);
+  };
+
+  const handleImproveAI = async (editedText?: string) => {
+    const textToImprove = editedText || aiGeneratedDescription;
+    if (!textToImprove) return;
+
+    setIsPolishingDescription(true);
+    setError("");
+
+    try {
+      const result = await polishJobDescription(textToImprove, formData.title);
+
+      if (result.success && result.description) {
+        setAIGeneratedDescription(result.description);
+      } else {
+        setError(result.message || "Failed to improve description");
+        setTimeout(() => setError(""), 5000);
+      }
+    } catch (err) {
+      setError("An error occurred while improving the description");
+      setTimeout(() => setError(""), 5000);
+    } finally {
+      setIsPolishingDescription(false);
+    }
+  };
+
+  const handleSyncCriteriaAI = async () => {
+    if (formData.qualifications.length === 0) {
+      setError("Please add some Qualifications first to sync criteria");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
+
+    setIsSyncingCriteria(true);
+    setError("");
+
+    try {
+      const result = await generateCriteriaFromQualifications(
+        formData.qualifications,
+        formData.title
+      );
+
+      if (result.success) {
+        setFormData((prev) => ({
+          ...prev,
+          mandatoryCriteria: [
+            ...new Set([
+              ...prev.mandatoryCriteria,
+              ...result.mandatoryCriteria,
+            ]),
+          ],
+          softSkills: [...new Set([...prev.softSkills, ...result.softSkills])],
+        }));
+        setSuccessMessage("Criteria and Soft Skills generated successfully!");
+        setTimeout(() => setSuccessMessage(""), 3000);
+      } else {
+        setError(result.message || "Failed to generate criteria");
+        setTimeout(() => setError(""), 5000);
+      }
+    } catch (err) {
+      setError("An error occurred while generating criteria");
+      setTimeout(() => setError(""), 5000);
+    } finally {
+      setIsSyncingCriteria(false);
+    }
+  };
+
+  const handleGenerateRedFlagsAI = async () => {
+    if (formData.qualifications.length === 0) {
+      setError("Please add Qualifications first to generate red flags");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
+
+    setIsGeneratingRedFlags(true);
+    setError("");
+
+    try {
+      const result = await generateRedFlags(
+        formData.qualifications,
+        formData.redFlagTraits,
+        formData.title
+      );
+
+      if (result.success && result.redFlags) {
+        setFormData((prev) => ({
+          ...prev,
+          redFlagTraits: [
+            ...new Set([...prev.redFlagTraits, ...result.redFlags]),
+          ],
+        }));
+        setSuccessMessage("Red flags generated successfully!");
+        setTimeout(() => setSuccessMessage(""), 3000);
+      } else {
+        setError(result.message || "Failed to generate red flags");
+        setTimeout(() => setError(""), 5000);
+      }
+    } catch (err) {
+      setError("An error occurred while generating red flags");
+      setTimeout(() => setError(""), 5000);
+    } finally {
+      setIsGeneratingRedFlags(false);
+    }
+  };
+
+  const handleEnhanceQualification = async (index: number) => {
+    setEnhancingQualificationIndex(index);
+    try {
+      const result = await enhanceItem(
+        formData.qualifications[index],
+        "qualification"
+      );
+      if (result.success && result.text) {
+        setFormData((prev) => {
+          const newQuals = [...prev.qualifications];
+          newQuals[index] = result.text!;
+          return { ...prev, qualifications: newQuals };
+        });
+        setSuccessMessage("Enhanced successfully!");
+        setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to enhance qualification");
+        setTimeout(() => setError(""), 3000);
+      }
+    } catch {
+      setError("Error enhancing qualification");
+      setTimeout(() => setError(""), 3000);
+    } finally {
+      setEnhancingQualificationIndex(null);
+    }
+  };
+
+  const handleEnhanceRedFlag = async (index: number) => {
+    setEnhancingRedFlagIndex(index);
+    try {
+      const result = await enhanceItem(
+        formData.redFlagTraits[index],
+        "redFlag"
+      );
+      if (result.success && result.text) {
+        setFormData((prev) => {
+          const newFlags = [...prev.redFlagTraits];
+          newFlags[index] = result.text!;
+          return { ...prev, redFlagTraits: newFlags };
+        });
+        setSuccessMessage("Enhanced successfully!");
+        setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to enhance red flag");
+        setTimeout(() => setError(""), 3000);
+      }
+    } catch {
+      setError("Error enhancing red flag");
+      setTimeout(() => setError(""), 3000);
+    } finally {
+      setEnhancingRedFlagIndex(null);
+    }
   };
 
   const [mandatoryCriteriaInput, setMandatoryCriteriaInput] = useState("");
@@ -220,6 +485,50 @@ export function NewJobForm() {
     setEditingSkillValue("");
   };
 
+  // Red flag traits handlers
+  const [redFlagInput, setRedFlagInput] = useState("");
+
+  const handleAddRedFlag = () => {
+    if (redFlagInput.trim()) {
+      setFormData((prev) => ({
+        ...prev,
+        redFlagTraits: [...prev.redFlagTraits, redFlagInput.trim()],
+      }));
+      setRedFlagInput("");
+    }
+  };
+
+  const handleRemoveRedFlag = (index: number) => {
+    setFormData((prev) => ({
+      ...prev,
+      redFlagTraits: prev.redFlagTraits.filter((_, i) => i !== index),
+    }));
+  };
+
+  // Edit state for red flag traits tags
+  const [editingRedFlagIndex, setEditingRedFlagIndex] = useState<number | null>(
+    null
+  );
+  const [editingRedFlagValue, setEditingRedFlagValue] = useState("");
+
+  const handleEditRedFlag = (index: number) => {
+    setEditingRedFlagIndex(index);
+    setEditingRedFlagValue(formData.redFlagTraits[index]);
+  };
+
+  const handleSaveRedFlag = () => {
+    if (editingRedFlagValue.trim() && editingRedFlagIndex !== null) {
+      setFormData((prev) => ({
+        ...prev,
+        redFlagTraits: prev.redFlagTraits.map((r, i) =>
+          i === editingRedFlagIndex ? editingRedFlagValue.trim() : r
+        ),
+      }));
+    }
+    setEditingRedFlagIndex(null);
+    setEditingRedFlagValue("");
+  };
+
   const handleSyncWithAI = () => {
     console.log("Syncing with AI! 🤖✨");
   };
@@ -231,7 +540,8 @@ export function NewJobForm() {
     formData.deadline !== "" &&
     formData.qualifications.length > 0 &&
     formData.mandatoryCriteria.length > 0 &&
-    formData.softSkills.length > 0;
+    formData.softSkills.length > 0 &&
+    formData.redFlagTraits.length > 0;
 
   const handleSaveAsDraft = async () => {
     setError("");
@@ -244,6 +554,7 @@ export function NewJobForm() {
       qualifications,
       mandatoryCriteria,
       softSkills,
+      redFlagTraits,
       deadline,
     } = formData;
 
@@ -261,6 +572,7 @@ export function NewJobForm() {
         qualifications,
         mandatoryCriteria,
         softSkills,
+        redFlagTraits,
         deadline ? new Date(deadline) : null,
         "DRAFT" // Force status to DRAFT
       );
@@ -276,6 +588,7 @@ export function NewJobForm() {
           qualifications: [],
           mandatoryCriteria: [],
           softSkills: [],
+          redFlagTraits: [],
           status: "DRAFT",
           deadline: "",
         });
@@ -305,6 +618,7 @@ export function NewJobForm() {
       qualifications,
       mandatoryCriteria,
       softSkills,
+      redFlagTraits,
       status,
       deadline,
     } = formData;
@@ -315,6 +629,7 @@ export function NewJobForm() {
       !qualifications.length ||
       !mandatoryCriteria.length ||
       !softSkills.length ||
+      !redFlagTraits.length ||
       !deadline
     ) {
       setError("Please fill in all required fields");
@@ -329,6 +644,7 @@ export function NewJobForm() {
         qualifications,
         mandatoryCriteria,
         softSkills,
+        redFlagTraits,
         deadline ? new Date(deadline) : null,
         status
       );
@@ -343,6 +659,7 @@ export function NewJobForm() {
           qualifications: [],
           mandatoryCriteria: [],
           softSkills: [],
+          redFlagTraits: [],
           status: "DRAFT",
           deadline: "",
         });
@@ -361,7 +678,7 @@ export function NewJobForm() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="w-full flex flex-col gap-[1.5rem]">
+    <form onSubmit={handleSubmit} className="w-full flex flex-col gap-[3rem]">
       {/* Success/Error Messages */}
       {success && (
         <div className="px-4 py-3 rounded-lg bg-green-50 border border-green-200">
@@ -412,15 +729,48 @@ export function NewJobForm() {
             onChange={handleInputChange}
             rows={6}
           />
-          <Button
-            variant="primary"
-            type="button"
-            onClick={handleGenerateAI}
-            className="w-fit"
-            rightIcon={<Sparkles className="w-4 h-4" />}
-          >
-            Generate with AI
-          </Button>
+          <div className="flex gap-[0.5rem]">
+            <Button
+              variant="primary"
+              type="button"
+              onClick={handleGenerateAI}
+              disabled={
+                isGeneratingDescription ||
+                isPolishingDescription ||
+                !formData.title.trim()
+              }
+              className="w-fit"
+              rightIcon={
+                isGeneratingDescription ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )
+              }
+            >
+              {isGeneratingDescription ? "Generating..." : "Generate with AI"}
+            </Button>
+            <Button
+              variant="outlined"
+              type="button"
+              onClick={handlePolishAI}
+              disabled={
+                isPolishingDescription ||
+                isGeneratingDescription ||
+                !formData.description.trim()
+              }
+              className="w-fit"
+              rightIcon={
+                isPolishingDescription ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4" />
+                )
+              }
+            >
+              {isPolishingDescription ? "Polishing..." : "Polish with AI"}
+            </Button>
+          </div>
         </span>
       </div>
 
@@ -432,6 +782,10 @@ export function NewJobForm() {
               <h3 className="text-[1.125rem] font-semibold">
                 Job Requirements
               </h3>
+              <p className="text-[0.875rem] text-muted-foreground w-full break-words">
+                Define the specific skills, qualifications, and attributes
+                required for this role.
+              </p>
               <p className="text-[0.875rem] text-gray-600">
                 Define the core requirements for this position by entering them
                 below. Once you've added your criteria, use the "Sync with AI"
@@ -482,20 +836,37 @@ export function NewJobForm() {
                   ) : (
                     <>
                       <span className="flex-1 text-[0.875rem]">{qual}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleEditQualification(index)}
-                        className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                      >
-                        <Pencil className="w-4 h-4 text-gray-600" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveQualification(index)}
-                        className="p-2 hover:bg-red-50 rounded-lg transition-colors"
-                      >
-                        <Trash2 className="w-4 h-4 text-red-500" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleEnhanceQualification(index)}
+                          disabled={enhancingQualificationIndex === index}
+                          title="Enhance with AI"
+                          className="p-2 hover:bg-blue-50 rounded-lg transition-colors"
+                        >
+                          {enhancingQualificationIndex === index ? (
+                            <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+                          ) : (
+                            <Wand2 className="w-4 h-4 text-blue-600" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEditQualification(index)}
+                          title="Edit"
+                          className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                        >
+                          <Pencil className="w-4 h-4 text-gray-600" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveQualification(index)}
+                          title="Delete"
+                          className="p-2 hover:bg-red-50 rounded-lg transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4 text-red-500" />
+                        </button>
+                      </div>
                     </>
                   )}
                 </div>
@@ -529,11 +900,20 @@ export function NewJobForm() {
             <Button
               variant="primary"
               type="button"
-              onClick={handleSyncWithAI}
+              onClick={handleSyncCriteriaAI}
+              disabled={
+                isSyncingCriteria || formData.qualifications.length === 0
+              }
               className="w-full"
-              rightIcon={<Sparkles className="w-4 h-4" />}
+              rightIcon={
+                isSyncingCriteria ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-white" />
+                ) : (
+                  <Sparkles className="w-4 h-4 text-white" />
+                )
+              }
             >
-              Sync With AI
+              {isSyncingCriteria ? "Syncing..." : "Sync With AI"}
             </Button>
           </div>
         </div>
@@ -694,6 +1074,128 @@ export function NewJobForm() {
           </TableContainer>
         </div>
       </div>
+      {/* Red Flag Traits Section */}
+      <div className="flex flex-col w-full xl:w-1/2 gap-[0.5rem]">
+        <h3 className="text-[1.125rem] font-semibold">Red Flag Traits</h3>
+        <p className="text-[0.875rem] text-gray-600">
+          Define negative indicators in clear, human-readable descriptions.
+          These serve as prompt information for the AI to identify concerning
+          patterns in candidate profiles.
+        </p>
+
+        {/* Red Flag Traits List */}
+        <div className="flex flex-col w-full gap-[0.5rem]">
+          {formData.redFlagTraits.map((trait, index) => (
+            <div
+              key={index}
+              className="flex items-center gap-[0.5rem] px-4 py-2 border border-slate-200 rounded-lg bg-white"
+            >
+              {editingRedFlagIndex === index ? (
+                <>
+                  <input
+                    type="text"
+                    value={editingRedFlagValue}
+                    onChange={(e) => setEditingRedFlagValue(e.target.value)}
+                    onKeyPress={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleSaveRedFlag();
+                      }
+                    }}
+                    className="flex-1 px-2 py-1 border border-slate-200 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-[0.875rem]"
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSaveRedFlag()}
+                    className="p-2 hover:bg-green-50 rounded-lg transition-colors"
+                  >
+                    <Check className="w-4 h-4 text-green-600" />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span className="flex-1 text-[0.875rem]">{trait}</span>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => handleEnhanceRedFlag(index)}
+                      disabled={enhancingRedFlagIndex === index}
+                      title="Enhance with AI"
+                      className="p-2 hover:bg-blue-50 rounded-lg transition-colors"
+                    >
+                      {enhancingRedFlagIndex === index ? (
+                        <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+                      ) : (
+                        <Wand2 className="w-4 h-4 text-blue-600" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleEditRedFlag(index)}
+                      title="Edit"
+                      className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+                    >
+                      <Pencil className="w-4 h-4 text-gray-600" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveRedFlag(index)}
+                      title="Delete"
+                      className="p-2 hover:bg-red-50 rounded-lg transition-colors"
+                    >
+                      <Trash2 className="w-4 h-4 text-red-500" />
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* Add Red Flag Input */}
+        <div className="flex gap-[0.5rem]">
+          <Input
+            type="text"
+            placeholder="Ex: Frequent job hopping with less than 1 year at each position, Employment gaps longer than 6 months..."
+            value={redFlagInput}
+            onChange={(e) => setRedFlagInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleAddRedFlag();
+              }
+            }}
+            className="flex-1"
+          />
+          <Button
+            type="button"
+            variant="primary"
+            onClick={handleAddRedFlag}
+            rightIcon={<Plus className="w-4 h-4" />}
+          >
+            Add
+          </Button>
+        </div>
+        <Button
+          variant="primary"
+          type="button"
+          onClick={handleGenerateRedFlagsAI}
+          disabled={
+            isGeneratingRedFlags || formData.qualifications.length === 0
+          }
+          className="w-full"
+          rightIcon={
+            isGeneratingRedFlags ? (
+              <Loader2 className="w-4 h-4 animate-spin text-white" />
+            ) : (
+              <Wand2 className="w-4 h-4 text-white" />
+            )
+          }
+        >
+          {isGeneratingRedFlags ? "Generating..." : "Generate with AI"}
+        </Button>
+      </div>
       <Separator />
       <div className="flex flex-row gap-[1.5rem] justify-between items-center">
         <div className="flex flex-row gap-[1.5rem] items-start">
@@ -733,6 +1235,21 @@ export function NewJobForm() {
           </Button>
         </div>
       </div>
+
+      {/* AI Description Modal */}
+      <AIDescriptionModal
+        isOpen={showAIModal}
+        onClose={handleCloseAIModal}
+        onApply={handleApplyAIDescription}
+        onRegenerate={
+          aiModalMode === "generate" ? handleGenerateAI : handlePolishAI
+        }
+        onImprove={handleImproveAI}
+        currentDescription={formData.description}
+        mode={aiModalMode}
+        isLoading={isGeneratingDescription || isPolishingDescription}
+        generatedDescription={aiGeneratedDescription}
+      />
     </form>
   );
 }
@@ -748,6 +1265,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
   const [qualifications, setQualifications] = useState<string[]>([]);
   const [mandatoryCriteria, setMandatoryCriteria] = useState<string[]>([]);
   const [softSkills, setSoftSkills] = useState<string[]>([]);
+  const [redFlagTraits, setRedFlagTraits] = useState<string[]>([]);
   const [deadline, setDeadline] = useState<string>("");
   const [status, setStatus] = useState<"DRAFT" | "ACTIVE" | "CLOSED">("DRAFT");
 
@@ -768,6 +1286,60 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
   const [deleteConfirmationSlug, setDeleteConfirmationSlug] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isSyncingCriteria, setIsSyncingCriteria] = useState(false);
+  const [isGeneratingRedFlags, setIsGeneratingRedFlags] = useState(false);
+
+  const [enhancingQualificationIndex, setEnhancingQualificationIndex] =
+    useState<number | null>(null);
+  const [enhancingRedFlagIndex, setEnhancingRedFlagIndex] = useState<
+    number | null
+  >(null);
+
+  const handleEnhanceQualification = async (index: number) => {
+    setEnhancingQualificationIndex(index);
+    try {
+      const result = await enhanceItem(qualifications[index], "qualification");
+      if (result.success && result.text) {
+        const newQuals = [...qualifications];
+        newQuals[index] = result.text!;
+        setQualifications(newQuals);
+        setHasChanges(true);
+        setSuccessMessage("Enhanced successfully!");
+        setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to enhance qualification");
+        setTimeout(() => setError(""), 3000);
+      }
+    } catch {
+      setError("Error enhancing qualification");
+      setTimeout(() => setError(""), 3000);
+    } finally {
+      setEnhancingQualificationIndex(null);
+    }
+  };
+
+  const handleEnhanceRedFlag = async (index: number) => {
+    setEnhancingRedFlagIndex(index);
+    try {
+      const result = await enhanceItem(redFlagTraits[index], "redFlag");
+      if (result.success && result.text) {
+        const newFlags = [...redFlagTraits];
+        newFlags[index] = result.text!;
+        setRedFlagTraits(newFlags);
+        setHasChanges(true);
+        setSuccessMessage("Enhanced successfully!");
+        setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to enhance red flag");
+        setTimeout(() => setError(""), 3000);
+      }
+    } catch {
+      setError("Error enhancing red flag");
+      setTimeout(() => setError(""), 3000);
+    } finally {
+      setEnhancingRedFlagIndex(null);
+    }
+  };
 
   // Fetch job data
   useEffect(() => {
@@ -782,6 +1354,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
           setQualifications(result.job.qualifications || []);
           setMandatoryCriteria(result.job.mandatoryCriteria || []);
           setSoftSkills(result.job.softSkills || []);
+          setRedFlagTraits(result.job.redFlagTraits || []);
           // Filter out ARCHIVED status, default to DRAFT
           const jobStatus =
             result.job.status === "ARCHIVED"
@@ -820,6 +1393,8 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
       JSON.stringify(mandatoryCriteria) !==
         JSON.stringify(job.mandatoryCriteria) ||
       JSON.stringify(softSkills) !== JSON.stringify(job.softSkills) ||
+      JSON.stringify(redFlagTraits) !==
+        JSON.stringify(job.redFlagTraits || []) ||
       deadline !== originalDeadline ||
       status !== (job.status || "DRAFT");
 
@@ -830,6 +1405,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
     qualifications,
     mandatoryCriteria,
     softSkills,
+    redFlagTraits,
     deadline,
     status,
     job,
@@ -850,14 +1426,21 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
         qualifications,
         mandatoryCriteria,
         softSkills,
+        redFlagTraits,
         deadline: deadline ? new Date(deadline) : null,
         status,
       });
 
       if (result.success) {
         setSuccessMessage("Changes saved successfully!");
-        setJob(result.job);
-        setHasChanges(false);
+        // Update job state with current form values since updateJob only returns the base record
+        setJob({
+          ...result.job,
+          qualifications,
+          mandatoryCriteria,
+          softSkills,
+          redFlagTraits,
+        });
         setTimeout(() => setSuccessMessage(""), 3000);
       } else {
         setError(result.message || "Failed to save changes");
@@ -890,6 +1473,73 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
       );
       setError("");
       setSuccessMessage("");
+    }
+  };
+
+  const handleSyncCriteriaAI = async () => {
+    if (qualifications.length === 0) return;
+
+    setIsSyncingCriteria(true);
+    setError("");
+
+    try {
+      const result = await generateCriteriaFromQualifications(
+        qualifications,
+        title
+      );
+
+      if (result.success && result.mandatoryCriteria && result.softSkills) {
+        setMandatoryCriteria((prev) =>
+          Array.from(new Set([...prev, ...result.mandatoryCriteria!])).slice(
+            0,
+            10
+          )
+        );
+        setSoftSkills((prev) =>
+          Array.from(new Set([...prev, ...result.softSkills!])).slice(0, 10)
+        );
+        setSuccessMessage("Criteria synced with AI!");
+        setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to generate criteria");
+        setTimeout(() => setError(""), 3000);
+      }
+    } catch {
+      setError("Error syncing criteria");
+      setTimeout(() => setError(""), 3000);
+    } finally {
+      setIsSyncingCriteria(false);
+    }
+  };
+
+  const handleGenerateRedFlagsAI = async () => {
+    if (qualifications.length === 0) return;
+
+    setIsGeneratingRedFlags(true);
+    setError("");
+
+    try {
+      const result = await generateRedFlags(
+        qualifications,
+        redFlagTraits,
+        title
+      );
+
+      if (result.success && result.redFlags) {
+        setRedFlagTraits((prev) =>
+          Array.from(new Set([...prev, ...result.redFlags!]))
+        );
+        setSuccessMessage("Red flags generated!");
+        setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to generate red flags");
+        setTimeout(() => setError(""), 3000);
+      }
+    } catch {
+      setError("Error generating red flags");
+      setTimeout(() => setError(""), 3000);
+    } finally {
+      setIsGeneratingRedFlags(false);
     }
   };
 
@@ -1075,6 +1725,41 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
     setSoftSkills(softSkills.filter((_, i) => i !== index));
   };
 
+  // Add/Remove/Edit handlers for Red Flags
+  const [addingRedFlag, setAddingRedFlag] = useState(false);
+  const [redFlagInput, setRedFlagInput] = useState("");
+  const [editingRedFlagIndex, setEditingRedFlagIndex] = useState<number | null>(
+    null
+  );
+  const [editingRedFlagValue, setEditingRedFlagValue] = useState("");
+
+  const handleAddRedFlag = () => {
+    if (redFlagInput.trim()) {
+      setRedFlagTraits([...redFlagTraits, redFlagInput.trim()]);
+      setRedFlagInput("");
+      setAddingRedFlag(false);
+    }
+  };
+
+  const handleEditRedFlag = (index: number) => {
+    setEditingRedFlagIndex(index);
+    setEditingRedFlagValue(redFlagTraits[index]);
+  };
+
+  const handleSaveRedFlag = () => {
+    if (editingRedFlagValue.trim() && editingRedFlagIndex !== null) {
+      const newFlags = [...redFlagTraits];
+      newFlags[editingRedFlagIndex] = editingRedFlagValue.trim();
+      setRedFlagTraits(newFlags);
+      setEditingRedFlagIndex(null);
+      setEditingRedFlagValue("");
+    }
+  };
+
+  const handleRemoveRedFlag = (index: number) => {
+    setRedFlagTraits(redFlagTraits.filter((_, i) => i !== index));
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
@@ -1105,8 +1790,20 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
         {/* Qualifications Section */}
         <div className="w-full xl:w-1/2 flex flex-col gap-[1rem]">
           <h3 className="text-[1.125rem] font-semibold">Qualifications</h3>
-          <Button rightIcon={<Sparkles className="w-4 h-4" />}>
-            Sync With AI
+          <Button
+            type="button"
+            className="w-full"
+            onClick={handleSyncCriteriaAI}
+            disabled={isSyncingCriteria || qualifications.length === 0}
+            rightIcon={
+              isSyncingCriteria ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Sparkles className="w-4 h-4" />
+              )
+            }
+          >
+            {isSyncingCriteria ? "Syncing..." : "Sync With AI"}
           </Button>
           <TableContainer>
             <TableHeader className="flex flex-row justify-between items-center">
@@ -1169,6 +1866,23 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
                       variant="ghost"
                       size="sm"
                       iconOnly
+                      title="Enhance with AI"
+                      onClick={() => handleEnhanceQualification(index)}
+                      disabled={enhancingQualificationIndex === index}
+                      rightIcon={
+                        enhancingQualificationIndex === index ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                        ) : (
+                          <Wand2 className="w-4 h-4 text-blue-600" />
+                        )
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      title="Edit"
                       onClick={() => handleEditQualification(index)}
                       rightIcon={<Pencil className="w-4 h-4" />}
                     />
@@ -1177,6 +1891,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
                       variant="ghost"
                       size="sm"
                       iconOnly
+                      title="Delete"
                       onClick={() => handleRemoveQualification(index)}
                       rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
                     />
@@ -1467,6 +2182,172 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
                 </div>
               </TableBody>
             )}
+          </TableContainer>
+
+          {/* Red Flag Traits Section */}
+          <TableContainer>
+            <TableHeader className="flex flex-row justify-between items-center bg-red-50/50">
+              <h2 className="text-[1rem] font-semibold text-red-700 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4" /> Red Flag Traits
+              </h2>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                iconOnly
+                onClick={() => setAddingRedFlag(true)}
+                rightIcon={<Plus className="w-4 h-4 text-red-600" />}
+              />
+            </TableHeader>
+            <TableBody className="flex flex-col gap-2">
+              {redFlagTraits.map((flag, index) =>
+                editingRedFlagIndex === index ? (
+                  <div
+                    key={index}
+                    className="flex flex-row justify-between gap-[0.5rem] items-center"
+                  >
+                    <Input
+                      type="text"
+                      value={editingRedFlagValue}
+                      onChange={(e) => setEditingRedFlagValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleSaveRedFlag();
+                        } else if (e.key === "Escape") {
+                          setEditingRedFlagIndex(null);
+                          setEditingRedFlagValue("");
+                        }
+                      }}
+                      autoFocus
+                      size="sm"
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      iconOnly
+                      onClick={handleSaveRedFlag}
+                      rightIcon={<Check className="w-4 h-4" />}
+                    />
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      size="sm"
+                      iconOnly
+                      onClick={() => {
+                        setEditingRedFlagIndex(null);
+                        setEditingRedFlagValue("");
+                      }}
+                      rightIcon={<X className="w-4 h-4" />}
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-row gap-[0.5rem]">
+                    <span className="flex-1 text-sm">{flag}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      title="Enhance with AI"
+                      onClick={() => handleEnhanceRedFlag(index)}
+                      disabled={enhancingRedFlagIndex === index}
+                      rightIcon={
+                        enhancingRedFlagIndex === index ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                        ) : (
+                          <Wand2 className="w-4 h-4 text-blue-600" />
+                        )
+                      }
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      title="Edit"
+                      onClick={() => handleEditRedFlag(index)}
+                      rightIcon={<Pencil className="w-4 h-4" />}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
+                      title="Delete"
+                      onClick={() => handleRemoveRedFlag(index)}
+                      rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+                    />
+                  </div>
+                )
+              )}
+              {addingRedFlag && (
+                <div className="flex flex-col gap-[0.5rem] pt-2 border-t border-slate-200">
+                  <Input
+                    type="text"
+                    placeholder="Enter red flag..."
+                    value={redFlagInput}
+                    onChange={(e) => setRedFlagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddRedFlag();
+                      }
+                    }}
+                    size="sm"
+                    className="flex-1"
+                  />
+                  <div className="flex flex-row justify-end gap-[0.5rem]">
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      size="sm"
+                      onClick={() => {
+                        setAddingRedFlag(false);
+                        setRedFlagInput("");
+                      }}
+                      rightIcon={<X className="w-4 h-4" />}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={handleAddRedFlag}
+                      rightIcon={<PlusIcon className="w-4 h-4" />}
+                    >
+                      Add
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {redFlagTraits.length === 0 && !addingRedFlag && (
+                <p className="text-sm text-gray-400 italic w-full text-center py-4">
+                  No red flags added yet
+                </p>
+              )}
+            </TableBody>
+            <div className="p-2 border-t border-slate-200">
+              <Button
+                type="button"
+                variant="primary"
+                className="w-full"
+                onClick={handleGenerateRedFlagsAI}
+                disabled={isGeneratingRedFlags || qualifications.length === 0}
+                rightIcon={
+                  isGeneratingRedFlags ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Wand2 className="w-4 h-4" />
+                  )
+                }
+              >
+                {isGeneratingRedFlags ? "Generating..." : "Generate with AI"}
+              </Button>
+            </div>
           </TableContainer>
         </div>
       </div>

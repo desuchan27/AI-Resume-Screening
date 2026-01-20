@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
-import { jobPosting, jobQualifications, mandatoryCriteria, softSkills } from "@/db/schema";
+import { jobPosting, jobQualifications, mandatoryCriteria, softSkills, redFlagTraits } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { eq, like } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
@@ -13,6 +13,7 @@ export const createJob = async (
   qualifications: string[],
   mandatoryCriteriaList: string[],
   softSkillsList: string[],
+  redFlagTraitsList: string[],
   deadline: Date | null,
   status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT"
 ) => {
@@ -89,6 +90,17 @@ export const createJob = async (
         );
       }
 
+      // 5. Insert red flag traits
+      if (redFlagTraitsList.length > 0) {
+        await tx.insert(redFlagTraits).values(
+          redFlagTraitsList.map((trait) => ({
+            id: crypto.randomUUID(),
+            jobPostingId: jobId,
+            trait: trait,
+          }))
+        );
+      }
+
       return newJob;
     });
 
@@ -113,6 +125,7 @@ export const updateJob = async (
     qualifications?: string[];
     mandatoryCriteria?: string[];
     softSkills?: string[];
+    redFlagTraits?: string[];
     deadline?: Date | null;
     status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
   }
@@ -183,6 +196,20 @@ export const updateJob = async (
               id: crypto.randomUUID(),
               jobPostingId: jobId,
               skill: skill,
+            }))
+          );
+        }
+      }
+
+      // 5. Update red flag traits
+      if (data.redFlagTraits) {
+        await tx.delete(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId));
+        if (data.redFlagTraits.length > 0) {
+          await tx.insert(redFlagTraits).values(
+            data.redFlagTraits.map((trait) => ({
+              id: crypto.randomUUID(),
+              jobPostingId: jobId,
+              trait: trait,
             }))
           );
         }
@@ -285,6 +312,12 @@ export const getJobBySlug = async (slug: string) => {
       .from(softSkills)
       .where(eq(softSkills.jobPostingId, job.id));
 
+    // Get red flag traits
+    const redFlags = await db
+      .select()
+      .from(redFlagTraits)
+      .where(eq(redFlagTraits.jobPostingId, job.id));
+
     return {
       success: true,
       job: {
@@ -292,6 +325,7 @@ export const getJobBySlug = async (slug: string) => {
         qualifications: qualifications.map(q => q.qualification),
         mandatoryCriteria: criteria.map(c => c.criteria),
         softSkills: skills.map(s => s.skill),
+        redFlagTraits: redFlags.map(r => r.trait),
       },
     };
   } catch (error) {
@@ -324,6 +358,7 @@ export const deleteJob = async (jobId: string) => {
       await tx.delete(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId));
       await tx.delete(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId));
       await tx.delete(softSkills).where(eq(softSkills.jobPostingId, jobId));
+      await tx.delete(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId));
       
       // Finally delete the job posting itself
       await tx.delete(jobPosting).where(eq(jobPosting.id, jobId));
