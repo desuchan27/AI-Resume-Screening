@@ -217,11 +217,155 @@ export default async function ApplicantDetailPage({
                 <h2 className="text-xl font-bold text-slate-900 mb-4">
                   AI Analysis
                 </h2>
-                <div className="prose prose-slate max-w-none">
-                  <p className="text-slate-700 whitespace-pre-wrap">
-                    {app.analysis}
-                  </p>
-                </div>
+                
+                {app.analysisResultJson ? (
+                  <div className="space-y-6">
+                    {/* Title and Status */}
+                    {(() => {
+                      const result = app.analysisResultJson as any;
+                      return (
+                        <>
+                          {result.title && (
+                            <div>
+                              <h3 className="text-lg font-semibold text-slate-900">
+                                {result.title}
+                              </h3>
+                              {result.description && (
+                                <p className="text-slate-600 mt-2">
+                                  {result.description}
+                                </p>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Overall Analysis */}
+                          {result.overallAnalysis && (
+                            <div>
+                              <h4 className="text-sm font-semibold text-slate-700 mb-2">
+                                Overall Assessment
+                              </h4>
+                              <p className="text-slate-600 leading-relaxed">
+                                {result.overallAnalysis}
+                              </p>
+                            </div>
+                          )}
+
+                          {/* Mandatory Criteria */}
+                          {result.criteriaAnalysis?.mandatoryCriteria && 
+                           result.criteriaAnalysis.mandatoryCriteria.length > 0 && (
+                            <div>
+                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                                Mandatory Criteria
+                              </h4>
+                              <div className="space-y-3">
+                                {result.criteriaAnalysis.mandatoryCriteria.map(
+                                  (criteria: any, idx: number) => (
+                                    <div
+                                      key={idx}
+                                      className={`p-4 rounded-lg border-l-4 ${
+                                        criteria.matched
+                                          ? "bg-green-50 border-green-500"
+                                          : "bg-red-50 border-red-500"
+                                      }`}
+                                    >
+                                      <div className="flex items-start justify-between">
+                                        <div className="flex-1">
+                                          <p className="font-medium text-slate-900">
+                                            {criteria.criteria}
+                                          </p>
+                                          <p className="text-sm text-slate-600 mt-1">
+                                            {criteria.evidence}
+                                          </p>
+                                        </div>
+                                        <div className="ml-4 flex items-center gap-2">
+                                          <span
+                                            className={`px-2 py-1 text-xs font-medium rounded ${
+                                              criteria.matched
+                                                ? "bg-green-100 text-green-700"
+                                                : "bg-red-100 text-red-700"
+                                            }`}
+                                          >
+                                            {criteria.matched ? "✓ Met" : "✗ Not Met"}
+                                          </span>
+                                          {criteria.confidence !== undefined && (
+                                            <span className="text-xs text-slate-500">
+                                              {Math.round(criteria.confidence * 100)}%
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Soft Skills */}
+                          {result.criteriaAnalysis?.softSkills && 
+                           result.criteriaAnalysis.softSkills.length > 0 && (
+                            <div>
+                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                                Soft Skills Assessment
+                              </h4>
+                              <div className="space-y-3">
+                                {result.criteriaAnalysis.softSkills.map(
+                                  (skill: any, idx: number) => (
+                                    <div
+                                      key={idx}
+                                      className="p-4 bg-slate-50 rounded-lg"
+                                    >
+                                      <div className="flex items-start justify-between">
+                                        <div className="flex-1">
+                                          <p className="font-medium text-slate-900">
+                                            {skill.skill}
+                                          </p>
+                                          <p className="text-sm text-slate-600 mt-1">
+                                            {skill.evidence}
+                                          </p>
+                                        </div>
+                                        <div className="ml-4">
+                                          <div className="flex items-center gap-2">
+                                            <span className="text-lg font-bold text-slate-900">
+                                              {skill.score}
+                                            </span>
+                                            <span className="text-sm text-slate-500">
+                                              / 100
+                                            </span>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+
+
+                          {/* Conclusion */}
+                          {result.conclusion && (
+                            <div className="p-4 bg-slate-100 rounded-lg">
+                              <h4 className="text-sm font-semibold text-slate-700 mb-2">
+                                Conclusion
+                              </h4>
+                              <p className="text-slate-600 leading-relaxed">
+                                {result.conclusion}
+                              </p>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <div className="prose prose-slate max-w-none">
+                    <p className="text-slate-700 whitespace-pre-wrap">
+                      {app.analysis}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Documents */}
@@ -231,48 +375,75 @@ export default async function ApplicantDetailPage({
                 </h2>
                 {app.attachments && app.attachments.length > 0 ? (
                   <div className="space-y-3">
-                    {app.attachments.map((attachment) => (
-                      <div
-                        key={attachment.id}
-                        className="flex items-center justify-between p-3 border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
-                      >
-                        <div className="flex items-center gap-3 flex-1">
-                          <FileText className="w-5 h-5 text-slate-400 flex-shrink-0" />
-                          <div className="flex-1">
-                            <p className="font-medium text-slate-900">
-                              {attachment.requirementName}
-                            </p>
-                            {attachment.fileName &&
-                              attachment.fileName !== "Unnamed Document" && (
-                                <p className="text-sm text-slate-500 mt-1">
-                                  {attachment.fileName}
-                                </p>
-                              )}
-                          </div>
-                        </div>
-                        <a
-                          href={attachment.fileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline"
+                    {app.attachments.map((attachment, index) => {
+                      // Find AI analysis for this document if it exists
+                      const documentAnalysis = app.analysisResultJson
+                        ? (() => {
+                            const result = app.analysisResultJson as any;
+                            return result.documentAnalysis?.find(
+                              (doc: any) =>
+                                doc.documentType === attachment.requirementName ||
+                                doc.fileName === attachment.requirementName ||
+                                doc.fileName === attachment.fileName ||
+                                doc.documentIndex === index
+                            );
+                          })()
+                        : null;
+
+                      return (
+                        <div
+                          key={attachment.id}
+                          className="border border-slate-200 rounded-lg overflow-hidden"
                         >
-                          View
-                          <svg
-                            className="w-4 h-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <path
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              strokeWidth={2}
-                              d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                            />
-                          </svg>
-                        </a>
-                      </div>
-                    ))}
+                          <div className="flex items-center justify-between p-3 hover:bg-slate-50 transition-colors">
+                            <div className="flex items-center gap-3 flex-1">
+                              <FileText className="w-5 h-5 text-slate-400 flex-shrink-0" />
+                              <div className="flex-1">
+                                <p className="font-medium text-slate-900">
+                                  {attachment.requirementName}
+                                </p>
+                                {documentAnalysis && (
+                                  <p className="text-sm text-slate-600 mt-2 leading-relaxed">
+                                    {documentAnalysis.analysis || 
+                                     documentAnalysis.summary || 
+                                     documentAnalysis.findings}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex flex-col items-end gap-2">
+                              {documentAnalysis && (
+                                <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
+                                  Analyzed
+                                </span>
+                              )}
+                              <a
+                                href={attachment.fileUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline"
+                              >
+                                View
+                                <svg
+                                  className="w-4 h-4"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  viewBox="0 0 24 24"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                                  />
+                                </svg>
+                              </a>
+                            </div>
+                          </div>
+                      
+                        </div>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-slate-500">No documents uploaded</p>
