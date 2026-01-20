@@ -1,13 +1,43 @@
+"use client";
+
 import { Button } from "@/components/buttons/button";
 import Separator from "@/components/layout/separator";
 import { JobListTable } from "@/components/tables/job-list-table";
 import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { getJobs } from "@/server/job";
+import { useEffect, useState } from "react";
+import { JobListTableSkeleton } from "@/components/tables/table-skeleton";
 
-async function RecruitmentPage() {
-  const result = await getJobs();
-  const jobs = result.success && result.jobs ? result.jobs : [];
+function RecruitmentPage() {
+  const [jobs, setJobs] = useState<
+    Array<{
+      id: string;
+      title: string;
+      slug: string;
+      description: string;
+      status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
+      deadline: Date | null;
+      createdBy: string | null;
+      createdAt: Date;
+      updatedAt: Date;
+      applicationCount: number;
+      updatedBy: string;
+    }>
+  >([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchJobs() {
+      setLoading(true);
+      const response = await getJobs();
+      if (response.success && response.jobs) {
+        setJobs(response.jobs);
+      }
+      setLoading(false);
+    }
+    fetchJobs();
+  }, []);
 
   return (
     <div className="flex flex-col gap-[3rem]">
@@ -32,7 +62,11 @@ async function RecruitmentPage() {
         </div>
       </div>
       <Separator />
-      <JobListTable jobs={jobs} />
+      {loading ? (
+        <JobListTableSkeleton />
+      ) : (
+        <JobListTable jobs={jobs} />
+      )}
     </div>
   );
 }
