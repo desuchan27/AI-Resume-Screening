@@ -1,6 +1,5 @@
 "use server";
 import { headers } from "next/headers";
-import { unauthorized } from "next/navigation";
 
 import { db } from "@/db/drizzle";
 import { user } from "@/db/schema";

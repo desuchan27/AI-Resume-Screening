@@ -7,11 +7,9 @@ import {
   User,
   Mail,
   Phone,
-  MapPin,
   Calendar,
   FileText,
 } from "lucide-react";
-import { Button } from "@/components/buttons/button";
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
 import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
 import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
@@ -222,6 +220,7 @@ export default async function ApplicantDetailPage({
                   <div className="space-y-6">
                     {/* Title and Status */}
                     {(() => {
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
                       const result = app.analysisResultJson as any;
                       return (
                         <>
@@ -259,6 +258,7 @@ export default async function ApplicantDetailPage({
                               </h4>
                               <div className="space-y-3">
                                 {result.criteriaAnalysis.mandatoryCriteria.map(
+                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
                                   (criteria: any, idx: number) => (
                                     <div
                                       key={idx}
@@ -310,6 +310,7 @@ export default async function ApplicantDetailPage({
                               </h4>
                               <div className="space-y-3">
                                 {result.criteriaAnalysis.softSkills.map(
+                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
                                   (skill: any, idx: number) => (
                                     <div
                                       key={idx}
@@ -379,8 +380,10 @@ export default async function ApplicantDetailPage({
                       // Find AI analysis for this document if it exists
                       const documentAnalysis = app.analysisResultJson
                         ? (() => {
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
                             const result = app.analysisResultJson as any;
                             return result.documentAnalysis?.find(
+                              // eslint-disable-next-line @typescript-eslint/no-explicit-any
                               (doc: any) =>
                                 doc.documentType === attachment.requirementName ||
                                 doc.fileName === attachment.requirementName ||

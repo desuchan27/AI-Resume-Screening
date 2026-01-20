@@ -1,8 +1,4 @@
-import Separator from "@/components/layout/separator";
-import { Title } from "@/components/typography/title";
 import { getJobBySlug } from "@/server/job";
-import { Breadcrumb } from "@/components/ui/breadcrumb";
-import { PageTabs } from "@/components/ui/page-tabs";
 import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
 import { JobHeaderWrapper } from "@/components/layout/job-header-wrapper";
 

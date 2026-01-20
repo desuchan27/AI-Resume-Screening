@@ -1,6 +1,5 @@
 "use client";
 
-import { CalendarIcon } from "lucide-react";
 import { forwardRef } from "react";
 
 type InputProps = {

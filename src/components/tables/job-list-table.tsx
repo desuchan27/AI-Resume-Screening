@@ -13,12 +13,10 @@ import {
   ArrowUp,
   ArrowDown,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   getEffectiveJobStatus,
   JOB_FILTER_TABS,
-  JOB_SORT_OPTIONS,
   JobSortOption,
 } from "@/lib/job-utils";
 import { TableContainer } from "@/components/container/table-container";
@@ -35,8 +33,6 @@ type JobListTableProps = {
 };
 
 export function JobListTable({ jobs }: JobListTableProps) {
-  const router = useRouter();
-  const [selectedJobs, setSelectedJobs] = useState<Set<string>>(new Set());
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [sortBy, setSortBy] = useState<JobSortOption>("title");
@@ -115,17 +111,6 @@ export function JobListTable({ jobs }: JobListTableProps) {
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const currentJobs = sortedJobs.slice(startIndex, endIndex);
-
-  // Toggle job selection
-  const toggleJobSelection = (jobId: string) => {
-    const newSelected = new Set(selectedJobs);
-    if (newSelected.has(jobId)) {
-      newSelected.delete(jobId);
-    } else {
-      newSelected.add(jobId);
-    }
-    setSelectedJobs(newSelected);
-  };
 
   // Format date
   const formatDate = (date: Date | null | undefined) => {

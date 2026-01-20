@@ -6,7 +6,6 @@ import {
   BriefcaseIcon,
   UsersIcon,
   SettingsIcon,
-  LogOutIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -54,6 +53,7 @@ function SidebarLink({
   children,
 }: {
   href: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   icon: any;
   children: React.ReactNode;
 }) {

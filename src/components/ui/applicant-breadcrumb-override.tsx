@@ -1,7 +1,6 @@
 "use client";
 
 import { Breadcrumb } from "@/components/ui/breadcrumb";
-import { useEffect } from "react";
 
 type ApplicantBreadcrumbProps = {
   jobTitle: string;

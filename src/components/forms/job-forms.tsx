@@ -6,14 +6,11 @@ import { useState, useEffect } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
 import {
-  CalendarIcon,
   Plus,
   ArrowRight,
   Trash2,
   X,
-  CheckCircle2,
   AlertCircle,
-  HelpCircle,
   Sparkles,
   Loader2,
   Wand2,
@@ -181,7 +178,7 @@ export function NewJobForm() {
         setTimeout(() => setError(""), 5000);
         setShowAIModal(false);
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred while generating the description");
       setTimeout(() => setError(""), 5000);
       setShowAIModal(false);
@@ -216,7 +213,7 @@ export function NewJobForm() {
         setTimeout(() => setError(""), 5000);
         setShowAIModal(false);
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred while polishing the description");
       setTimeout(() => setError(""), 5000);
       setShowAIModal(false);
@@ -255,7 +252,7 @@ export function NewJobForm() {
         setError(result.message || "Failed to improve description");
         setTimeout(() => setError(""), 5000);
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred while improving the description");
       setTimeout(() => setError(""), 5000);
     } finally {
@@ -296,7 +293,7 @@ export function NewJobForm() {
         setError(result.message || "Failed to generate criteria");
         setTimeout(() => setError(""), 5000);
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred while generating criteria");
       setTimeout(() => setError(""), 5000);
     } finally {
@@ -334,7 +331,7 @@ export function NewJobForm() {
         setError(result.message || "Failed to generate red flags");
         setTimeout(() => setError(""), 5000);
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred while generating red flags");
       setTimeout(() => setError(""), 5000);
     } finally {
@@ -529,9 +526,7 @@ export function NewJobForm() {
     setEditingRedFlagValue("");
   };
 
-  const handleSyncWithAI = () => {
-    console.log("Syncing with AI! 🤖✨");
-  };
+
 
   // Check if all required fields are filled
   const isFormValid =
@@ -788,7 +783,7 @@ export function NewJobForm() {
               </p>
               <p className="text-[0.875rem] text-gray-600">
                 Define the core requirements for this position by entering them
-                below. Once you've added your criteria, use the "Sync with AI"
+                below. Once you&apos;ve added your criteria, use the &quot;Sync with AI&quot;
                 feature to automatically format and categorize them into smart
                 tags. This structured data allows our system to precisely filter
                 and rank candidates, ensuring you focus on the applicants who
@@ -923,7 +918,7 @@ export function NewJobForm() {
               AI Screening Criteria
             </h3>
             <p className="text-[0.875rem] text-gray-600">
-              Help your AI assistant find the right fit! Define the 'must-have'
+              Help your AI assistant find the right fit! Define the &apos;must-have&apos;
               qualifications here. The AI will prioritize candidates who check
               every one of these boxes, ensuring you only spend time on
               applicants who meet your baseline requirements.
@@ -1209,7 +1204,7 @@ export function NewJobForm() {
             }
           />
           <div className="flex flex-col gap-0">
-            <p className="text-[1rem] font-semibold">Set Status to "Open"</p>
+            <p className="text-[1rem] font-semibold">Set Status to &quot;Open&quot;</p>
             <p className="text-[0.875rem] text-gray-600">
               The job will be visible on the public job board and the AI will
               start screening resumes immediately
@@ -1259,6 +1254,7 @@ type JobDetailsEditorProps = {
 };
 
 export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [job, setJob] = useState<any>(null);
   const [title, setTitle] = useState<string>("");
   const [description, setDescription] = useState<string>("");
@@ -1369,7 +1365,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
         } else {
           setError(result.message || "Failed to load job");
         }
-      } catch (err) {
+      } catch {
         setError("An error occurred while loading");
       } finally {
         setLoading(false);
@@ -1445,7 +1441,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
       } else {
         setError(result.message || "Failed to save changes");
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred while saving");
     } finally {
       setIsSaving(false);
@@ -1604,7 +1600,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
           setShowDeleteConfirmation(false);
           setDeleteConfirmationSlug("");
         }
-      } catch (err) {
+      } catch {
         setError("Failed to delete job");
         setIsDeleting(false);
         setShowDeleteConfirmation(false);
@@ -2244,7 +2240,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
                     />
                   </div>
                 ) : (
-                  <div className="flex flex-row gap-[0.5rem]">
+                  <div key={index} className="flex flex-row gap-[0.5rem]">
                     <span className="flex-1 text-sm">{flag}</span>
                     <Button
                       type="button"

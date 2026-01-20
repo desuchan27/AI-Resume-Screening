@@ -60,7 +60,6 @@ type SortOption = "ranking" | "name" | "submission";
 export function RankingTable({
   applications,
   jobSlug,
-  onStatusChange,
 }: RankingTableProps) {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");

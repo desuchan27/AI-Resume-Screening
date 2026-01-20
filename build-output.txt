@@ -1,0 +1,54 @@
+
+> ai-resume-screening@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.4
+   - Environments: .env
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 4.5s
+   Linting and checking validity of types ...
+
+Failed to compile.
+
+./src/app/recruitment/[slug]/applicants/[applicantId]/page.tsx
+83:23  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./src/components/applicant/applicant-status-controls.tsx
+49:14  Warning: 'error' is defined but never used.  @typescript-eslint/no-unused-vars
+
+./src/components/forms/job-forms.tsx
+9:3  Warning: 'CalendarIcon' is defined but never used.  @typescript-eslint/no-unused-vars
+14:3  Warning: 'CheckCircle2' is defined but never used.  @typescript-eslint/no-unused-vars
+16:3  Warning: 'HelpCircle' is defined but never used.  @typescript-eslint/no-unused-vars
+184:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+219:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+258:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+299:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+337:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+532:9  Warning: 'handleSyncWithAI' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+791:32  Error: `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`.  react/no-unescaped-entities
+791:65  Error: `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`.  react/no-unescaped-entities
+791:78  Error: `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`.  react/no-unescaped-entities
+926:69  Error: `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`.  react/no-unescaped-entities
+926:79  Error: `'` can be escaped with `&apos;`, `&lsquo;`, `&#39;`, `&rsquo;`.  react/no-unescaped-entities
+1212:68  Error: `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`.  react/no-unescaped-entities
+1212:73  Error: `"` can be escaped with `&quot;`, `&ldquo;`, `&#34;`, `&rdquo;`.  react/no-unescaped-entities
+1262:34  Error: Unexpected any. Specify a different type.  @typescript-eslint/no-explicit-any
+1372:16  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+1448:14  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+1607:16  Warning: 'err' is defined but never used.  @typescript-eslint/no-unused-vars
+2247:19  Error: Missing "key" prop for element in iterator  react/jsx-key
+
+./src/components/tables/job-list-table.tsx
+16:10  Warning: 'useRouter' is defined but never used.  @typescript-eslint/no-unused-vars
+37:10  Warning: 'selectedJobs' is assigned a value but never used.  @typescript-eslint/no-unused-vars
+
+./src/components/tables/ranking-table.tsx
+63:3  Warning: 'onStatusChange' is defined but never used.  @typescript-eslint/no-unused-vars
+321:27  Warning: Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+./src/components/ui/ai-description-modal.tsx
+5:10  Warning: 'Input' is defined but never used.  @typescript-eslint/no-unused-vars
+
+info  - Need to disable some ESLint rules? Learn more here: https://nextjs.org/docs/app/api-reference/config/eslint#disabling-rules

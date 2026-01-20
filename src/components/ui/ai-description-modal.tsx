@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "../buttons/button";
-import { Input } from "../forms/input";
 import { X, Loader2, RotateCw, Wand2 } from "lucide-react";
 
 type AIDescriptionModalProps = {

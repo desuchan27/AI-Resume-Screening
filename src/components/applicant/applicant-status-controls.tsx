@@ -46,7 +46,7 @@ export function ApplicantStatusControls({
         alert(result.message || "Failed to update status");
         setStatus(initialStatus);
       }
-    } catch (error) {
+    } catch {
       alert("An error occurred while updating status");
       setStatus(initialStatus);
     } finally {

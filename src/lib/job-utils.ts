@@ -1,4 +1,4 @@
-import { Job, JobStatus } from "@/types/job";
+import { JobStatus } from "@/types/job";
 
 /**
  * Determine the effective status of a job based on its deadline
