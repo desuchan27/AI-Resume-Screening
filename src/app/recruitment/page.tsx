@@ -7,6 +7,7 @@ import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { getJobs } from "@/server/job";
 import { useEffect, useState } from "react";
+import { JobListTableSkeleton } from "@/components/tables/table-skeleton";
 
 function RecruitmentPage() {
   const [jobs, setJobs] = useState<
@@ -62,7 +63,7 @@ function RecruitmentPage() {
       </div>
       <Separator />
       {loading ? (
-        <div className="text-center py-8 text-slate-600">Loading jobs...</div>
+        <JobListTableSkeleton />
       ) : (
         <JobListTable jobs={jobs} />
       )}
