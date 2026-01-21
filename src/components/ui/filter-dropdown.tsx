@@ -2,7 +2,6 @@
 
 import { ChevronDown } from "lucide-react";
 import { useState, useRef, useEffect } from "react";
-import { APPLICATION_STATUS_CONFIG } from "@/lib/application-status-config";
 
 type FilterOption = {
   label: string;
@@ -11,7 +10,7 @@ type FilterOption = {
 };
 
 type FilterDropdownProps = {
-  options: FilterOption[];
+  options: readonly FilterOption[];
   value: string;
   onChange: (value: string) => void;
   className?: string;
@@ -43,12 +42,6 @@ export function FilterDropdown({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Get color class based on status
-  const getColorClass = (optionValue: string) => {
-    const status = optionValue as keyof typeof APPLICATION_STATUS_CONFIG;
-    return APPLICATION_STATUS_CONFIG[status]?.bgColor || "bg-slate-300";
-  };
-
   return (
     <div className={`relative ${className}`} ref={dropdownRef}>
       <button
@@ -56,12 +49,8 @@ export function FilterDropdown({
         onClick={() => setIsOpen(!isOpen)}
         className="inline-flex items-center gap-2 px-4 py-2 text-[1rem] font-medium border border-slate-200 rounded-lg bg-white hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
       >
-        {selectedOption?.value !== "All" && (
-          <div
-            className={`w-2 h-2 rounded-full ${getColorClass(
-              selectedOption?.value || ""
-            )}`}
-          />
+        {selectedOption?.color && (
+          <div className={`w-2 h-2 rounded-full ${selectedOption.color}`} />
         )}
         <span>{selectedOption?.label || "Select..."}</span>
         <ChevronDown
@@ -87,12 +76,8 @@ export function FilterDropdown({
                 index === options.length - 1 ? "rounded-b-lg" : ""
               }`}
             >
-              {option.value !== "All" && (
-                <div
-                  className={`w-2 h-2 rounded-full ${getColorClass(
-                    option.value
-                  )}`}
-                />
+              {option.color && (
+                <div className={`w-2 h-2 rounded-full ${option.color}`} />
               )}
               <span>{option.label}</span>
             </button>
