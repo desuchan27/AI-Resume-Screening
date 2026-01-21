@@ -1,8 +1,15 @@
-import { FileText } from "lucide-react";
+import { FileText, Users, UserCircle } from "lucide-react";
 import Link from "next/link";
 import Separator from "@/components/layout/separator";
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
 
-function SettingsPage() {
+async function SettingsPage() {
+  // Check if user is SUPERADMIN
+  const session = await auth.api.getSession({ headers: await headers() });
+  const isSuperAdmin = session?.user?.role === "SUPERADMIN";
+  
+
   return (
     <div className="flex flex-col gap-[3rem]">
       <div className="flex flex-col gap-[1.5rem]">
@@ -22,8 +29,8 @@ function SettingsPage() {
           className="group flex flex-col gap-[1rem] p-6 border border-slate-200 rounded-lg hover:border-slate-300 hover:shadow-md transition-all"
         >
           <div className="flex items-center gap-[0.75rem]">
-            <div className="p-2 bg-slate-100 rounded-lg group-hover:bg-slate-200 transition-colors">
-              <FileText className="w-5 h-5 text-slate-700" />
+            <div className="p-2 bg-slate-100 rounded-lg group-hover:bg-gray-200 transition-colors">
+              <FileText className="w-5 h-5 text-slate-500" />
             </div>
             <h3 className="text-[1.125rem] font-semibold group-hover:text-slate-700">
               Requirement Management
@@ -33,9 +40,46 @@ function SettingsPage() {
             Manage document requirements for job applications.
           </p>
         </Link>
+
+        {isSuperAdmin && (
+          <Link
+            href="/settings/admins"
+            className="group flex flex-col gap-[1rem] p-6 border border-slate-200 rounded-lg hover:border-slate-300 hover:shadow-md transition-all"
+          >
+            <div className="flex items-center gap-[0.75rem]">
+              <div className="p-2 bg-gray-100 rounded-lg group-hover:bg-gray-200 transition-colors">
+                <Users className="w-5 h-5 text-gray-500" />
+              </div>
+              <h3 className="text-[1.125rem] font-semibold group-hover:text-slate-700">
+                Admin Management
+              </h3>
+            </div>
+            <p className="text-[0.875rem] text-slate-600">
+              Manage admin accounts and permissions.
+            </p>
+          </Link>
+        )}
+
+        <Link
+          href="/settings/my-account"
+          className="group flex flex-col gap-[1rem] p-6 border border-slate-200 rounded-lg hover:border-slate-300 hover:shadow-md transition-all"
+        >
+          <div className="flex items-center gap-[0.75rem]">
+            <div className="p-2 bg-gray-100 rounded-lg group-hover:bg-gray-200 transition-colors">
+              <UserCircle className="w-5 h-5 text-gray-500" />
+            </div>
+            <h3 className="text-[1.125rem] font-semibold group-hover:text-slate-700">
+              My Account
+            </h3>
+          </div>
+          <p className="text-[0.875rem] text-slate-600">
+            Manage your personal information and password.
+          </p>
+        </Link>
       </div>
     </div>
   );
 }
 
 export default SettingsPage;
+
