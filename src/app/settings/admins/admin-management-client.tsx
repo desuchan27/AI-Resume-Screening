@@ -5,7 +5,6 @@ import { Button } from "@/components/buttons/button";
 import { Plus } from "lucide-react";
 import { AdminTable } from "@/components/tables/admin-table";
 import { AdminForm } from "@/components/forms/admin-form";
-import Separator from "@/components/layout/separator";
 
 type Admin = {
   id: string;
@@ -38,25 +37,15 @@ export function AdminManagementClient({ admins }: AdminManagementClientProps) {
 
   return (
     <div className="flex flex-col gap-[3rem]">
-      <div className="flex flex-col gap-[1.5rem]">
-        <div className="flex flex-row justify-between items-start">
-          <div className="flex flex-col gap-[0.5rem]">
-            <h1 className="text-[2rem] font-bold">Admin Management</h1>
-            <p className="text-[1rem] text-slate-600">
-              Manage administrator accounts and permissions.
-            </p>
-          </div>
-          <Button
-            variant="primary"
-            onClick={() => setShowForm(true)}
-            rightIcon={<Plus className="w-4 h-4" />}
-          >
-            Add New Admin
-          </Button>
-        </div>
+      <div className="flex justify-end">
+        <Button
+          variant="primary"
+          onClick={() => setShowForm(true)}
+          rightIcon={<Plus className="w-4 h-4" />}
+        >
+          Add New Admin
+        </Button>
       </div>
-
-      <Separator />
 
       <AdminTable admins={admins} onEdit={handleEdit} />
 

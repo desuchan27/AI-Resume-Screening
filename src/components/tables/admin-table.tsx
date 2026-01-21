@@ -230,7 +230,7 @@ export function AdminTable({ admins, onEdit }: AdminTableProps) {
                     className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem]"
                   >
                     <td className="font-semibold text-slate-900 w-[30%]">
-                      {admin.name}
+                      {`${admin.firstName} ${admin.middleInitial ? admin.middleInitial.charAt(0) + '.' : ''} ${admin.lastName}`.trim()}
                     </td>
                     <td className="text-slate-600 w-[30%]">{admin.email}</td>
                     <td className="w-[20%]">

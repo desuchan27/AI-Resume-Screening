@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAllAdmins } from "@/server/admin";
 import { AdminManagementClient } from "./admin-management-client";
+import Separator from "@/components/layout/separator";
 
 export default async function AdminManagementPage() {
   // Check if user is SUPERADMIN
@@ -17,12 +18,14 @@ export default async function AdminManagementPage() {
 
   if (!result.success || !result.admins) {
     return (
-      <div className="flex flex-col gap-[1.5rem]">
-        <h1 className="text-[2rem] font-bold">Admin Management</h1>
-        <p className="text-red-600">Failed to load admins. Please try again.</p>
-      </div>
+      <p className="text-red-600">Failed to load admins. Please try again.</p>
     );
   }
 
-  return <AdminManagementClient admins={result.admins} />;
+  return (
+    <>
+      <Separator />
+      <AdminManagementClient admins={result.admins} />
+    </>
+  );
 }

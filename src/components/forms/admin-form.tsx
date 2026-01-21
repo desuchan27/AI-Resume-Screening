@@ -29,21 +29,39 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
     password: "",
     role: "ADMIN" as "ADMIN" | "SUPERADMIN",
   });
+  const [initialData, setInitialData] = useState({
+    firstName: "",
+    middleInitial: "",
+    lastName: "",
+    email: "",
+    role: "ADMIN" as "ADMIN" | "SUPERADMIN",
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
     if (admin) {
-      setFormData({
+      const data = {
         firstName: admin.firstName,
         middleInitial: admin.middleInitial || "",
         lastName: admin.lastName,
         email: admin.email,
-        password: "",
         role: admin.role,
-      });
+      };
+      setFormData({ ...data, password: "" });
+      setInitialData(data);
     }
   }, [admin]);
+
+  // Check if form has changes
+  const hasChanges = admin
+    ? formData.firstName !== initialData.firstName ||
+      formData.middleInitial !== initialData.middleInitial ||
+      formData.lastName !== initialData.lastName ||
+      formData.email !== initialData.email ||
+      formData.role !== initialData.role ||
+      formData.password !== ""
+    : true; // Always allow submit for new admin
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -147,10 +165,10 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
             />
             <Input
               type="text"
-              label="Middle Initial"
+              label="Middle Name"
               value={formData.middleInitial}
               onChange={(e) =>
-                setFormData({ ...formData, middleInitial: e.target.value.charAt(0).toUpperCase() })
+                setFormData({ ...formData, middleInitial: e.target.value })
               }
             />
           </div>
@@ -218,7 +236,7 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
             <Button
               type="submit"
               variant="primary"
-              disabled={isSubmitting}
+              disabled={isSubmitting || !hasChanges}
             >
               {isSubmitting
                 ? admin

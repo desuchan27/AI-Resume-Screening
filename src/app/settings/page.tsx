@@ -11,17 +11,7 @@ async function SettingsPage() {
   
 
   return (
-    <div className="flex flex-col gap-[3rem]">
-      <div className="flex flex-col gap-[1.5rem]">
-        <div className="flex flex-row justify-between items-start">
-          <div className="flex flex-col gap-[0.5rem]">
-            <h1 className="text-[2rem] font-bold">Settings</h1>
-            <p className="text-[1rem] text-slate-600">
-              Manage your system configuration and preferences.
-            </p>
-          </div>
-        </div>
-      </div>
+    <>
       <Separator />
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[1.5rem]">
         <Link
@@ -77,7 +67,7 @@ async function SettingsPage() {
           </p>
         </Link>
       </div>
-    </div>
+    </>
   );
 }
 

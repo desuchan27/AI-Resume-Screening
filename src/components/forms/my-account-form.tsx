@@ -24,6 +24,12 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
     lastName: user.lastName,
     email: user.email,
   });
+  const [initialData] = useState({
+    firstName: user.firstName,
+    middleInitial: user.middleInitial || "",
+    lastName: user.lastName,
+    email: user.email,
+  });
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
     newPassword: "",
@@ -35,6 +41,19 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
   const [success, setSuccess] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccess, setPasswordSuccess] = useState("");
+
+  // Check if account info has changes
+  const hasAccountChanges =
+    formData.firstName !== initialData.firstName ||
+    formData.middleInitial !== initialData.middleInitial ||
+    formData.lastName !== initialData.lastName ||
+    formData.email !== initialData.email;
+
+  // Check if password fields are filled
+  const hasPasswordData =
+    passwordData.currentPassword !== "" &&
+    passwordData.newPassword !== "" &&
+    passwordData.confirmPassword !== "";
 
   const handleUpdateInfo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,10 +153,10 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
             />
             <Input
               type="text"
-              label="Middle Initial"
+              label="Middle Name"
               value={formData.middleInitial}
               onChange={(e) =>
-                setFormData({ ...formData, middleInitial: e.target.value.charAt(0).toUpperCase() })
+                setFormData({ ...formData, middleInitial: e.target.value })
               }
             />
           </div>
@@ -169,7 +188,7 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
           </div>
 
           <div className="flex justify-end pt-4 border-t border-slate-200">
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
+            <Button type="submit" variant="primary" disabled={isSubmitting || !hasAccountChanges}>
               {isSubmitting ? "Updating..." : "Update Information"}
             </Button>
           </div>
@@ -231,7 +250,7 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
             <Button
               type="submit"
               variant="primary"
-              disabled={isChangingPassword}
+              disabled={isChangingPassword || !hasPasswordData}
             >
               {isChangingPassword ? "Changing..." : "Change Password"}
             </Button>
