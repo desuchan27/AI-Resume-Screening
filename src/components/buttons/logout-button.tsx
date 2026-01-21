@@ -10,7 +10,7 @@ export function LogoutButton() {
     await authClient.signOut({
       fetchOptions: {
         onSuccess: () => {
-          router.push("/login"); // redirect to login page
+          window.location.href = "/login"; // redirect to login page
         },
       },
     });
