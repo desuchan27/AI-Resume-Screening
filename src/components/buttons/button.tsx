@@ -11,7 +11,7 @@ type ButtonProps = {
   disabled?: boolean;
   rightIcon?: React.ReactNode;
   iconOnly?: boolean;
-  onClick?: () => void;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
   type?: "button" | "submit" | "reset";
   className?: string;
   title?: string;
