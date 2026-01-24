@@ -1,19 +1,39 @@
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+"use client";
+
 import { getAllUniqueApplicants } from "@/server/applicant";
 import { ApplicantsTable } from "@/components/tables/applicants-table";
 import Separator from "@/components/layout/separator";
+import { useEffect, useState } from "react";
+import { ApplicantsTableSkeleton } from "@/components/tables/table-skeleton";
 
-export default async function ApplicantsPage() {
-  const session = await auth.api.getSession({ headers: await headers() });
+// Define the Applicant type based on the server response
+type Applicant = {
+  id: string;
+  firstName: string;
+  middleInitial: string | null;
+  lastName: string;
+  email: string;
+  phone: string;
+  applicantImage: string | null;
+  createdAt: Date;
+  totalApplications: number;
+};
 
-  if (!session) {
-    redirect("/login");
-  }
+export default function ApplicantsPage() {
+  const [applicants, setApplicants] = useState<Applicant[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const result = await getAllUniqueApplicants();
-  const applicants = result.success && result.applicants ? result.applicants : [];
+  useEffect(() => {
+    async function fetchApplicants() {
+      setLoading(true);
+      const result = await getAllUniqueApplicants();
+      if (result.success && result.applicants) {
+        setApplicants(result.applicants);
+      }
+      setLoading(false);
+    }
+    fetchApplicants();
+  }, []);
 
   return (
     <div className="flex flex-col gap-[3rem]">
@@ -28,7 +48,12 @@ export default async function ApplicantsPage() {
         </div>
       </div>
       <Separator />
-      <ApplicantsTable applicants={applicants} />
+      {loading ? (
+        <ApplicantsTableSkeleton />
+      ) : (
+        <ApplicantsTable applicants={applicants} />
+      )}
     </div>
   );
 }
+

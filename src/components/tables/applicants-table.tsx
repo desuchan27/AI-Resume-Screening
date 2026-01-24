@@ -8,15 +8,12 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
-  Eye,
   User as UserIcon,
   Phone,
-  ArrowRight,
 } from "lucide-react";
 import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 // Define the Applicant type based on your schema or query result
 type Applicant = {
@@ -38,7 +35,6 @@ type ApplicantsTableProps = {
 type SortOption = "name" | "email" | "date" | "applications";
 
 export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
-  const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [sortBy, setSortBy] = useState<SortOption>("date");
@@ -191,18 +187,19 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
                   >
                     Latest activity{renderSortIcon("date")}
                   </th>
-                  <th className="font-medium text-slate-600">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {currentItems.map((app) => (
                   <tr
                     key={app.email} // Use email as key since it's unique
-                    onClick={() => router.push(`/applicants/${encodeURIComponent(app.email)}`)}
-                    className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem] cursor-pointer group"
+                    className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem] group"
                   >
-                     <td className="w-[30%]">
-                      <div className="flex items-center gap-3">
+                     <td className="w-[35%]">
+                      <Link 
+                        href={`/applicants/${encodeURIComponent(app.email)}`}
+                        className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+                      >
                         {app.applicantImage ? (
                           <img
                             src={app.applicantImage}
@@ -217,9 +214,9 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
                         <span className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
                            {`${app.firstName} ${app.middleInitial ? app.middleInitial + '.' : ''} ${app.lastName}`}
                         </span>
-                      </div>
+                      </Link>
                     </td>
-                    <td className="text-slate-600 w-[20%]">{app.email}</td>
+                    <td className="text-slate-600 w-[25%]">{app.email}</td>
                      <td className="text-slate-600 w-[15%]">
                         <div className="flex items-center gap-2">
                             <Phone className="w-3 h-3 text-slate-400" />
@@ -231,20 +228,6 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
                      </td>
                     <td className="text-slate-500 font-normal w-[15%]">
                       {formatDate(app.createdAt)}
-                    </td>
-                    <td className="w-[10%]">
-                       <Button
-                          variant="ghost"
-                          size="sm"
-                          // The row click handles navigation, but explicit button is good for a11y
-                          onClick={(e) => {
-                              e.stopPropagation();
-                              router.push(`/applicants/${encodeURIComponent(app.email)}`);
-                          }}
-                          rightIcon={<ArrowRight className="w-4 h-4" />}
-                        >
-                          View
-                        </Button>
                     </td>
                   </tr>
                 ))}
