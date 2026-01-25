@@ -137,8 +137,31 @@ export const jobRequirement = pgTable("job_requirement", {
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
-// --- APPLICATION TABLES ---
+// JOB REQUIREMENT PREFERENCES: Modifiers and prompts for specific job requirements
+export const jobRequirementPreference = pgTable("job_requirement_preference", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  jobRequirementId: text("job_requirement_id").notNull().references(() => jobRequirement.id, { onDelete: "cascade" }),
+  
+  // AI Guidelines
+  mustHave: text("must_have").array(),
+  mustAvoid: text("must_avoid").array(), 
 
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+// REFERENCE FILES: Files attached to a specific job requirement preference for AI context
+export const jobRequirementPreferenceFile = pgTable("job_requirement_preference_file", {
+  id: text("id").primaryKey(),
+  jobRequirementPreferenceId: text("job_requirement_preference_id").notNull().references(() => jobRequirementPreference.id, { onDelete: "cascade" }),
+  fileUrl: text("file_url").notNull(),
+  fileName: text("file_name"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+// --- APPLICATION TABLES ---
 export const jobApplication = pgTable("job_application", {
   id: text("id").primaryKey(),
   jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
@@ -194,7 +217,7 @@ export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
   mandatoryCriteria: many(mandatoryCriteria),
   softSkills: many(softSkills),
   redFlags: many(redFlagTraits),
-  requirements: many(jobRequirement),
+  requirementPreferences: many(jobRequirementPreference),
   applications: many(jobApplication),
   creator: one(user, {
     fields: [jobPosting.createdBy],
@@ -227,6 +250,25 @@ export const redFlagTraitsRelations = relations(redFlagTraits, ({ one }) => ({
   posting: one(jobPosting, {
     fields: [redFlagTraits.jobPostingId],
     references: [jobPosting.id],
+  }),
+}));
+
+export const jobRequirementPreferenceRelations = relations(jobRequirementPreference, ({ one, many }) => ({
+  posting: one(jobPosting, {
+    fields: [jobRequirementPreference.jobPostingId],
+    references: [jobPosting.id],
+  }),
+  requirement: one(jobRequirement, {
+    fields: [jobRequirementPreference.jobRequirementId],
+    references: [jobRequirement.id],
+  }),
+  referenceFiles: many(jobRequirementPreferenceFile),
+}));
+
+export const jobRequirementPreferenceFileRelations = relations(jobRequirementPreferenceFile, ({ one }) => ({
+  preference: one(jobRequirementPreference, {
+    fields: [jobRequirementPreferenceFile.jobRequirementPreferenceId],
+    references: [jobRequirementPreference.id],
   }),
 }));
 
@@ -272,6 +314,8 @@ export const schema = {
   softSkills,
   redFlagTraits,
   jobRequirement,
+  jobRequirementPreference,
+  jobRequirementPreferenceFile,
   jobApplication,
   applicationAttachment,
   aiAnalysis,
@@ -281,6 +325,8 @@ export const schema = {
   mandatoryCriteriaRelations,
   softSkillsRelations,
   redFlagTraitsRelations,
+  jobRequirementPreferenceRelations,
+  jobRequirementPreferenceFileRelations,
   jobApplicationRelations,
   applicationAttachmentRelations,
   aiAnalysisRelations,
