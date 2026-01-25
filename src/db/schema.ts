@@ -157,6 +157,8 @@ export const jobRequirementPreferenceFile = pgTable("job_requirement_preference_
   jobRequirementPreferenceId: text("job_requirement_preference_id").notNull().references(() => jobRequirementPreference.id, { onDelete: "cascade" }),
   fileUrl: text("file_url").notNull(),
   fileName: text("file_name"),
+  fileType: text("file_type").notNull().$type<"image" | "pdf">(), 
+  aiAnalysis: jsonb("ai_analysis"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });

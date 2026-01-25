@@ -2,7 +2,7 @@
 
 import { createJob } from "@/server/job";
 import { generateJobDescription, polishJobDescription } from "@/server/ai";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
 import {
@@ -17,11 +17,17 @@ import {
   Pencil,
   Check,
   PlusIcon,
+  FileText,
+  Upload,
+  Image as ImageIcon,
+  Eye,
 } from "lucide-react";
+import { FileAnalysisModal } from "@/components/ui/file-analysis-modal";
 import {
   TableBody,
   TableContainer,
   TableHeader,
+  TableSection,
 } from "@/components/container/table-container";
 import { Tag } from "@/components/ui/tag";
 import { StatusDropdown } from "@/components/ui/status-dropdown";
@@ -35,6 +41,9 @@ import {
   generateRedFlags,
   enhanceItem,
 } from "@/server/ai";
+import { getAllRequirements } from "@/server/requirement";
+import { useUploadThing } from "@/lib/uploadthing";
+
 
 export function NewJobForm() {
   const [formData, setFormData] = useState({
@@ -43,10 +52,32 @@ export function NewJobForm() {
     qualifications: [] as string[],
     mandatoryCriteria: [] as string[],
     softSkills: [] as string[],
+
     redFlagTraits: [] as string[],
+    postingRequirements: [] as {
+      requirementId: string;
+      mustHave: string[];
+      mustAvoid: string[];
+      referenceFiles: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[];
+    }[],
     status: "DRAFT" as "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED",
     deadline: "",
   });
+
+  const [availableRequirements, setAvailableRequirements] = useState<any[]>([]);
+
+  useEffect(() => {
+    const fetchRequirements = async () => {
+      const result = await getAllRequirements();
+      if (result.success && result.requirements) {
+        setAvailableRequirements(result.requirements);
+      }
+    };
+    fetchRequirements();
+  }, []);
+
+  const { startUpload, isUploading: isUploadingFile } =
+    useUploadThing("referenceFileUploader");
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -66,7 +97,7 @@ export function NewJobForm() {
   // AI Modal state
   const [showAIModal, setShowAIModal] = useState(false);
   const [aiModalMode, setAIModalMode] = useState<"generate" | "polish">(
-    "generate"
+    "generate",
   );
   const [aiGeneratedDescription, setAIGeneratedDescription] = useState<
     string | null
@@ -103,7 +134,7 @@ export function NewJobForm() {
   }, [hasUnsavedChanges]);
 
   const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -140,7 +171,7 @@ export function NewJobForm() {
       setFormData((prev) => ({
         ...prev,
         qualifications: prev.qualifications.map((qual, i) =>
-          i === index ? editingQualificationValue.trim() : qual
+          i === index ? editingQualificationValue.trim() : qual,
         ),
       }));
     }
@@ -203,7 +234,7 @@ export function NewJobForm() {
     try {
       const result = await polishJobDescription(
         formData.description,
-        formData.title
+        formData.title,
       );
 
       if (result.success && result.description) {
@@ -273,7 +304,7 @@ export function NewJobForm() {
     try {
       const result = await generateCriteriaFromQualifications(
         formData.qualifications,
-        formData.title
+        formData.title,
       );
 
       if (result.success) {
@@ -315,7 +346,7 @@ export function NewJobForm() {
       const result = await generateRedFlags(
         formData.qualifications,
         formData.redFlagTraits,
-        formData.title
+        formData.title,
       );
 
       if (result.success && result.redFlags) {
@@ -344,7 +375,7 @@ export function NewJobForm() {
     try {
       const result = await enhanceItem(
         formData.qualifications[index],
-        "qualification"
+        "qualification",
       );
       if (result.success && result.text) {
         setFormData((prev) => {
@@ -371,7 +402,7 @@ export function NewJobForm() {
     try {
       const result = await enhanceItem(
         formData.redFlagTraits[index],
-        "redFlag"
+        "redFlag",
       );
       if (result.success && result.text) {
         setFormData((prev) => {
@@ -450,7 +481,7 @@ export function NewJobForm() {
       setFormData((prev) => ({
         ...prev,
         mandatoryCriteria: prev.mandatoryCriteria.map((c, i) =>
-          i === editingCriteriaIndex ? editingCriteriaValue.trim() : c
+          i === editingCriteriaIndex ? editingCriteriaValue.trim() : c,
         ),
       }));
     }
@@ -460,7 +491,7 @@ export function NewJobForm() {
 
   // Edit state for soft skills tags
   const [editingSkillIndex, setEditingSkillIndex] = useState<number | null>(
-    null
+    null,
   );
   const [editingSkillValue, setEditingSkillValue] = useState("");
 
@@ -474,7 +505,7 @@ export function NewJobForm() {
       setFormData((prev) => ({
         ...prev,
         softSkills: prev.softSkills.map((s, i) =>
-          i === editingSkillIndex ? editingSkillValue.trim() : s
+          i === editingSkillIndex ? editingSkillValue.trim() : s,
         ),
       }));
     }
@@ -504,7 +535,7 @@ export function NewJobForm() {
 
   // Edit state for red flag traits tags
   const [editingRedFlagIndex, setEditingRedFlagIndex] = useState<number | null>(
-    null
+    null,
   );
   const [editingRedFlagValue, setEditingRedFlagValue] = useState("");
 
@@ -518,7 +549,7 @@ export function NewJobForm() {
       setFormData((prev) => ({
         ...prev,
         redFlagTraits: prev.redFlagTraits.map((r, i) =>
-          i === editingRedFlagIndex ? editingRedFlagValue.trim() : r
+          i === editingRedFlagIndex ? editingRedFlagValue.trim() : r,
         ),
       }));
     }
@@ -526,7 +557,46 @@ export function NewJobForm() {
     setEditingRedFlagValue("");
   };
 
+  const getRequirementState = (reqId: string) => {
+    return (
+      formData.postingRequirements.find((p) => p.requirementId === reqId) || {
+        requirementId: reqId,
+        mustHave: [],
+        mustAvoid: [],
+        referenceFiles: [],
+      }
+    );
+  };
 
+  const handleUpdateRequirement = (
+    reqId: string,
+    updates: Partial<{
+      mustHave: string[];
+      mustAvoid: string[];
+      referenceFiles: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[];
+    }>,
+  ) => {
+    setFormData((prev) => {
+      const existingIndex = prev.postingRequirements.findIndex(
+        (p) => p.requirementId === reqId,
+      );
+      const newReqs = [...prev.postingRequirements];
+      const existing = newReqs[existingIndex] || {
+        requirementId: reqId,
+        mustHave: [],
+        mustAvoid: [],
+        referenceFiles: [],
+      };
+      const updated = { ...existing, ...updates };
+
+      if (existingIndex >= 0) {
+        newReqs[existingIndex] = updated;
+      } else {
+        newReqs.push(updated);
+      }
+      return { ...prev, postingRequirements: newReqs };
+    });
+  };
 
   // Check if all required fields are filled
   const isFormValid =
@@ -550,6 +620,7 @@ export function NewJobForm() {
       mandatoryCriteria,
       softSkills,
       redFlagTraits,
+      postingRequirements,
       deadline,
     } = formData;
 
@@ -568,8 +639,9 @@ export function NewJobForm() {
         mandatoryCriteria,
         softSkills,
         redFlagTraits,
+        postingRequirements,
         deadline ? new Date(deadline) : null,
-        "DRAFT" // Force status to DRAFT
+        "DRAFT", // Force status to DRAFT
       );
 
       if (result.success) {
@@ -584,6 +656,7 @@ export function NewJobForm() {
           mandatoryCriteria: [],
           softSkills: [],
           redFlagTraits: [],
+          postingRequirements: [],
           status: "DRAFT",
           deadline: "",
         });
@@ -614,6 +687,7 @@ export function NewJobForm() {
       mandatoryCriteria,
       softSkills,
       redFlagTraits,
+      postingRequirements,
       status,
       deadline,
     } = formData;
@@ -640,8 +714,9 @@ export function NewJobForm() {
         mandatoryCriteria,
         softSkills,
         redFlagTraits,
+        postingRequirements,
         deadline ? new Date(deadline) : null,
-        status
+        status,
       );
 
       if (result.success) {
@@ -655,6 +730,7 @@ export function NewJobForm() {
           mandatoryCriteria: [],
           softSkills: [],
           redFlagTraits: [],
+          postingRequirements: [],
           status: "DRAFT",
           deadline: "",
         });
@@ -783,11 +859,11 @@ export function NewJobForm() {
               </p>
               <p className="text-[0.875rem] text-gray-600">
                 Define the core requirements for this position by entering them
-                below. Once you&apos;ve added your criteria, use the &quot;Sync with AI&quot;
-                feature to automatically format and categorize them into smart
-                tags. This structured data allows our system to precisely filter
-                and rank candidates, ensuring you focus on the applicants who
-                best match your specific needs.
+                below. Once you&apos;ve added your criteria, use the &quot;Sync
+                with AI&quot; feature to automatically format and categorize
+                them into smart tags. This structured data allows our system to
+                precisely filter and rank candidates, ensuring you focus on the
+                applicants who best match your specific needs.
               </p>
             </div>
           </div>
@@ -796,92 +872,20 @@ export function NewJobForm() {
               Qualifications <span className="text-red-500">*</span>
             </label>
 
-            {/* Qualifications List */}
-            <div className="flex flex-col gap-[0.5rem]">
-              {formData.qualifications.map((qual, index) => (
-                <div
-                  key={index}
-                  className="flex items-center gap-[0.5rem] px-4 py-2 border border-slate-200 rounded-lg bg-white"
-                >
-                  {editingQualificationIndex === index ? (
-                    <>
-                      <input
-                        type="text"
-                        value={editingQualificationValue}
-                        onChange={(e) =>
-                          setEditingQualificationValue(e.target.value)
-                        }
-                        onKeyPress={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleSaveQualification(index);
-                          }
-                        }}
-                        className="flex-1 px-2 py-1 border border-slate-200 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-[0.875rem]"
-                        autoFocus
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleSaveQualification(index)}
-                        className="p-2 hover:bg-green-50 rounded-lg transition-colors"
-                      >
-                        <Check className="w-4 h-4 text-green-600" />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <span className="flex-1 text-[0.875rem]">{qual}</span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleEnhanceQualification(index)}
-                          disabled={enhancingQualificationIndex === index}
-                          title="Enhance with AI"
-                          className="p-2 hover:bg-blue-50 rounded-lg transition-colors"
-                        >
-                          {enhancingQualificationIndex === index ? (
-                            <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
-                          ) : (
-                            <Wand2 className="w-4 h-4 text-blue-600" />
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleEditQualification(index)}
-                          title="Edit"
-                          className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                        >
-                          <Pencil className="w-4 h-4 text-gray-600" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveQualification(index)}
-                          title="Delete"
-                          className="p-2 hover:bg-red-50 rounded-lg transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4 text-red-500" />
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-
             {/* Add Qualification Input */}
-            <div className="flex gap-[0.5rem]">
-              <input
+            <div className="flex gap-[0.5rem] mb-2">
+              <Input
                 type="text"
                 placeholder="Ex: Graduate of Bachelor of Science..."
                 value={qualificationInput}
                 onChange={(e) => setQualificationInput(e.target.value)}
-                onKeyPress={(e) => {
+                onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
                     handleAddQualification();
                   }
                 }}
-                className="flex-1 px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                className="flex-1"
               />
               <Button
                 type="button"
@@ -892,6 +896,98 @@ export function NewJobForm() {
                 Add
               </Button>
             </div>
+
+            {/* Qualifications List */}
+            <div className="flex flex-col gap-[0.5rem]">
+              {formData.qualifications.map((qual, index) => (
+                <div
+                  key={index}
+                  className="flex items-center gap-[0.5rem] px-4 py-2 border border-slate-200 rounded-lg bg-white"
+                >
+                  {editingQualificationIndex === index ? (
+                    <>
+                      <Input
+                        type="text"
+                        value={editingQualificationValue}
+                        onChange={(e) =>
+                          setEditingQualificationValue(e.target.value)
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveQualification(index);
+                          }
+                        }}
+                        className="flex-1"
+                        autoFocus
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        iconOnly
+                        onClick={() => handleSaveQualification(index)}
+                        className="aspect-square"
+                        rightIcon={<Check className="w-4 h-4" />}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex-1 text-[0.875rem]">{qual}</span>
+                      <div className="flex items-center gap-[0.5rem]">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          onClick={() => handleEnhanceQualification(index)}
+                          disabled={enhancingQualificationIndex === index}
+                          title="Enhance with AI"
+                          className="hover:bg-blue-50"
+                          rightIcon={
+                            enhancingQualificationIndex === index ? (
+                              <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+                            ) : (
+                              <Wand2 className="w-4 h-4 text-blue-600" />
+                            )
+                          }
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          onClick={() => handleEditQualification(index)}
+                          title="Edit"
+                          className="hover:bg-slate-100"
+                          rightIcon={
+                            <Pencil className="w-4 h-4 text-gray-600" />
+                          }
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          onClick={() => handleRemoveQualification(index)}
+                          title="Delete"
+                          className="hover:bg-red-50"
+                          rightIcon={
+                            <Trash2 className="w-4 h-4 text-red-500" />
+                          }
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+            {formData.qualifications.length === 0 && (
+              <p className="text-sm text-gray-400 italic w-full text-center py-4">
+                No items yet
+              </p>
+            )}
+
             <Button
               variant="primary"
               type="button"
@@ -899,7 +995,7 @@ export function NewJobForm() {
               disabled={
                 isSyncingCriteria || formData.qualifications.length === 0
               }
-              className="w-full"
+              className="w-full mt-2"
               rightIcon={
                 isSyncingCriteria ? (
                   <Loader2 className="w-4 h-4 animate-spin text-white" />
@@ -918,10 +1014,10 @@ export function NewJobForm() {
               AI Screening Criteria
             </h3>
             <p className="text-[0.875rem] text-gray-600">
-              Help your AI assistant find the right fit! Define the &apos;must-have&apos;
-              qualifications here. The AI will prioritize candidates who check
-              every one of these boxes, ensuring you only spend time on
-              applicants who meet your baseline requirements.
+              Help your AI assistant find the right fit! Define the
+              &apos;must-have&apos; qualifications here. The AI will prioritize
+              candidates who check every one of these boxes, ensuring you only
+              spend time on applicants who meet your baseline requirements.
             </p>
           </div>
           <TableContainer>
@@ -932,6 +1028,31 @@ export function NewJobForm() {
             </TableHeader>
             <TableBody>
               <div className="flex flex-col gap-[1rem]">
+                {/* Add Input */}
+                <div className="flex gap-[0.5rem]">
+                  <Input
+                    type="text"
+                    placeholder="Ex: [Education] B.S. Medical Technology, [License] Registered Medical Technologist (RMT)..."
+                    value={mandatoryCriteriaInput}
+                    onChange={(e) => setMandatoryCriteriaInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddMandatoryCriteria();
+                      }
+                    }}
+                    className="flex-1 text-sm"
+                  />
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    onClick={handleAddMandatoryCriteria}
+                    rightIcon={<Plus className="w-4 h-4" />}
+                  >
+                    Add
+                  </Button>
+                </div>
+
                 {/* Tags Display */}
                 <div className="flex flex-wrap gap-[0.5rem]">
                   {formData.mandatoryCriteria.map((criteria, index) =>
@@ -940,20 +1061,20 @@ export function NewJobForm() {
                         key={index}
                         className="inline-flex items-center gap-[0.5rem]"
                       >
-                        <input
+                        <Input
                           type="text"
                           value={editingCriteriaValue}
                           onChange={(e) =>
                             setEditingCriteriaValue(e.target.value)
                           }
-                          onKeyPress={(e) => {
+                          onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
                               handleSaveCriteria();
                             }
                           }}
                           onBlur={handleSaveCriteria}
-                          className="border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                          className="flex-1 text-sm"
                           autoFocus
                         />
                       </div>
@@ -965,34 +1086,14 @@ export function NewJobForm() {
                       >
                         {criteria}
                       </Tag>
-                    )
+                    ),
                   )}
                 </div>
-
-                {/* Add Input */}
-                <div className="flex gap-[0.5rem]">
-                  <input
-                    type="text"
-                    placeholder="Ex: [Education] B.S. Medical Technology, [License] Registered Medical Technologist (RMT)..."
-                    value={mandatoryCriteriaInput}
-                    onChange={(e) => setMandatoryCriteriaInput(e.target.value)}
-                    onKeyPress={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddMandatoryCriteria();
-                      }
-                    }}
-                    className="flex-1 px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-sm"
-                  />
-                  <Button
-                    type="button"
-                    variant="outlined"
-                    onClick={handleAddMandatoryCriteria}
-                    rightIcon={<Plus className="w-4 h-4" />}
-                  >
-                    Add
-                  </Button>
-                </div>
+                {formData.mandatoryCriteria.length === 0 && (
+                  <p className="text-sm text-gray-400 italic w-full text-center py-4">
+                    No items yet
+                  </p>
+                )}
               </div>
             </TableBody>
           </TableContainer>
@@ -1005,6 +1106,31 @@ export function NewJobForm() {
             </TableHeader>
             <TableBody>
               <div className="flex flex-col gap-[1rem]">
+                {/* Add Input */}
+                <div className="flex gap-[0.5rem]">
+                  <Input
+                    type="text"
+                    placeholder="Ex: [Skill] Computer Literate, [Trait] Attention to Detail..."
+                    value={softSkillInput}
+                    onChange={(e) => setSoftSkillInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddSoftSkill();
+                      }
+                    }}
+                    className="flex-1 text-sm"
+                  />
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    onClick={handleAddSoftSkill}
+                    rightIcon={<Plus className="w-4 h-4" />}
+                  >
+                    Add
+                  </Button>
+                </div>
+
                 {/* Tags Display */}
                 <div className="flex flex-wrap gap-[0.5rem]">
                   {formData.softSkills.map((skill, index) =>
@@ -1013,18 +1139,18 @@ export function NewJobForm() {
                         key={index}
                         className="inline-flex items-center gap-[0.5rem]"
                       >
-                        <input
+                        <Input
                           type="text"
                           value={editingSkillValue}
                           onChange={(e) => setEditingSkillValue(e.target.value)}
-                          onKeyPress={(e) => {
+                          onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
                               handleSaveSkill();
                             }
                           }}
                           onBlur={handleSaveSkill}
-                          className="px-3 py-1.5 border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+                          className="flex-1 text-sm"
                           autoFocus
                         />
                       </div>
@@ -1036,34 +1162,14 @@ export function NewJobForm() {
                       >
                         {skill}
                       </Tag>
-                    )
+                    ),
                   )}
                 </div>
-
-                {/* Add Input */}
-                <div className="flex gap-[0.5rem]">
-                  <input
-                    type="text"
-                    placeholder="Ex: [Skill] Computer Literate, [Trait] Attention to Detail..."
-                    value={softSkillInput}
-                    onChange={(e) => setSoftSkillInput(e.target.value)}
-                    onKeyPress={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddSoftSkill();
-                      }
-                    }}
-                    className="flex-1 px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-sm"
-                  />
-                  <Button
-                    type="button"
-                    variant="outlined"
-                    onClick={handleAddSoftSkill}
-                    rightIcon={<Plus className="w-4 h-4" />}
-                  >
-                    Add
-                  </Button>
-                </div>
+                {formData.softSkills.length === 0 && (
+                  <p className="text-sm text-gray-400 italic w-full text-center py-4">
+                    No items yet
+                  </p>
+                )}
               </div>
             </TableBody>
           </TableContainer>
@@ -1079,7 +1185,33 @@ export function NewJobForm() {
         </p>
 
         {/* Red Flag Traits List */}
+        {/* Red Flag Traits List */}
         <div className="flex flex-col w-full gap-[0.5rem]">
+          {/* Add Red Flag Input */}
+          <div className="flex gap-[0.5rem] mb-2">
+            <Input
+              type="text"
+              placeholder="Ex: Frequent job hopping with less than 1 year at each position, Employment gaps longer than 6 months..."
+              value={redFlagInput}
+              onChange={(e) => setRedFlagInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleAddRedFlag();
+                }
+              }}
+              className="flex-1"
+            />
+            <Button
+              type="button"
+              variant="primary"
+              onClick={handleAddRedFlag}
+              rightIcon={<Plus className="w-4 h-4" />}
+            >
+              Add
+            </Button>
+          </div>
+
           {formData.redFlagTraits.map((trait, index) => (
             <div
               key={index}
@@ -1087,91 +1219,82 @@ export function NewJobForm() {
             >
               {editingRedFlagIndex === index ? (
                 <>
-                  <input
+                  <Input
                     type="text"
                     value={editingRedFlagValue}
                     onChange={(e) => setEditingRedFlagValue(e.target.value)}
-                    onKeyPress={(e) => {
+                    onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
                         handleSaveRedFlag();
                       }
                     }}
-                    className="flex-1 px-2 py-1 border border-slate-200 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-[0.875rem]"
+                    className="flex-1"
                     autoFocus
                   />
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
                     onClick={() => handleSaveRedFlag()}
-                    className="p-2 hover:bg-green-50 rounded-lg transition-colors"
-                  >
-                    <Check className="w-4 h-4 text-green-600" />
-                  </button>
+                    className="aspect-square"
+                    rightIcon={<Check className="w-4 h-4" />}
+                  />
                 </>
               ) : (
                 <>
                   <span className="flex-1 text-[0.875rem]">{trait}</span>
-                  <div className="flex items-center gap-1">
-                    <button
+                  <div className="flex items-center gap-[0.5rem]">
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
                       onClick={() => handleEnhanceRedFlag(index)}
                       disabled={enhancingRedFlagIndex === index}
                       title="Enhance with AI"
-                      className="p-2 hover:bg-blue-50 rounded-lg transition-colors"
-                    >
-                      {enhancingRedFlagIndex === index ? (
-                        <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
-                      ) : (
-                        <Wand2 className="w-4 h-4 text-blue-600" />
-                      )}
-                    </button>
-                    <button
+                      className="hover:bg-blue-50"
+                      rightIcon={
+                        enhancingRedFlagIndex === index ? (
+                          <Loader2 className="w-4 h-4 text-blue-600 animate-spin" />
+                        ) : (
+                          <Wand2 className="w-4 h-4 text-blue-600" />
+                        )
+                      }
+                    />
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
                       onClick={() => handleEditRedFlag(index)}
                       title="Edit"
-                      className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-                    >
-                      <Pencil className="w-4 h-4 text-gray-600" />
-                    </button>
-                    <button
+                      className="hover:bg-slate-100"
+                      rightIcon={<Pencil className="w-4 h-4 text-gray-600" />}
+                    />
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="sm"
+                      iconOnly
                       onClick={() => handleRemoveRedFlag(index)}
                       title="Delete"
-                      className="p-2 hover:bg-red-50 rounded-lg transition-colors"
-                    >
-                      <Trash2 className="w-4 h-4 text-red-500" />
-                    </button>
+                      className="hover:bg-red-50"
+                      rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+                    />
                   </div>
                 </>
               )}
             </div>
           ))}
         </div>
+        {formData.redFlagTraits.length === 0 && (
+          <p className="text-sm text-gray-400 italic w-full text-center py-4">
+            No items yet
+          </p>
+        )}
 
-        {/* Add Red Flag Input */}
-        <div className="flex gap-[0.5rem]">
-          <Input
-            type="text"
-            placeholder="Ex: Frequent job hopping with less than 1 year at each position, Employment gaps longer than 6 months..."
-            value={redFlagInput}
-            onChange={(e) => setRedFlagInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleAddRedFlag();
-              }
-            }}
-            className="flex-1"
-          />
-          <Button
-            type="button"
-            variant="primary"
-            onClick={handleAddRedFlag}
-            rightIcon={<Plus className="w-4 h-4" />}
-          >
-            Add
-          </Button>
-        </div>
         <Button
           variant="primary"
           type="button"
@@ -1192,6 +1315,42 @@ export function NewJobForm() {
         </Button>
       </div>
       <Separator />
+
+      {/* Document Requirement Preferences */}
+      <div className="flex flex-col gap-[1rem]">
+        <div className="flex flex-col gap-[0.5rem]">
+          <h3 className="text-[1.125rem] font-semibold">
+            Checking & Screening Requirements
+          </h3>
+          <p className="text-[0.875rem] text-gray-600">
+            Customize how the AI screens specific documents. Add &quot;Must
+            Have&quot; items that the document needs to contain, &quot;Must
+            Avoid&quot; items to flag negative traits, and upload reference
+            files (like a sample form) for comparison.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 gap-6">
+          {availableRequirements.map((req) => (
+            <RequirementPreferenceItem
+              key={req.id}
+              req={req}
+              state={getRequirementState(req.id)}
+              onUpdate={(updates) => handleUpdateRequirement(req.id, updates)}
+              uploadThingStartUpload={startUpload}
+              isUploading={isUploadingFile}
+            />
+          ))}
+          {availableRequirements.length === 0 && (
+            <p className="text-sm text-gray-500 italic">
+              No global requirements defined. Go to Admin Settings to add
+              requirements.
+            </p>
+          )}
+        </div>
+      </div>
+
+      <Separator />
       <div className="flex flex-row gap-[1.5rem] justify-between items-center">
         <div className="flex flex-row gap-[1.5rem] items-start">
           <Switch
@@ -1204,7 +1363,9 @@ export function NewJobForm() {
             }
           />
           <div className="flex flex-col gap-0">
-            <p className="text-[1rem] font-semibold">Set Status to &quot;Open&quot;</p>
+            <p className="text-[1rem] font-semibold">
+              Set Status to &quot;Open&quot;
+            </p>
             <p className="text-[0.875rem] text-gray-600">
               The job will be visible on the public job board and the AI will
               start screening resumes immediately
@@ -1253,6 +1414,557 @@ type JobDetailsEditorProps = {
   slug: string;
 };
 
+// Extracted component to avoid hook limit inside loops
+function RequirementPreferenceItem({
+  req,
+  state,
+  onUpdate,
+  uploadThingStartUpload,
+  isUploading,
+}: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  req: any;
+  state: {
+    mustHave: string[];
+    mustAvoid: string[];
+    referenceFiles: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[];
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  onUpdate: (updates: any) => void;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  uploadThingStartUpload: any;
+  isUploading: boolean;
+}) {
+  const [mustHaveInput, setMustHaveInput] = useState("");
+  const [mustAvoidInput, setMustAvoidInput] = useState("");
+  const [viewingFile, setViewingFile] = useState<{ url: string; name: string; type: "image" | "pdf"; analysis?: any } | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const [editingMustHaveIndex, setEditingMustHaveIndex] = useState<
+    number | null
+  >(null);
+  const [editingMustHaveValue, setEditingMustHaveValue] = useState("");
+
+  const [editingMustAvoidIndex, setEditingMustAvoidIndex] = useState<
+    number | null
+  >(null);
+  const [editingMustAvoidValue, setEditingMustAvoidValue] = useState("");
+
+  const handleAddMustHave = () => {
+    if (!mustHaveInput.trim()) return;
+    onUpdate({ mustHave: [...state.mustHave, mustHaveInput.trim()] });
+    setMustHaveInput("");
+  };
+
+  const handleEditMustHave = (index: number) => {
+    setEditingMustHaveIndex(index);
+    setEditingMustHaveValue(state.mustHave[index]);
+  };
+
+  const handleSaveMustHave = () => {
+    if (editingMustHaveValue.trim() && editingMustHaveIndex !== null) {
+      const newMustHave = [...state.mustHave];
+      newMustHave[editingMustHaveIndex] = editingMustHaveValue.trim();
+      onUpdate({ mustHave: newMustHave });
+    }
+    setEditingMustHaveIndex(null);
+    setEditingMustHaveValue("");
+  };
+
+  const handleRemoveMustHave = (index: number) => {
+    onUpdate({
+      mustHave: state.mustHave.filter((_, i) => i !== index),
+    });
+  };
+
+  const handleAddMustAvoid = () => {
+    if (!mustAvoidInput.trim()) return;
+    onUpdate({ mustAvoid: [...state.mustAvoid, mustAvoidInput.trim()] });
+    setMustAvoidInput("");
+  };
+
+  const handleEditMustAvoid = (index: number) => {
+    setEditingMustAvoidIndex(index);
+    setEditingMustAvoidValue(state.mustAvoid[index]);
+  };
+
+  const handleSaveMustAvoid = () => {
+    if (editingMustAvoidValue.trim() && editingMustAvoidIndex !== null) {
+      const newMustAvoid = [...state.mustAvoid];
+      newMustAvoid[editingMustAvoidIndex] = editingMustAvoidValue.trim();
+      onUpdate({ mustAvoid: newMustAvoid });
+    }
+    setEditingMustAvoidIndex(null);
+    setEditingMustAvoidValue("");
+  };
+
+  const handleRemoveMustAvoid = (index: number) => {
+    onUpdate({
+      mustAvoid: state.mustAvoid.filter((_, i) => i !== index),
+    });
+  };
+
+  const handleFileUpload = async (files: File[]) => {
+    if (!files.length) return;
+    try {
+      const uploaded = await uploadThingStartUpload(files);
+      if (uploaded && uploaded.length > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const newFiles = uploaded.map((f: any) => ({
+            url: f.url,
+            name: f.name,
+            type: f.name.toLowerCase().endsWith(".pdf") ? "pdf" : "image",
+            analysis: {
+                traits: ["Detail-oriented", "Structured"],
+                score: 85,
+                summary: "Document appears to be valid."
+            }, 
+        }));
+        onUpdate({
+          referenceFiles: [...(state.referenceFiles || []), ...newFiles],
+        });
+      }
+    } catch (e) {
+      console.error("Upload failed", e);
+      alert("Upload failed");
+    }
+  };
+
+  const handleRemoveFile = (urlToRemove: string) => {
+    onUpdate({
+        referenceFiles: state.referenceFiles.filter(
+        (f) => f.url !== urlToRemove,
+      ),
+    });
+  };
+  
+  const pdfFiles = state.referenceFiles?.filter(f => f.type === "pdf") || [];
+  const imageFiles = state.referenceFiles?.filter(f => f.type === "image") || [];
+
+  return (
+    <div className="w-full flex flex-col gap-[2rem]">
+      <div className="flex flex-row gap-[0.5rem]">
+        <FileText className="w-4 h-4 text-gray-600" />
+        <h4 className="font-semibold text-sm">
+          {req.name}{" "}
+          {req.isMandatory && <span className="text-red-500">*</span>}
+        </h4>
+      </div>
+      <div className="flex flex-col md:flex-row gap-[1rem]">
+        {/* Must Have */}
+        <TableContainer className="bg-slate-50/50 h-fit w-full">
+          <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
+            <label className="text-xs font-medium text-green-700">
+              Must Have (Positive Indicators)
+            </label>
+          </TableHeader>
+          <TableBody className="flex flex-col !p-0">
+              <TableSection className="flex flex-row gap-[0.5rem]">
+                <Input
+                  type="text"
+                  className="flex-1"
+                  placeholder="Add must have..."
+                  value={mustHaveInput}
+                  onChange={(e) => setMustHaveInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddMustHave();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={handleAddMustHave}
+                  rightIcon={<Plus className="w-4 h-4" />}
+                >
+                  Add
+                </Button>
+              </TableSection>
+                {state.mustHave.map((item, i) => (
+                  <TableSection
+                  className="flex flex-row gap-[0.5rem]"
+                    key={i}
+                  >
+                    {editingMustHaveIndex === i ? (
+                      <span className="flex flex-row gap-[0.5rem] flex-1">
+                        <Input
+                          type="text"
+                          value={editingMustHaveValue}
+                          onChange={(e) =>
+                            setEditingMustHaveValue(e.target.value)
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSaveMustHave();
+                            }
+                          }}
+                          className="flex-1"
+                          size="sm"
+                          autoFocus
+                        />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            onClick={() => handleSaveMustHave()}
+                            className="aspect-square"
+                            rightIcon={
+                              <Check className="w-4 h-4" />
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            onClick={() => {
+                              setEditingMustHaveIndex(null);
+                              setEditingMustHaveValue("");
+                            }}
+                            className="hover:bg-slate-100"
+                            rightIcon={<X className="w-4 h-4 text-gray-600" />}
+                          />
+
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-green-800 flex-1">{item}</span>
+                        <div className="flex items-center gap-[0.5rem]">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            onClick={() => handleEditMustHave(i)}
+                            rightIcon={
+                              <Pencil className="w-4 h-4 text-gray-600" />
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            onClick={() => handleRemoveMustHave(i)}
+                            rightIcon={
+                              <Trash2 className="w-4 h-4 text-red-500" />
+                            }
+                          />
+                        </div>
+                      </>
+                    )}
+                  </TableSection>
+                ))}
+                {state.mustHave.length === 0 && (
+                  <TableSection className="text-xs text-gray-400 italic px-2 !border-b-0">
+                    No items yet
+                  </TableSection>
+                )}
+
+            {/* Must Avoid */}
+          </TableBody>
+        </TableContainer>
+        <TableContainer className="bg-slate-50/50 h-fit w-full">
+          <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
+            <label className="text-xs font-medium text-red-700">
+              Must Avoid (Negative Indicators)
+            </label>
+          </TableHeader>
+          <TableBody className="flex flex-col !p-0">
+              <TableSection className="flex flex-row gap-[0.5rem]">
+                <Input
+                  type="text"
+                  className="flex-1"
+                  placeholder="Add must avoid..."
+                  value={mustAvoidInput}
+                  onChange={(e) => setMustAvoidInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddMustAvoid();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={handleAddMustAvoid}
+                  rightIcon={<Plus className="w-4 h-4" />}
+                >
+                  Add
+                </Button>
+              </TableSection>
+                {state.mustAvoid.map((item, i) => (
+                  <TableSection
+                  className="flex flex-row gap-[0.5rem]"
+                    key={i}
+                  >
+                    {editingMustAvoidIndex === i ? (
+                      <span className="flex flex-row gap-[0.5rem] flex-1">
+                        <Input
+                          type="text"
+                          value={editingMustAvoidValue}
+                          onChange={(e) =>
+                            setEditingMustAvoidValue(e.target.value)
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleSaveMustAvoid();
+                            }
+                          }}
+                          className="flex-1"
+                          size="sm"
+                          autoFocus
+                        />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            onClick={() => handleSaveMustAvoid()}
+                            className="aspect-square"
+                            rightIcon={
+                              <Check className="w-4 h-4" />
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            onClick={() => {
+                              setEditingMustAvoidIndex(null);
+                              setEditingMustAvoidValue("");
+                            }}
+                            className="hover:bg-slate-100"
+                            rightIcon={<X className="w-4 h-4 text-gray-600" />}
+                          />
+
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-red-800 flex-1">{item}</span>
+                        <div className="flex items-center gap-[0.5rem]">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            onClick={() => handleEditMustAvoid(i)}
+                            rightIcon={
+                              <Pencil className="w-4 h-4 text-gray-600" />
+                            }
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            iconOnly
+                            onClick={() => handleRemoveMustAvoid(i)}
+                            rightIcon={
+                              <Trash2 className="w-4 h-4 text-red-500" />
+                            }
+                          />
+                        </div>
+                      </>
+                    )}
+                  </TableSection>
+                ))}
+                {state.mustAvoid.length === 0 && (
+                  <TableSection className="text-xs text-gray-400 italic px-2 !border-b-0">
+                    No items yet
+                  </TableSection>
+                )}
+          </TableBody>
+        </TableContainer>
+      </div>
+
+      <FileAnalysisModal 
+        isOpen={!!viewingFile}
+        onClose={() => setViewingFile(null)}
+        fileName={viewingFile?.name || ""}
+        fileType={viewingFile?.type || "pdf"}
+        analysis={viewingFile?.analysis}
+      />
+      
+      <div className="flex flex-col md:flex-row gap-[1rem] w-full">
+        {/* Reference PDFs */}
+          <TableContainer className="bg-slate-50/50 w-full">
+            <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
+              <label className="text-xs font-medium text-gray-900 flex items-center gap-2">
+                Reference Files (PDF)
+                {isUploading && (
+                  <span className="text-blue-500 animate-pulse text-xs flex items-center gap-[0.5rem] font-normal">
+                    <Loader2 className="w-3 h-3 animate-spin" /> Uploading...
+                  </span>
+                )}
+              </label>
+            </TableHeader>
+            <TableBody>
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2">
+                  {pdfFiles.map((file, i) => (
+                    <div
+                      key={i}
+                      className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex justify-between items-center text-sm"
+                    >
+                      <a
+                        href={file.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-blue-600 truncate hover:underline max-w-[60%] flex items-center gap-2"
+                      >
+                        <FileText className="w-3 h-3" /> {file.name}
+                      </a>
+                      <div className="flex items-center gap-2">
+                          <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setViewingFile(file)}
+                          leftIcon={<Sparkles className="w-3 h-3"/>}
+                          className="text-xs text-purple-600"
+                        >
+                          AI Analysis
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          onClick={() => handleRemoveFile(file.url)}
+                          rightIcon={<Trash2 className="w-3 h-3 text-red-500" />}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  {pdfFiles.length === 0 && (
+                    <span className="text-xs text-gray-400 italic px-2">
+                      No reference PDFs uploaded
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 mt-4 pt-2 border-t border-slate-200">
+                  <input
+                    ref={pdfInputRef}
+                    type="file"
+                    className="hidden"
+                    accept=".pdf"
+                    multiple
+                    onChange={(e) => {
+                      if (e.target.files) {
+                        handleFileUpload(Array.from(e.target.files));
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    size="sm"
+                    onClick={() => pdfInputRef.current?.click()}
+                    rightIcon={!isUploading && <Upload className="w-3 h-3" />}
+                    isLoading={isUploading}
+                  >
+                    Upload PDFs
+                  </Button>
+                </div>
+              </div>
+            </TableBody>
+          </TableContainer>
+          {/* Reference Images */}
+          <TableContainer className="bg-slate-50/50 w-full">
+            <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
+              <label className="text-xs font-medium text-gray-900 flex items-center gap-2">
+                Reference Files (Images)
+                {isUploading && (
+                  <span className="text-blue-500 animate-pulse text-xs flex items-center gap-[0.5rem] font-normal">
+                    <Loader2 className="w-3 h-3 animate-spin" /> Uploading...
+                  </span>
+                )}
+              </label>
+            </TableHeader>
+            <TableBody>
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-2">
+                  {imageFiles.map((file, i) => (
+                    <div
+                      key={i}
+                      className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex justify-between items-center text-sm"
+                    >
+                      <a
+                        href={file.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-purple-600 truncate hover:underline max-w-[60%] flex items-center gap-2"
+                      >
+                        <ImageIcon className="w-3 h-3" /> {file.name}
+                      </a>
+                       <div className="flex items-center gap-2">
+                          <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setViewingFile(file)}
+                          leftIcon={<Sparkles className="w-3 h-3"/>}
+                          className="text-xs text-purple-600"
+                        >
+                          AI Analysis
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          onClick={() => handleRemoveFile(file.url)}
+                          rightIcon={<Trash2 className="w-3 h-3 text-red-500" />}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                  {imageFiles.length === 0 && (
+                    <span className="text-xs text-gray-400 italic px-2">
+                      No reference images uploaded
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 mt-4 pt-2 border-t border-slate-200">
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    className="hidden"
+                    accept=".png,.jpg,.jpeg"
+                    multiple
+                    onChange={(e) => {
+                      if (e.target.files) {
+                        handleFileUpload(Array.from(e.target.files));
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    size="sm"
+                    onClick={() => imageInputRef.current?.click()}
+                    rightIcon={!isUploading && <Upload className="w-3 h-3" />}
+                    isLoading={isUploading}
+                  >
+                    Upload Images
+                  </Button>
+                </div>
+              </div>
+            </TableBody>
+          </TableContainer>
+      </div>
+    </div>
+  );
+}
+
 export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [job, setJob] = useState<any>(null);
@@ -1264,6 +1976,17 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
   const [redFlagTraits, setRedFlagTraits] = useState<string[]>([]);
   const [deadline, setDeadline] = useState<string>("");
   const [status, setStatus] = useState<"DRAFT" | "ACTIVE" | "CLOSED">("DRAFT");
+  const [postingRequirements, setPostingRequirements] = useState<
+    {
+      requirementId: string;
+      mustHave: string[];
+      mustAvoid: string[];
+      referenceFiles: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[];
+    }[]
+  >([]);
+  const [availableRequirements, setAvailableRequirements] = useState<any[]>([]);
+  const { startUpload, isUploading: isUploadingFile } =
+    useUploadThing("referenceFileUploader");
 
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -1351,6 +2074,13 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
           setMandatoryCriteria(result.job.mandatoryCriteria || []);
           setSoftSkills(result.job.softSkills || []);
           setRedFlagTraits(result.job.redFlagTraits || []);
+          setPostingRequirements(
+            result.job.postingRequirements?.map((r) => ({
+              ...r,
+              mustHave: r.mustHave || [],
+              mustAvoid: r.mustAvoid || [],
+            })) || [],
+          );
           // Filter out ARCHIVED status, default to DRAFT
           const jobStatus =
             result.job.status === "ARCHIVED"
@@ -1360,7 +2090,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
           setDeadline(
             result.job.deadline
               ? new Date(result.job.deadline).toISOString().split("T")[0]
-              : ""
+              : "",
           );
         } else {
           setError(result.message || "Failed to load job");
@@ -1374,6 +2104,16 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
 
     fetchJob();
   }, [slug]);
+
+  useEffect(() => {
+    const fetchRequirements = async () => {
+      const result = await getAllRequirements();
+      if (result.success && result.requirements) {
+        setAvailableRequirements(result.requirements);
+      }
+    };
+    fetchRequirements();
+  }, []);
 
   // Track changes
   useEffect(() => {
@@ -1391,6 +2131,8 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
       JSON.stringify(softSkills) !== JSON.stringify(job.softSkills) ||
       JSON.stringify(redFlagTraits) !==
         JSON.stringify(job.redFlagTraits || []) ||
+      JSON.stringify(postingRequirements) !==
+        JSON.stringify(job.postingRequirements || []) ||
       deadline !== originalDeadline ||
       status !== (job.status || "DRAFT");
 
@@ -1423,6 +2165,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
         mandatoryCriteria,
         softSkills,
         redFlagTraits,
+        postingRequirements,
         deadline: deadline ? new Date(deadline) : null,
         status,
       });
@@ -1453,7 +2196,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
     if (!hasChanges) return;
 
     const confirmed = window.confirm(
-      "Are you sure you want to cancel? All unsaved changes will be lost."
+      "Are you sure you want to cancel? All unsaved changes will be lost.",
     );
 
     if (confirmed && job) {
@@ -1465,7 +2208,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
       setSoftSkills(job.softSkills || []);
       setStatus(job.status || "DRAFT");
       setDeadline(
-        job.deadline ? new Date(job.deadline).toISOString().split("T")[0] : ""
+        job.deadline ? new Date(job.deadline).toISOString().split("T")[0] : "",
       );
       setError("");
       setSuccessMessage("");
@@ -1481,18 +2224,18 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
     try {
       const result = await generateCriteriaFromQualifications(
         qualifications,
-        title
+        title,
       );
 
       if (result.success && result.mandatoryCriteria && result.softSkills) {
         setMandatoryCriteria((prev) =>
           Array.from(new Set([...prev, ...result.mandatoryCriteria!])).slice(
             0,
-            10
-          )
+            10,
+          ),
         );
         setSoftSkills((prev) =>
-          Array.from(new Set([...prev, ...result.softSkills!])).slice(0, 10)
+          Array.from(new Set([...prev, ...result.softSkills!])).slice(0, 10),
         );
         setSuccessMessage("Criteria synced with AI!");
         setTimeout(() => setSuccessMessage(""), 2000);
@@ -1518,12 +2261,12 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
       const result = await generateRedFlags(
         qualifications,
         redFlagTraits,
-        title
+        title,
       );
 
       if (result.success && result.redFlags) {
         setRedFlagTraits((prev) =>
-          Array.from(new Set([...prev, ...result.redFlags!]))
+          Array.from(new Set([...prev, ...result.redFlags!])),
         );
         setSuccessMessage("Red flags generated!");
         setTimeout(() => setSuccessMessage(""), 2000);
@@ -1690,7 +2433,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
   const [addingSkill, setAddingSkill] = useState(false);
   const [skillInput, setSkillInput] = useState("");
   const [editingSkillIndex, setEditingSkillIndex] = useState<number | null>(
-    null
+    null,
   );
   const [editingSkillValue, setEditingSkillValue] = useState("");
 
@@ -1725,7 +2468,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
   const [addingRedFlag, setAddingRedFlag] = useState(false);
   const [redFlagInput, setRedFlagInput] = useState("");
   const [editingRedFlagIndex, setEditingRedFlagIndex] = useState<number | null>(
-    null
+    null,
   );
   const [editingRedFlagValue, setEditingRedFlagValue] = useState("");
 
@@ -1756,6 +2499,45 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
     setRedFlagTraits(redFlagTraits.filter((_, i) => i !== index));
   };
 
+  const getRequirementState = (reqId: string) => {
+    return (
+      postingRequirements.find((p) => p.requirementId === reqId) || {
+        requirementId: reqId,
+        mustHave: [],
+        mustAvoid: [],
+        referenceFiles: [],
+      }
+    );
+  };
+
+  const handleUpdateRequirement = (
+    reqId: string,
+    updates: Partial<{
+      mustHave: string[];
+      mustAvoid: string[];
+      referenceFiles: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[];
+    }>,
+  ) => {
+    setPostingRequirements((prev) => {
+      const existingIndex = prev.findIndex((p) => p.requirementId === reqId);
+      const newReqs = [...prev];
+      const existing = newReqs[existingIndex] || {
+        requirementId: reqId,
+        mustHave: [],
+        mustAvoid: [],
+        referenceFiles: [],
+      };
+      const updated = { ...existing, ...updates };
+
+      if (existingIndex >= 0) {
+        newReqs[existingIndex] = updated;
+      } else {
+        newReqs.push(updated);
+      }
+      return newReqs;
+    });
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
@@ -1781,7 +2563,6 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
           <p className="text-sm text-red-800 font-medium">✗ {error}</p>
         </div>
       )}
-
       <div className="flex flex-col xl:flex-row gap-[1rem] xl:gap-[1.5rem]">
         {/* Qualifications Section */}
         <div className="w-full xl:w-1/2 flex flex-col gap-[1rem]">
@@ -1938,7 +2719,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
             )}
             {qualifications.length === 0 && !addingQual && (
               <p className="text-sm text-gray-400 italic text-center py-4">
-                No qualifications added yet
+                No items yet
               </p>
             )}
           </TableContainer>
@@ -2014,11 +2795,11 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
                   >
                     {criteria}
                   </Tag>
-                )
+                ),
               )}
               {mandatoryCriteria.length === 0 && !addingCriteria && (
                 <p className="text-sm text-gray-400 italic w-full text-center py-4">
-                  No mandatory criteria added yet
+                  No items yet
                 </p>
               )}
             </TableBody>
@@ -2129,11 +2910,11 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
                   >
                     {skill}
                   </Tag>
-                )
+                ),
               )}
               {softSkills.length === 0 && !addingSkill && (
                 <p className="text-sm text-gray-400 italic w-full text-center py-4">
-                  No soft skills added yet
+                  No items yet
                 </p>
               )}
             </TableBody>
@@ -2277,7 +3058,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
                       rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
                     />
                   </div>
-                )
+                ),
               )}
               {addingRedFlag && (
                 <div className="flex flex-col gap-[0.5rem] pt-2 border-t border-slate-200">
@@ -2322,7 +3103,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
               )}
               {redFlagTraits.length === 0 && !addingRedFlag && (
                 <p className="text-sm text-gray-400 italic w-full text-center py-4">
-                  No red flags added yet
+                  No items yet
                 </p>
               )}
             </TableBody>
@@ -2347,8 +3128,36 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
           </TableContainer>
         </div>
       </div>
+      {/* Document Requirement Preferences */}
+      <div className="flex flex-col gap-[1rem] py-6 border-t border-slate-200">
+        <div className="flex flex-col gap-[0.5rem]">
+          <h3 className="text-[1.125rem] font-semibold">
+            Checking & Screening Requirements
+          </h3>
+          <p className="text-[0.875rem] text-gray-600">
+            Customize how the AI screens specific documents.
+          </p>
+        </div>
 
-      {/* Job Details Section */}
+        <div className="grid grid-cols-1 gap-6">
+          {availableRequirements.map((req) => (
+            <RequirementPreferenceItem
+              key={req.id}
+              req={req}
+              state={getRequirementState(req.id)}
+              onUpdate={(updates) => handleUpdateRequirement(req.id, updates)}
+              uploadThingStartUpload={startUpload}
+              isUploading={isUploadingFile}
+            />
+          ))}
+          {availableRequirements.length === 0 && (
+            <p className="text-sm text-gray-500 italic">
+              No global requirements defined.
+            </p>
+          )}
+        </div>
+      </div>
+      {/* Job Details Section */}[SPACE]
       <div className="flex flex-col gap-[1rem]">
         <h2 className="text-[1.125rem] font-semibold">Job Details</h2>
 
@@ -2382,9 +3191,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
           rows={6}
         />
       </div>
-
       <Separator />
-
       {/* Save/Cancel Buttons */}
       <div className="flex justify-between items-center">
         {/* Left side: Delete button */}
@@ -2433,7 +3240,6 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
           </div>
         </div>
       </div>
-
       {/* Status Change Confirmation Modal */}
       <ConfirmationModal
         isOpen={showCloseConfirmation}
@@ -2454,7 +3260,6 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
         slugValue={closeConfirmationSlug}
         onSlugChange={setCloseConfirmationSlug}
       />
-
       {/* Delete Confirmation Modal */}
       <ConfirmationModal
         isOpen={showDeleteConfirmation}

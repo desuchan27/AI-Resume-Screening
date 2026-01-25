@@ -4,10 +4,20 @@ const f = createUploadthing();
 
 export const ourFileRouter = {
   // PDF uploader for documents
-  pdfUploader: f({ pdf: { maxFileSize: "4MB", maxFileCount: 1 } })
+  pdfUploader: f({ pdf: { maxFileSize: "4MB", maxFileCount: 10 } })
     .onUploadComplete(async ({ file }) => {
       console.log("PDF uploaded:", file.ufsUrl);
       return { url: file.ufsUrl };
+    }),
+
+  // Reference file uploader for jobs (images and pdfs)
+  referenceFileUploader: f({ 
+    pdf: { maxFileSize: "4MB", maxFileCount: 10 },
+    image: { maxFileSize: "4MB", maxFileCount: 10 } 
+  })
+    .onUploadComplete(async ({ file }) => {
+      console.log("Reference file uploaded:", file.ufsUrl);
+      return { url: file.ufsUrl, name: file.name };
     }),
 
   // Image uploader for 1x1 photo

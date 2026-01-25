@@ -14,7 +14,7 @@ export const createJob = async (
   mandatoryCriteriaList: string[],
   softSkillsList: string[],
   redFlagTraitsList: string[],
-  postingRequirements: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFileUrls?: string[] }[] = [],
+  postingRequirements: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[] = [],
   deadline: Date | null,
   status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT"
 ) => {
@@ -114,13 +114,15 @@ export const createJob = async (
             mustAvoid: req.mustAvoid || [],
           });
 
-          if (req.referenceFileUrls && req.referenceFileUrls.length > 0) {
+          if (req.referenceFiles && req.referenceFiles.length > 0) {
             await tx.insert(jobRequirementPreferenceFile).values(
-              req.referenceFileUrls.map((url) => ({
+              req.referenceFiles.map((file) => ({
                 id: crypto.randomUUID(),
                 jobRequirementPreferenceId: prefId,
-                fileUrl: url,
-                fileName: url.split("/").pop(),
+                fileUrl: file.url,
+                fileName: file.name,
+                fileType: file.type,
+                aiAnalysis: file.analysis,
               }))
             );
           }
@@ -152,7 +154,7 @@ export const updateJob = async (
     mandatoryCriteria?: string[];
     softSkills?: string[];
     redFlagTraits?: string[];
-    postingRequirements?: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFileUrls?: string[] }[];
+    postingRequirements?: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[];
     deadline?: Date | null;
     status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
   }
@@ -258,13 +260,15 @@ export const updateJob = async (
               mustAvoid: req.mustAvoid || [],
             });
   
-            if (req.referenceFileUrls && req.referenceFileUrls.length > 0) {
+            if (req.referenceFiles && req.referenceFiles.length > 0) {
               await tx.insert(jobRequirementPreferenceFile).values(
-                req.referenceFileUrls.map((url) => ({
+                req.referenceFiles.map((file) => ({
                   id: crypto.randomUUID(),
                   jobRequirementPreferenceId: prefId,
-                  fileUrl: url,
-                  fileName: url.split("/").pop(),
+                  fileUrl: file.url,
+                  fileName: file.name,
+                  fileType: file.type,
+                  aiAnalysis: file.analysis,
                 }))
               );
             }
@@ -392,7 +396,12 @@ export const getJobBySlug = async (slug: string) => {
           requirementId: pref.jobRequirementId,
           mustHave: pref.mustHave,
           mustAvoid: pref.mustAvoid,
-          referenceFileUrls: files.map(f => f.fileUrl)
+          referenceFiles: files.map(f => ({
+            url: f.fileUrl,
+            name: f.fileName || "",
+            type: f.fileType as "image" | "pdf",
+            analysis: f.aiAnalysis
+          }))
         };
       })
     );

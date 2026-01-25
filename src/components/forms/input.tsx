@@ -16,6 +16,9 @@ type InputProps = {
   onKeyDown?: (
     e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => void;
+  onBlur?: (
+    e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => void;
   name?: string;
   id?: string;
   rows?: number;
@@ -39,6 +42,7 @@ export const Input = forwardRef<
       value,
       onChange,
       onKeyDown,
+      onBlur,
       name,
       id,
       rows = 4,
@@ -80,6 +84,7 @@ export const Input = forwardRef<
             value={value}
             onChange={onChange}
             onKeyDown={onKeyDown}
+            onBlur={onBlur}
             rows={rows}
             autoFocus={autoFocus}
             className={baseClasses}
@@ -94,6 +99,7 @@ export const Input = forwardRef<
             value={value}
             onChange={onChange}
             onKeyDown={onKeyDown}
+            onBlur={onBlur}
             autoFocus={autoFocus}
             className={baseClasses}
           />
@@ -111,6 +117,7 @@ export const Input = forwardRef<
               value={value}
               onChange={onChange}
               onKeyDown={onKeyDown}
+              onBlur={onBlur}
               autoFocus={autoFocus}
               className={`${baseClasses} pl-10`}
             />
@@ -125,6 +132,7 @@ export const Input = forwardRef<
             value={value}
             onChange={onChange}
             onKeyDown={onKeyDown}
+            onBlur={onBlur}
             autoFocus={autoFocus}
             className={baseClasses}
           />
