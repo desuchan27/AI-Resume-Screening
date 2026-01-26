@@ -1461,6 +1461,16 @@ function RequirementPreferenceItem({
   } | null>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  
+  // State for AI Analysis loading
+  const [isAnalyzingPdf, setIsAnalyzingPdf] = useState(false);
+  const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
+
+  // Ref to track latest state for async callbacks
+  const latestState = useRef(state);
+  useEffect(() => {
+    latestState.current = state;
+  }, [state]);
 
   const [editingMustHaveIndex, setEditingMustHaveIndex] = useState<
     number | null
@@ -1528,6 +1538,11 @@ function RequirementPreferenceItem({
 
   const handleFileUpload = async (files: File[], type: "pdf" | "image") => {
     if (!files.length) return;
+    
+    // Set analyzing state
+    if (type === "pdf") setIsAnalyzingPdf(true);
+    else setIsAnalyzingImage(true);
+
     try {
       const uploader = type === "pdf" ? startPdfUpload : startImageUpload;
       const uploaded = await uploader(files);
@@ -1555,12 +1570,16 @@ function RequirementPreferenceItem({
         );
 
         onUpdate({
-          referenceFiles: [...(state.referenceFiles || []), ...newFiles],
+          referenceFiles: [...(latestState.current.referenceFiles || []), ...newFiles],
         });
       }
     } catch (e) {
       console.error("Upload failed", e);
       alert("Upload failed");
+    } finally {
+      // Clear analyzing state
+      if (type === "pdf") setIsAnalyzingPdf(false);
+      else setIsAnalyzingImage(false);
     }
   };
 
@@ -1861,7 +1880,7 @@ function RequirementPreferenceItem({
             {pdfFiles.map((file, i) => (
               <TableSection
                 key={i}
-                className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex justify-between items-center text-sm"
+                className="bg-white flex justify-between items-center text-sm"
               >
                 <Link
                   href={file.url}
@@ -1893,6 +1912,18 @@ function RequirementPreferenceItem({
                 </div>
               </TableSection>
             ))}
+            {(isPdfUploading || isAnalyzingPdf) && (
+              <TableSection className="bg-slate-50 flex items-center justify-between text-sm animate-pulse">
+                <div className="flex items-center gap-2 max-w-[60%]">
+                  <div className="w-4 h-4 rounded bg-slate-200" />
+                  <div className="h-4 w-32 bg-slate-200 rounded" />
+                </div>
+                <div className="flex items-center gap-2">
+                   <div className="h-6 w-20 bg-slate-200 rounded" />
+                   <div className="h-8 w-8 bg-slate-200 rounded" />
+                </div>
+              </TableSection>
+            )}
             {pdfFiles.length === 0 && (
               <TableSection className="text-xs text-gray-400 italic !border-b-0">
                 No reference PDFs uploaded
@@ -1957,10 +1988,11 @@ function RequirementPreferenceItem({
                 )}
               </label>
             </TableSection>
+
             {imageFiles.map((file, i) => (
               <TableSection
                 key={i}
-                className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex justify-between items-center text-sm"
+                className="bg-white flex justify-between items-center text-sm"
               >
                 <Link
                   href={file.url}
@@ -1992,6 +2024,18 @@ function RequirementPreferenceItem({
                 </div>
               </TableSection>
             ))}
+            {(isImageUploading || isAnalyzingImage) && (
+              <TableSection className="bg-slate-50 flex items-center justify-between text-sm animate-pulse">
+                <div className="flex items-center gap-2 max-w-[60%]">
+                  <div className="w-4 h-4 rounded bg-slate-200" />
+                  <div className="h-4 w-32 bg-slate-200 rounded" />
+                </div>
+                <div className="flex items-center gap-2">
+                   <div className="h-6 w-20 bg-slate-200 rounded" />
+                   <div className="h-8 w-8 bg-slate-200 rounded" />
+                </div>
+              </TableSection>
+            )}
             {imageFiles.length === 0 && (
               <TableSection className="text-xs text-gray-400 italic !border-b-0">
                 No reference images uploaded
