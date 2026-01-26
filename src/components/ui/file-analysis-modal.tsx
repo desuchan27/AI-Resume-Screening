@@ -25,7 +25,7 @@ export function FileAnalysisModal({
       <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 flex flex-col max-h-[90vh]">
         <div className="flex justify-between items-center p-4 border-b">
           <div className="flex items-center gap-2">
-            {fileType === "pdf" ? <FileText className="w-5 h-5 text-blue-500" /> : <ImageIcon className="w-5 h-5 text-purple-500" />}
+            {fileType === "pdf" ? <FileText className="w-5 h-5 text-gray-700" /> : <ImageIcon className="w-5 h-5 text-gray-700" />}
             <h3 className="font-semibold text-gray-900 truncate max-w-md">{fileName}</h3>
           </div>
           <Button variant="ghost" size="sm" iconOnly onClick={onClose} rightIcon={<X className="w-4 h-4" />} />
