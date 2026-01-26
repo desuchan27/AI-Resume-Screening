@@ -21,6 +21,10 @@ import {
   Upload,
   Image as ImageIcon,
   Eye,
+  CheckCircle,
+  CheckCircle2,
+  XCircle,
+  FileIcon,
 } from "lucide-react";
 import { FileAnalysisModal } from "@/components/ui/file-analysis-modal";
 import {
@@ -1330,7 +1334,7 @@ export function NewJobForm() {
       <Separator />
 
       {/* Document Requirement Preferences */}
-      <div className="flex flex-col gap-[1rem]">
+      <div className="flex flex-col gap-[2rem]">
         <div className="flex flex-col gap-[0.5rem]">
           <h3 className="text-[1.125rem] font-semibold">
             Checking & Screening Requirements
@@ -1594,11 +1598,11 @@ function RequirementPreferenceItem({
     state.referenceFiles?.filter((f) => f.type === "image") || [];
 
   return (
-    <div className="w-full flex flex-col gap-[2rem]">
-      <div className="flex flex-col gap-[0.5rem]">
-        <div className="flex flex-row gap-[0.5rem]">
+    <div className="w-full flex flex-col gap-[1rem]">
+      <div className="flex flex-col gap-[1rem]">
+        <div className="flex flex-row gap-[0.5rem] items-center">
           <FileText className="w-4 h-4 text-gray-600" />
-          <h4 className="font-semibold text-sm">
+          <h4 className="font-semibold text-[1rem] mt-1">
             {req.name}{" "}
             {req.isMandatory && <span className="text-red-500">*</span>}
           </h4>
@@ -1607,7 +1611,8 @@ function RequirementPreferenceItem({
           {/* Must Have */}
           <TableContainer className="bg-slate-50/50 h-fit w-full">
             <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
-              <label className="text-sm font-medium text-gray-700">
+              <CheckCircle2 className="w-4 h-4 text-green-600" />
+              <label className="text-sm font-medium text-gray-700 mt-1">
                 Must Have (Positive Indicators)
               </label>
             </TableHeader>
@@ -1710,7 +1715,8 @@ function RequirementPreferenceItem({
           </TableContainer>
           <TableContainer className="bg-slate-50/50 h-fit w-full">
             <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
-              <label className="text-sm font-medium text-gray-700">
+              <XCircle className="w-4 h-4 text-red-600" />
+              <label className="text-sm font-medium text-gray-700 mt-1">
                 Must Avoid (Negative Indicators)
               </label>
             </TableHeader>
@@ -1825,7 +1831,8 @@ function RequirementPreferenceItem({
         {/* Reference PDFs */}
         <TableContainer className="bg-slate-50/50 w-full !h-fit">
           <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
-            <label className="text-xs font-medium text-gray-900 flex items-center gap-2">
+            <FileIcon className="w-4 h-4 text-gray-600" />
+            <label className="text-sm font-medium text-gray-700 mt-1">
               Reference Files (PDF)
               {isPdfUploading && (
                 <span className="text-gray-500 animate-pulse text-xs flex items-center gap-[0.5rem] font-normal">
@@ -1934,7 +1941,8 @@ function RequirementPreferenceItem({
         {/* Reference Images */}
         <TableContainer className="bg-slate-50/50 w-full">
           <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
-            <label className="text-xs font-medium text-gray-900 flex items-center gap-2">
+            <ImageIcon className="w-4 h-4 text-gray-600" />
+            <label className="text-sm font-medium text-gray-700 mt-1">
               Reference Files (Images)
               {isImageUploading && (
                 <span className="text-blue-500 animate-pulse text-xs flex items-center gap-[0.5rem] font-normal">
@@ -3230,7 +3238,7 @@ export function JobDetailsEditor({ slug }: JobDetailsEditorProps) {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-6">
+        <div className="flex flex-col gap-[3rem]">
           {availableRequirements.map((req) => (
             <RequirementPreferenceItem
               key={req.id}
