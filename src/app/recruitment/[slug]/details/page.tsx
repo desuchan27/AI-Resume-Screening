@@ -1,6 +1,6 @@
 import { getJobBySlug } from "@/server/job";
 import { notFound } from "next/navigation";
-import { JobDetailsEditor } from "@/components/forms/job-forms";
+import { JobForm } from "@/components/forms/job-form";
 
 type PageProps = {
   params: Promise<{
@@ -18,7 +18,7 @@ export default async function JobDetailPage({ params }: PageProps) {
 
   return (
     <div className="w-full flex flex-col gap-[1.5rem]">
-      <JobDetailsEditor slug={slug} />
+      <JobForm type="edit" slug={slug} />
     </div>
   );
 }

@@ -70,26 +70,19 @@ export async function polishJobDescription(currentDescription: string, jobTitle?
     const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 
     const titleContext = jobTitle ? ` for the position: "${jobTitle}"` : "";
-    const prompt = `You are a professional HR specialist. Polish and improve the following job description${titleContext}.
+    const prompt = `You are a professional HR specialist. Your task is to polish the following job description${titleContext}.
 
-Current description:
+Input Description:
 "${currentDescription}"
 
-IMPORTANT INSTRUCTIONS (HIGHEST PRIORITY):
-- If the HR has added any specific instructions, requirements, or modifications to the text (e.g., "it should be female", "make it 2 sentences", "add X requirement"), you MUST incorporate these changes as the TOP PRIORITY.
-- User additions and instructions take precedence over general polishing guidelines.
-- Do NOT remove or ignore any content that appears to be user instructions or additions.
+DIRECTIVES:
+1. EXECUTE INSTRUCTIONS: If the input text contains specific user instructions (e.g., "make it shorter", "add X", "change tone"), you must EXECUTE them and integrate the result into the text. Do not reply to them.
+2. POLISH TONE: Make the description professional, engaging, clear, and grammatically perfect.
+3. FORMAT: Return a single, well-structured paragraph (approx. 100-150 words).
+4. NO METADATA: Do not add job titles, deadlines, or random salaries unless explicitly in the input.
 
-General improvements to make (SECONDARY PRIORITY):
-- More professional and engaging tone
-- Clear and concise language
-- Well-structured with proper flow
-- Free of grammatical errors
-- Maintain a paragraph format (100-150 words unless user specifies otherwise)
-
-If the user has added specific instructions or requirements, integrate them naturally into the polished description. Return only the polished description as a single paragraph.
-
-Do not add job title, deadline, salary information, or application instructions unless specifically requested by the user.`;
+CRITICAL OUTPUT RULE:
+Return ONLY the final polished text. Do not output "Okay", "I understand", "Here is the refined text", or any conversational filler. Just the polished paragraph.`;
 
     const result = await genAI.models.generateContent({
       model: "gemini-2.0-flash-exp",
@@ -385,6 +378,84 @@ export async function analyzeReferenceFile(fileUrl: string, fileType: "pdf" | "i
     return {
       success: false,
       message: error instanceof Error ? error.message : "Failed to analyze file",
+    };
+  }
+}
+
+
+export async function generateRequirementSuggestions(
+  reqName: string, 
+  jobTitle: string, 
+  jobDescription: string,
+  type: "mustHave" | "mustAvoid" | "both" = "both",
+  existingMustHave: string[] = []
+) {
+  try {
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    
+    const context = `Job Title: "${jobTitle}"\nJob Description: "${jobDescription.substring(0, 500)}..."`;
+    
+    let instructions = "";
+    let jsonStructure = "";
+    let oppositesContext = "";
+
+    if (existingMustHave.length > 0 && type === "mustAvoid") {
+        oppositesContext = `\nExisting 'Must Have' requirements:\n${existingMustHave.map(m => `- ${m}`).join('\n')}\n\nTask: Generate 'Must Avoid' items that are opposites or negative indicators of these requirements, plus other relevant red flags.`;
+    }
+
+    if (type === "mustHave") {
+        instructions = `Generate 3-5 "Must Have" items (Required indicators/keywords that prove the candidate satisfies this requirement).`;
+        jsonStructure = `{\n  "mustHave": ["item 1", "item 2", "item 3"]\n}`;
+    } else if (type === "mustAvoid") {
+        instructions = `Generate 3-5 "Must Avoid" items (Negative indicators/red flags related specifically to this requirement).${oppositesContext}`;
+        jsonStructure = `{\n  "mustAvoid": ["item 1", "item 2", "item 3"]\n}`;
+    } else {
+        instructions = `Generate:\n1. 3-5 "Must Have" items (Required indicators/keywords).\n2. 3-5 "Must Avoid" items (Negative indicators/red flags).`;
+        jsonStructure = `{\n  "mustHave": ["item 1", "item 2"],\n  "mustAvoid": ["item 1", "item 2"]\n}`;
+    }
+    
+    const prompt = `You are an HR specialist. Based on the following job context, generate screening criteria for the specific requirement: "${reqName}".
+
+${context}
+
+${instructions}
+
+Return ONLY a JSON object with this exact structure:
+${jsonStructure}
+
+Guidelines:
+- Items should be short, specific phrases (e.g., "Valid NBI Clearance", "Expired Document", "No derogatory records").
+- Keep them directly relevant to verifying "${reqName}".
+- Return ONLY the JSON.`;
+
+    const result = await genAI.models.generateContent({
+      model: "gemini-2.0-flash-exp",
+      contents: prompt,
+    });
+
+    const responseText = result.text?.trim();
+    if (!responseText) {
+      return { success: false, message: "Failed to generate suggestions" };
+    }
+
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return { success: false, message: "Invalid response format" };
+    }
+
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    return {
+      success: true,
+      mustHave: Array.isArray(parsed.mustHave) ? parsed.mustHave : [],
+      mustAvoid: Array.isArray(parsed.mustAvoid) ? parsed.mustAvoid : [],
+    };
+
+  } catch (error) {
+    console.error("Error generating requirement suggestions:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to generate suggestions",
     };
   }
 }
