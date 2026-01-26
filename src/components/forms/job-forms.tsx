@@ -44,6 +44,7 @@ import {
 } from "@/server/ai";
 import { getAllRequirements } from "@/server/requirement";
 import { useUploadThing } from "@/lib/uploadthing";
+import Link from "next/link";
 
 export function NewJobForm() {
   const [formData, setFormData] = useState({
@@ -1575,221 +1576,222 @@ function RequirementPreferenceItem({
 
   return (
     <div className="w-full flex flex-col gap-[2rem]">
-      <div className="flex flex-row gap-[0.5rem]">
-        <FileText className="w-4 h-4 text-gray-600" />
-        <h4 className="font-semibold text-sm">
-          {req.name}{" "}
-          {req.isMandatory && <span className="text-red-500">*</span>}
-        </h4>
-      </div>
-      <div className="flex flex-col md:flex-row gap-[1rem]">
-        {/* Must Have */}
-        <TableContainer className="bg-slate-50/50 h-fit w-full">
-          <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
-            <label className="text-xs font-medium text-green-700">
-              Must Have (Positive Indicators)
-            </label>
-          </TableHeader>
-          <TableBody className="flex flex-col !p-0">
-            <TableSection className="flex flex-row gap-[0.5rem]">
-              <Input
-                type="text"
-                className="flex-1"
-                placeholder="Add must have..."
-                value={mustHaveInput}
-                onChange={(e) => setMustHaveInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAddMustHave();
-                  }
-                }}
-              />
-              <Button
-                type="button"
-                variant="primary"
-                onClick={handleAddMustHave}
-                rightIcon={<Plus className="w-4 h-4" />}
-              >
-                Add
-              </Button>
-            </TableSection>
-            {state.mustHave.map((item, i) => (
-              <TableSection className="flex flex-row gap-[0.5rem]" key={i}>
-                {editingMustHaveIndex === i ? (
-                  <span className="flex flex-row gap-[0.5rem] flex-1">
-                    <Input
-                      type="text"
-                      value={editingMustHaveValue}
-                      onChange={(e) => setEditingMustHaveValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleSaveMustHave();
-                        }
-                      }}
-                      className="flex-1"
-                      size="sm"
-                      autoFocus
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      iconOnly
-                      onClick={() => handleSaveMustHave()}
-                      className="aspect-square"
-                      rightIcon={<Check className="w-4 h-4" />}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      iconOnly
-                      onClick={() => {
-                        setEditingMustHaveIndex(null);
-                        setEditingMustHaveValue("");
-                      }}
-                      className="hover:bg-slate-100"
-                      rightIcon={<X className="w-4 h-4 text-gray-600" />}
-                    />
-                  </span>
-                ) : (
-                  <>
-                    <span className="text-green-800 flex-1">{item}</span>
-                    <div className="flex items-center gap-[0.5rem]">
-                      <Button
-                        type="button"
-                        variant="ghost"
+      <div className="flex flex-col gap-[0.5rem]">
+        <div className="flex flex-row gap-[0.5rem]">
+          <FileText className="w-4 h-4 text-gray-600" />
+          <h4 className="font-semibold text-sm">
+            {req.name}{" "}
+            {req.isMandatory && <span className="text-red-500">*</span>}
+          </h4>
+        </div>
+        <div className="flex flex-col md:flex-row gap-[1rem]">
+          {/* Must Have */}
+          <TableContainer className="bg-slate-50/50 h-fit w-full">
+            <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
+              <label className="text-sm font-medium text-gray-700">
+                Must Have (Positive Indicators)
+              </label>
+            </TableHeader>
+            <TableBody className="flex flex-col !p-0">
+              <TableSection className="flex flex-row gap-[0.5rem]">
+                <Input
+                  type="text"
+                  className="flex-1"
+                  placeholder="Add must have..."
+                  value={mustHaveInput}
+                  onChange={(e) => setMustHaveInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddMustHave();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={handleAddMustHave}
+                  rightIcon={<Plus className="w-4 h-4" />}
+                >
+                  Add
+                </Button>
+              </TableSection>
+              {state.mustHave.map((item, i) => (
+                <TableSection className="flex flex-row gap-[0.5rem]" key={i}>
+                  {editingMustHaveIndex === i ? (
+                    <span className="flex flex-row gap-[0.5rem] flex-1">
+                      <Input
+                        type="text"
+                        value={editingMustHaveValue}
+                        onChange={(e) => setEditingMustHaveValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveMustHave();
+                          }
+                        }}
+                        className="flex-1"
                         size="sm"
-                        iconOnly
-                        onClick={() => handleEditMustHave(i)}
-                        rightIcon={<Pencil className="w-4 h-4 text-gray-600" />}
+                        autoFocus
                       />
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         iconOnly
-                        onClick={() => handleRemoveMustHave(i)}
-                        rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
-                      />
-                    </div>
-                  </>
-                )}
-              </TableSection>
-            ))}
-            {state.mustHave.length === 0 && (
-              <TableSection className="text-xs text-gray-400 italic px-2 !border-b-0">
-                No items yet
-              </TableSection>
-            )}
-
-            {/* Must Avoid */}
-          </TableBody>
-        </TableContainer>
-        <TableContainer className="bg-slate-50/50 h-fit w-full">
-          <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
-            <label className="text-xs font-medium text-red-700">
-              Must Avoid (Negative Indicators)
-            </label>
-          </TableHeader>
-          <TableBody className="flex flex-col !p-0">
-            <TableSection className="flex flex-row gap-[0.5rem]">
-              <Input
-                type="text"
-                className="flex-1"
-                placeholder="Add must avoid..."
-                value={mustAvoidInput}
-                onChange={(e) => setMustAvoidInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    handleAddMustAvoid();
-                  }
-                }}
-              />
-              <Button
-                type="button"
-                variant="primary"
-                onClick={handleAddMustAvoid}
-                rightIcon={<Plus className="w-4 h-4" />}
-              >
-                Add
-              </Button>
-            </TableSection>
-            {state.mustAvoid.map((item, i) => (
-              <TableSection className="flex flex-row gap-[0.5rem]" key={i}>
-                {editingMustAvoidIndex === i ? (
-                  <span className="flex flex-row gap-[0.5rem] flex-1">
-                    <Input
-                      type="text"
-                      value={editingMustAvoidValue}
-                      onChange={(e) => setEditingMustAvoidValue(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleSaveMustAvoid();
-                        }
-                      }}
-                      className="flex-1"
-                      size="sm"
-                      autoFocus
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      iconOnly
-                      onClick={() => handleSaveMustAvoid()}
-                      className="aspect-square"
-                      rightIcon={<Check className="w-4 h-4" />}
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      iconOnly
-                      onClick={() => {
-                        setEditingMustAvoidIndex(null);
-                        setEditingMustAvoidValue("");
-                      }}
-                      className="hover:bg-slate-100"
-                      rightIcon={<X className="w-4 h-4 text-gray-600" />}
-                    />
-                  </span>
-                ) : (
-                  <>
-                    <span className="text-red-800 flex-1">{item}</span>
-                    <div className="flex items-center gap-[0.5rem]">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        iconOnly
-                        onClick={() => handleEditMustAvoid(i)}
-                        rightIcon={<Pencil className="w-4 h-4 text-gray-600" />}
+                        onClick={() => handleSaveMustHave()}
+                        className="aspect-square"
+                        rightIcon={<Check className="w-4 h-4" />}
                       />
                       <Button
                         type="button"
                         variant="ghost"
                         size="sm"
                         iconOnly
-                        onClick={() => handleRemoveMustAvoid(i)}
-                        rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+                        onClick={() => {
+                          setEditingMustHaveIndex(null);
+                          setEditingMustHaveValue("");
+                        }}
+                        className="hover:bg-slate-100"
+                        rightIcon={<X className="w-4 h-4 text-gray-600" />}
                       />
-                    </div>
-                  </>
-                )}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-green-800 flex-1">{item}</span>
+                      <div className="flex items-center gap-[0.5rem]">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          onClick={() => handleEditMustHave(i)}
+                          rightIcon={<Pencil className="w-4 h-4 text-gray-600" />}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          onClick={() => handleRemoveMustHave(i)}
+                          rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+                        />
+                      </div>
+                    </>
+                  )}
+                </TableSection>
+              ))}
+              {state.mustHave.length === 0 && (
+                <TableSection className="text-xs text-gray-400 italic px-2 !border-b-0">
+                  No items yet
+                </TableSection>
+              )}
+              {/* Must Avoid */}
+            </TableBody>
+          </TableContainer>
+          <TableContainer className="bg-slate-50/50 h-fit w-full">
+            <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
+              <label className="text-sm font-medium text-gray-700">
+                Must Avoid (Negative Indicators)
+              </label>
+            </TableHeader>
+            <TableBody className="flex flex-col !p-0">
+              <TableSection className="flex flex-row gap-[0.5rem]">
+                <Input
+                  type="text"
+                  className="flex-1"
+                  placeholder="Add must avoid..."
+                  value={mustAvoidInput}
+                  onChange={(e) => setMustAvoidInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddMustAvoid();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={handleAddMustAvoid}
+                  rightIcon={<Plus className="w-4 h-4" />}
+                >
+                  Add
+                </Button>
               </TableSection>
-            ))}
-            {state.mustAvoid.length === 0 && (
-              <TableSection className="text-xs text-gray-400 italic px-2 !border-b-0">
-                No items yet
-              </TableSection>
-            )}
-          </TableBody>
-        </TableContainer>
+              {state.mustAvoid.map((item, i) => (
+                <TableSection className="flex flex-row gap-[0.5rem]" key={i}>
+                  {editingMustAvoidIndex === i ? (
+                    <span className="flex flex-row gap-[0.5rem] flex-1">
+                      <Input
+                        type="text"
+                        value={editingMustAvoidValue}
+                        onChange={(e) => setEditingMustAvoidValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleSaveMustAvoid();
+                          }
+                        }}
+                        className="flex-1"
+                        size="sm"
+                        autoFocus
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        iconOnly
+                        onClick={() => handleSaveMustAvoid()}
+                        className="aspect-square"
+                        rightIcon={<Check className="w-4 h-4" />}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        iconOnly
+                        onClick={() => {
+                          setEditingMustAvoidIndex(null);
+                          setEditingMustAvoidValue("");
+                        }}
+                        className="hover:bg-slate-100"
+                        rightIcon={<X className="w-4 h-4 text-gray-600" />}
+                      />
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-red-800 flex-1">{item}</span>
+                      <div className="flex items-center gap-[0.5rem]">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          onClick={() => handleEditMustAvoid(i)}
+                          rightIcon={<Pencil className="w-4 h-4 text-gray-600" />}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          iconOnly
+                          onClick={() => handleRemoveMustAvoid(i)}
+                          rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+                        />
+                      </div>
+                    </>
+                  )}
+                </TableSection>
+              ))}
+              {state.mustAvoid.length === 0 && (
+                <TableSection className="text-xs text-gray-400 italic px-2 !border-b-0">
+                  No items yet
+                </TableSection>
+              )}
+            </TableBody>
+          </TableContainer>
+        </div>
       </div>
 
       <FileAnalysisModal
@@ -1802,7 +1804,7 @@ function RequirementPreferenceItem({
 
       <div className="flex flex-col md:flex-row gap-[1rem] w-full">
         {/* Reference PDFs */}
-        <TableContainer className="bg-slate-50/50 w-full">
+        <TableContainer className="bg-slate-50/50 w-full !h-fit">
           <TableHeader className="flex flex-row gap-2 items-center bg-white rounded-t-[0.5rem]">
             <label className="text-xs font-medium text-gray-900 flex items-center gap-2">
               Reference Files (PDF)
@@ -1813,95 +1815,89 @@ function RequirementPreferenceItem({
               )}
             </label>
           </TableHeader>
-          <TableBody>
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-col gap-2">
-                {pdfFiles.map((file, i) => (
-                  <div
-                    key={i}
-                    className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex justify-between items-center text-sm"
-                  >
-                    <a
-                      href={file.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-gray-700 truncate hover:underline max-w-[60%] flex items-center gap-2"
-                    >
-                      <FileText className="w-3 h-3" /> {file.name}
-                    </a>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setViewingFile(file)}
-                        leftIcon={<Sparkles className="w-3 h-3" />}
-                        className="text-xs text-gray-600 hover:text-gray-900"
-                      >
-                        AI Analysis
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        iconOnly
-                        onClick={() => handleRemoveFile(file.url)}
-                        rightIcon={<Trash2 className="w-3 h-3 text-red-500" />}
-                      />
-                    </div>
-                  </div>
-                ))}
-                {pdfFiles.length === 0 && (
-                  <span className="text-xs text-gray-400 italic px-2">
-                    No reference PDFs uploaded
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-col items-center gap-2 mt-4 pt-2 border-t border-slate-200">
-                <input
-                  ref={pdfInputRef}
-                  type="file"
-                  className="hidden"
-                  accept=".pdf"
-                  multiple
-                  onChange={(e) => {
-                    if (e.target.files) {
-                      handleFileUpload(Array.from(e.target.files), "pdf");
-                    }
-                  }}
-                />
-
-                <label
-                  onClick={() =>
-                    !isPdfUploading && pdfInputRef.current?.click()
+          <TableBody className="!p-0 !h-fit">
+            <TableSection className="flex flex-col items-center gap-2 border-slate-200">
+              <input
+                ref={pdfInputRef}
+                type="file"
+                className="hidden"
+                accept=".pdf"
+                multiple
+                onChange={(e) => {
+                  if (e.target.files) {
+                    handleFileUpload(Array.from(e.target.files), "pdf");
                   }
-                  className={`flex flex-col items-center justify-center w-full p-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors bg-white ${
-                    isPdfUploading
-                      ? "border-gray-300 bg-gray-50 cursor-not-allowed"
-                      : "border-slate-200 hover:border-gray-500 hover:bg-gray-50"
-                  }`}
+                }}
+              />
+
+              <label
+                onClick={() => !isPdfUploading && pdfInputRef.current?.click()}
+                className={`flex flex-col items-center justify-center w-full p-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors bg-white ${
+                  isPdfUploading
+                    ? "border-gray-300 bg-gray-50 cursor-not-allowed"
+                    : "border-slate-200 hover:border-gray-500 hover:bg-gray-50"
+                }`}
+              >
+                {isPdfUploading ? (
+                  <>
+                    <div className="w-8 h-8 border-3 border-gray-600 border-t-transparent rounded-full animate-spin mb-2" />
+                    <p className="text-sm font-medium text-gray-700">
+                      Uploading PDF...
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-8 h-8 text-slate-400 mb-2" />
+                    <p className="text-sm font-semibold text-slate-700">
+                      Click to upload reference PDFs
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      PDF files (Max 4MB)
+                    </p>
+                  </>
+                )}
+              </label>
+            </TableSection>
+            {pdfFiles.map((file, i) => (
+              <TableSection
+                key={i}
+                className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex justify-between items-center text-sm"
+              >
+                <Link
+                  href={file.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-gray-700 truncate hover:underline max-w-[60%] flex items-center gap-2"
                 >
-                  {isPdfUploading ? (
-                    <>
-                      <div className="w-8 h-8 border-3 border-gray-600 border-t-transparent rounded-full animate-spin mb-2" />
-                      <p className="text-sm font-medium text-gray-700">
-                        Uploading PDF...
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-8 h-8 text-slate-400 mb-2" />
-                      <p className="text-sm font-semibold text-slate-700">
-                        Click to upload reference PDFs
-                      </p>
-                      <p className="text-xs text-slate-500 mt-1">
-                        PDF files (Max 4MB)
-                      </p>
-                    </>
-                  )}
-                </label>
-              </div>
-            </div>
+                  <FileText className="w-3 h-3" /> {file.name}
+                </Link>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setViewingFile(file)}
+                    leftIcon={<Sparkles className="w-3 h-3" />}
+                    className="text-xs text-gray-600 hover:text-gray-900"
+                  >
+                    AI Analysis
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    onClick={() => handleRemoveFile(file.url)}
+                    rightIcon={<Trash2 className="w-3 h-3 text-red-500" />}
+                  />
+                </div>
+              </TableSection>
+            ))}
+            {pdfFiles.length === 0 && (
+              <TableSection className="text-xs text-gray-400 italic !border-b-0">
+                No reference PDFs uploaded
+              </TableSection>
+            )}
           </TableBody>
         </TableContainer>
         {/* Reference Images */}
@@ -1916,95 +1912,91 @@ function RequirementPreferenceItem({
               )}
             </label>
           </TableHeader>
-          <TableBody>
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-col gap-2">
-                {imageFiles.map((file, i) => (
-                  <div
-                    key={i}
-                    className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex justify-between items-center text-sm"
-                  >
-                    <a
-                      href={file.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-gray-700 truncate hover:underline max-w-[60%] flex items-center gap-2"
-                    >
-                      <ImageIcon className="w-3 h-3" /> {file.name}
-                    </a>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setViewingFile(file)}
-                        leftIcon={<Sparkles className="w-3 h-3" />}
-                        className="text-xs text-gray-600 hover:text-gray-900"
-                      >
-                        AI Analysis
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        iconOnly
-                        onClick={() => handleRemoveFile(file.url)}
-                        rightIcon={<Trash2 className="w-3 h-3 text-red-500" />}
-                      />
-                    </div>
-                  </div>
-                ))}
-                {imageFiles.length === 0 && (
-                  <span className="text-xs text-gray-400 italic px-2">
-                    No reference images uploaded
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-col items-center gap-2 mt-4 pt-2 border-t border-slate-200">
-                <input
-                  ref={imageInputRef}
-                  type="file"
-                  className="hidden"
-                  accept=".png,.jpg,.jpeg"
-                  multiple
-                  onChange={(e) => {
-                    if (e.target.files) {
-                      handleFileUpload(Array.from(e.target.files), "image");
-                    }
-                  }}
-                />
-
-                <label
-                  onClick={() =>
-                    !isImageUploading && imageInputRef.current?.click()
+          <TableBody className="!p-0 !h-fit">
+            <TableSection className="flex flex-col items-center gap-2 border-slate-200">
+              <input
+                ref={imageInputRef}
+                type="file"
+                className="hidden"
+                accept=".png,.jpg,.jpeg"
+                multiple
+                onChange={(e) => {
+                  if (e.target.files) {
+                    handleFileUpload(Array.from(e.target.files), "image");
                   }
-                  className={`flex flex-col items-center justify-center w-full p-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors bg-white ${
-                    isImageUploading
-                      ? "border-gray-300 bg-gray-50 cursor-not-allowed"
-                      : "border-slate-200 hover:border-gray-500 hover:bg-gray-50"
-                  }`}
+                }}
+              />
+
+              <label
+                onClick={() =>
+                  !isImageUploading && imageInputRef.current?.click()
+                }
+                className={`flex flex-col items-center justify-center w-full p-6 border-2 border-dashed rounded-lg cursor-pointer transition-colors bg-white ${
+                  isImageUploading
+                    ? "border-gray-300 bg-gray-50 cursor-not-allowed"
+                    : "border-slate-200 hover:border-gray-500 hover:bg-gray-50"
+                }`}
+              >
+                {isImageUploading ? (
+                  <>
+                    <div className="w-8 h-8 border-3 border-gray-600 border-t-transparent rounded-full animate-spin mb-2" />
+                    <p className="text-sm font-medium text-gray-700">
+                      Uploading Images...
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="w-8 h-8 text-slate-400 mb-2" />
+                    <p className="text-sm font-semibold text-slate-700">
+                      Click to upload reference Images
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">
+                      PNG, JPG, JPEG (Max 4MB)
+                    </p>
+                  </>
+                )}
+              </label>
+            </TableSection>
+            {imageFiles.map((file, i) => (
+              <TableSection
+                key={i}
+                className="bg-white px-3 py-2 rounded-lg border border-slate-200 flex justify-between items-center text-sm"
+              >
+                <Link
+                  href={file.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-gray-700 truncate hover:underline max-w-[60%] flex items-center gap-2"
                 >
-                  {isImageUploading ? (
-                    <>
-                      <div className="w-8 h-8 border-3 border-gray-600 border-t-transparent rounded-full animate-spin mb-2" />
-                      <p className="text-sm font-medium text-gray-700">
-                        Uploading Images...
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-8 h-8 text-slate-400 mb-2" />
-                      <p className="text-sm font-semibold text-slate-700">
-                        Click to upload reference Images
-                      </p>
-                      <p className="text-xs text-slate-500 mt-1">
-                        PNG, JPG, JPEG (Max 4MB)
-                      </p>
-                    </>
-                  )}
-                </label>
-              </div>
-            </div>
+                  <ImageIcon className="w-3 h-3" /> {file.name}
+                </Link>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setViewingFile(file)}
+                    leftIcon={<Sparkles className="w-3 h-3" />}
+                    className="text-xs text-gray-600 hover:text-gray-900"
+                  >
+                    AI Analysis
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    iconOnly
+                    onClick={() => handleRemoveFile(file.url)}
+                    rightIcon={<Trash2 className="w-3 h-3 text-red-500" />}
+                  />
+                </div>
+              </TableSection>
+            ))}
+            {imageFiles.length === 0 && (
+              <TableSection className="text-xs text-gray-400 italic !border-b-0">
+                No reference images uploaded
+              </TableSection>
+            )}
           </TableBody>
         </TableContainer>
       </div>
