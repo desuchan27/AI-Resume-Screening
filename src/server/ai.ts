@@ -307,3 +307,84 @@ Return ONLY the enhanced text as a single string. Do not add quotes or explanati
   }
 }
 
+
+export async function analyzeReferenceFile(fileUrl: string, fileType: "pdf" | "image") {
+  try {
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+    
+    // Fetch the file
+    const response = await fetch(fileUrl);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch file: ${response.statusText}`);
+    }
+    
+    const arrayBuffer = await response.arrayBuffer();
+    const base64Data = Buffer.from(arrayBuffer).toString("base64");
+    
+    const mimeType = fileType === "pdf" ? "application/pdf" : "image/jpeg"; // Defaulting image to jpeg, Gemini handles it well
+    
+    const prompt = `You are an HR specialist. Analyze this document (reference file for a job requirement).
+    
+    Your goal is to extract the key traits, qualities, or specifications described in this document to use as a screening benchmark.
+    
+    Return ONLY a JSON object with this structure:
+    {
+      "summary": "A brief 1-sentence summary of what this document represents (e.g. 'A sample evaluation form focusing on clinical skills')",
+      "traits": ["Trait 1", "Trait 2", "Trait 3", "Trait 4"]
+    }
+    
+    Guidelines:
+    - Traits should be short, descriptive adjectives or noun phrases (e.g. "Attention to detail", "Professional licensure", "5+ years experience").
+    - Extract 3-6 key traits.
+    - Do NOT provide a 'score'.
+    - Return ONLY the JSON.`;
+    
+    const result = await genAI.models.generateContent({
+      model: "gemini-2.0-flash-exp",
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: prompt },
+            {
+              inlineData: {
+                mimeType: mimeType,
+                data: base64Data,
+              },
+            },
+          ],
+        },
+      ],
+    });
+    
+    const responseText = result.text;
+    if (!responseText) {
+      throw new Error("No response text from AI");
+    }
+    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+    
+    if (!jsonMatch) {
+      return {
+        success: false,
+        message: "Failed to parse AI response",
+      };
+    }
+    
+    const analysis = JSON.parse(jsonMatch[0]);
+    
+    return {
+      success: true,
+      analysis: {
+        summary: analysis.summary || "No summary available",
+        traits: analysis.traits || [],
+      },
+    };
+    
+  } catch (error) {
+    console.error("Error analyzing reference file:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to analyze file",
+    };
+  }
+}
