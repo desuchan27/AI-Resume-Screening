@@ -12,7 +12,7 @@ import {
   jobRequirementPreferenceFile,
   aiAnalysis
 } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { 
   analyzeApplication, 
   extractTextFromPDF, 
@@ -72,6 +72,23 @@ export async function POST(req: NextRequest) {
 
     // --- 2. DB INSERTION ---
     await db.transaction(async (tx) => {
+      // Check for existing application with same email for this job
+      const [existingApplication] = await tx
+        .select({ id: jobApplication.id })
+        .from(jobApplication)
+        .where(
+          and(
+            eq(jobApplication.jobPostingId, jobId),
+            eq(jobApplication.email, step2.email)
+          )
+        )
+        .limit(1);
+
+      // If exists, delete it (cascade will handle attachments and analysis)
+      if (existingApplication) {
+        await tx.delete(jobApplication).where(eq(jobApplication.id, existingApplication.id));
+      }
+
       // Insert Job Application
       await tx.insert(jobApplication).values({
         id: applicationId,
