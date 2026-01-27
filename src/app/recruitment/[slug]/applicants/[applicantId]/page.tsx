@@ -15,6 +15,9 @@ import { ApplicantStatusControls } from "@/components/applicant/applicant-status
 import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
 import { ScoreCircle } from "@/components/ui/score-circle";
 import Separator from "@/components/layout/separator";
+import { DocumentAuthenticityBadge } from "@/components/applicant/document-authenticity-badge";
+import { RedFlagCard } from "@/components/applicant/red-flag-card";
+import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
 
 export default async function ApplicantDetailPage({
   params,
@@ -212,9 +215,38 @@ export default async function ApplicantDetailPage({
 
               {/* AI Analysis */}
               <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900 mb-4">
+                <h2 className="text-xl font-bold text-slate-900 mb-6">
                   AI Analysis
                 </h2>
+                
+                {app.analysisResultJson ? (
+                  <div className="space-y-6">
+                    {/* AI Summary Stats */}
+                    {(() => {
+                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                      const result = app.analysisResultJson as any;
+                      const documentAnalysis = result.documentAnalysis || [];
+                      const redFlagAnalysis = result.redFlagAnalysis || [];
+                      
+                      const avgAuthenticityScore = documentAnalysis.length > 0
+                        ? documentAnalysis.reduce((sum: number, doc: any) => sum + (doc.authenticityScore || 0), 0) / documentAnalysis.length
+                        : undefined;
+                      
+                      const redFlagsDetected = redFlagAnalysis.filter((flag: any) => flag.detected).length;
+                      const highSeverityFlags = redFlagAnalysis.filter((flag: any) => flag.detected && flag.severity === "HIGH").length;
+
+                      return (
+                        <AISummaryStats
+                          overallScore={result.score || 0}
+                          totalDocuments={documentAnalysis.length}
+                          averageAuthenticityScore={avgAuthenticityScore}
+                          redFlagsDetected={redFlagsDetected}
+                          highSeverityFlags={highSeverityFlags}
+                        />
+                      );
+                    })()}
+                  </div>
+                ) : null}
                 
                 {app.analysisResultJson ? (
                   <div className="space-y-6">
@@ -345,6 +377,29 @@ export default async function ApplicantDetailPage({
 
 
 
+                          {/* Red Flags Analysis */}
+                          {result.redFlagAnalysis && result.redFlagAnalysis.length > 0 && (
+                            <div>
+                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                                Red Flags Analysis
+                              </h4>
+                              <div className="space-y-3">
+                                {result.redFlagAnalysis.map(
+                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                  (flag: any, idx: number) => (
+                                    <RedFlagCard
+                                      key={idx}
+                                      trait={flag.trait}
+                                      detected={flag.detected}
+                                      evidence={flag.evidence}
+                                      severity={flag.severity}
+                                    />
+                                  )
+                                )}
+                              </div>
+                            </div>
+                          )}
+
                           {/* Conclusion */}
                           {result.conclusion && (
                             <div className="p-4 bg-slate-100 rounded-lg">
@@ -398,33 +453,25 @@ export default async function ApplicantDetailPage({
                           key={attachment.id}
                           className="border border-slate-200 rounded-lg overflow-hidden"
                         >
-                          <div className="flex items-center justify-between p-3 hover:bg-slate-50 transition-colors">
-                            <div className="flex items-center gap-3 flex-1">
-                              <FileText className="w-5 h-5 text-slate-400 flex-shrink-0" />
-                              <div className="flex-1">
-                                <p className="font-medium text-slate-900">
-                                  {attachment.requirementName}
-                                </p>
-                                {documentAnalysis && (
-                                  <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                                    {documentAnalysis.analysis || 
-                                     documentAnalysis.summary || 
-                                     documentAnalysis.findings}
+                          <div className="p-4 space-y-3">
+                            {/* Document Header */}
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3 flex-1">
+                                <FileText className="w-5 h-5 text-slate-400 flex-shrink-0" />
+                                <div className="flex-1">
+                                  <p className="font-medium text-slate-900">
+                                    {attachment.requirementName}
                                   </p>
-                                )}
+                                  <p className="text-xs text-slate-500 mt-0.5">
+                                    {attachment.fileName}
+                                  </p>
+                                </div>
                               </div>
-                            </div>
-                            <div className="flex flex-col items-end gap-2">
-                              {documentAnalysis && (
-                                <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
-                                  Analyzed
-                                </span>
-                              )}
                               <a
                                 href={attachment.fileUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline"
+                                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline flex-shrink-0"
                               >
                                 View
                                 <svg
@@ -442,8 +489,35 @@ export default async function ApplicantDetailPage({
                                 </svg>
                               </a>
                             </div>
+
+                            {/* Document Analysis */}
+                            {documentAnalysis && (
+                              <div className="space-y-3 pt-3 border-t border-slate-200">
+                                {/* Authenticity Badge */}
+                                {documentAnalysis.authenticityScore !== undefined && (
+                                  <DocumentAuthenticityBadge
+                                    score={documentAnalysis.authenticityScore}
+                                    issues={documentAnalysis.authenticityIssues || []}
+                                    fileName={attachment.requirementName}
+                                  />
+                                )}
+
+                                {/* AI Analysis Text */}
+                                {(documentAnalysis.analysis || documentAnalysis.summary || documentAnalysis.findings) && (
+                                  <div>
+                                    <p className="text-sm font-medium text-slate-700 mb-1">
+                                      Analysis
+                                    </p>
+                                    <p className="text-sm text-slate-600 leading-relaxed">
+                                      {documentAnalysis.analysis || 
+                                       documentAnalysis.summary || 
+                                       documentAnalysis.findings}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
-                      
                         </div>
                       );
                     })}
