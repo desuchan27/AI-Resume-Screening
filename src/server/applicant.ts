@@ -79,7 +79,7 @@ export const getApplicantDetails = async (email: string) => {
 
     // Transform applications to match RankingTable expectation
     const formattedApplications = applications.map((app, index) => {
-        const score = app.grade || null;
+        const score = app.grade ?? null;
         
         let gradeLabel = "Not scored";
         if (score !== null) {

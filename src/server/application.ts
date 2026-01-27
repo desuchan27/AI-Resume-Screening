@@ -41,7 +41,7 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
     // Transform applications to include ranking and formatted data
     const applicationsWithRanking = results
       .map((row, index) => {
-        const score = row.analysisScore || null;
+        const score = row.analysisScore ?? null;
         
         // Determine grade label based on score
         let gradeLabel = "Not scored";
@@ -171,7 +171,7 @@ export const getApplicationById = async (applicationId: string) => {
     }
 
     const app = result[0];
-    const score = app.analysisScore || null;
+    const score = app.analysisScore ?? null;
 
     // Determine grade label based on score
     let gradeLabel = "Not scored";

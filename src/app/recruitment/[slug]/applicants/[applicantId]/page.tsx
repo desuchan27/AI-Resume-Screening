@@ -136,7 +136,7 @@ export default async function ApplicantDetailPage({
                 <Separator />
 
                 {/* AI Score */}
-                {app.grade !== null && (
+                {app.grade !== null && app.grade !== undefined && (
                   <div className="flex flex-col gap-[1rem]">
                     <h3 className="text-sm font-medium text-slate-600 mb-4 text-center">
                       AI Assessment
