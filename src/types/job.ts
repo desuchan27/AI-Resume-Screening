@@ -67,6 +67,8 @@ export interface Application {
 export interface AIScreeningAnalysis {
   fileName: string;
   analysis: string;
+  authenticityScore: number; // 0-100 rating of document authenticity
+  authenticityIssues: string[]; // List of specific authenticity concerns
 }
 
 export interface CriteriaAnalysis { // Fixing typo from original request if any, but using standard naming
@@ -82,6 +84,13 @@ export interface SoftSkillAnalysis {
   evidence: string;
 }
 
+export interface RedFlagAnalysis {
+  trait: string;
+  detected: boolean;
+  evidence: string;
+  severity: "LOW" | "MEDIUM" | "HIGH";
+}
+
 export interface AIScreeningResult {
   intro: string;
   score: number;
@@ -93,6 +102,7 @@ export interface AIScreeningResult {
     mandatoryCriteria: CriteriaAnalysis[];
     softSkills: SoftSkillAnalysis[];
   };
+  redFlagAnalysis: RedFlagAnalysis[]; // NEW: Analysis of red flag traits
   overallAnalysis: string;
   conclusion: string;
 }

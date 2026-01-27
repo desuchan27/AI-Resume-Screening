@@ -89,6 +89,7 @@ export async function analyzeApplication(params: {
   jobDescription: string;
   mandatoryCriteria: string[];
   softSkills: string[];
+  redFlags?: string[]; // NEW: Red flag traits to detect
   expectedDocuments: string[];
   applicantData: {
     personalInfo: any;
@@ -120,7 +121,12 @@ export async function analyzeApplication(params: {
     ${r.content}`
   ).join("\n\n") || "No reference files provided.";
 
-  const prompt = `You are an expert HR recruiter analyzing job applications.
+  // Format red flags for prompt
+  const redFlagsText = params.redFlags && params.redFlags.length > 0
+    ? params.redFlags.map((flag, i) => `${i + 1}. ${flag}`).join("\n")
+    : "No specific red flags defined.";
+
+  const prompt = `You are an expert HR recruiter with forensic document analysis capabilities, analyzing job applications with strict attention to document authenticity.
 
 JOB DESCRIPTION:
 ${params.jobDescription}
@@ -131,15 +137,18 @@ ${params.mandatoryCriteria.map((c, i) => `${i + 1}. ${c}`).join("\n")}
 SOFT SKILLS TO EVALUATE:
 ${params.softSkills.map((s, i) => `${i + 1}. ${s}`).join("\n")}
 
+RED FLAGS TO DETECT (Negative indicators that should disqualify or heavily penalize):
+${redFlagsText}
+
 EXPECTED DOCUMENTS FOR THIS JOB:
 ${params.expectedDocuments.length > 0 
   ? params.expectedDocuments.map((doc, i) => `${i + 1}. "${doc}"`).join("\n")
   : "No specific document requirements defined."}
 
-JOB REQUIREMENT PREFERENCES (Strict Guidelines):
+JOB REQUIREMENT PREFERENCES (Strict Guidelines - MUST BE ENFORCED):
 ${preferencesText}
 
-REFERENCE MATERIALS (Use these as a baseline for what good documents look like):
+REFERENCE MATERIALS (Use these as QUALITY BENCHMARKS for what authentic, professional documents look like):
 ${referencesText}
 
 APPLICANT INFORMATION:
@@ -158,13 +167,15 @@ Analyze this application and return ONLY a valid JSON object with this exact str
 {
   "intro": "A brief introduction acknowledging the applicant and the role.",
   "score": 0-100 (overall score),
-  "title": "Brief title summarizing the decision",
+  "title": "Brief title summarizing the assessment",
   "status": "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED",
-  "description": "Short summary (1-2 sentences) of the decision",
+  "description": "Short summary (1-2 sentences) of your recommendation",
   "documentAnalysis": [
     {
-      "fileName": "Exact document label from input (e.g., 'Resume', 'Application Letter Addressed to: Dr. Terrence Anthony S. Vesagas')",
-      "analysis": "Detailed analysis covering: (1) Does the submitted document match what's expected based on the label from the EXPECTED DOCUMENTS list? (2) What relevant information does it contain? (3) How does it support or fail to support the job requirements? (4) Does it adhere to the 'Job Requirement Preferences' (Must Have/Must Avoid)? (5) How does it compare to the 'Reference Materials' provided?"
+      "fileName": "Exact document label from input",
+      "analysis": "Comprehensive analysis covering content, authenticity, and compliance",
+      "authenticityScore": 0-100 (document authenticity rating),
+      "authenticityIssues": ["List of specific authenticity concerns, if any"]
     }
   ],
   "criteriaAnalysis": {
@@ -172,7 +183,7 @@ Analyze this application and return ONLY a valid JSON object with this exact str
       {
         "criteria": "exact criteria text",
         "matched": true/false,
-        "evidence": "specific evidence from documents (cite document labels when referencing)",
+        "evidence": "specific evidence from documents",
         "confidence": 0.0-1.0
       }
     ],
@@ -180,42 +191,97 @@ Analyze this application and return ONLY a valid JSON object with this exact str
       {
         "skill": "exact skill text",
         "score": 0-100,
-        "evidence": "specific evidence from documents or answers (cite document labels when referencing)"
+        "evidence": "specific evidence from documents or answers"
       }
     ]
   },
-  "overallAnalysis": "A comprehensive paragraph analyzing the entire application. Combine insights from ALL documents and screening answers. Evaluate: (1) Whether all expected documents were submitted, (2) Whether submitted documents match their expected types based on the labels, (3) Consistency across all materials, (4) How well the applicant meets job requirements, (5) Document quality and professionalism, (6) Adherence to strict preferences (Must Have/Avoid). If documents are missing or don't match expectations, explicitly mention this.",
-  "conclusion": "A concluding summary of the applicant's suitability."
+  "redFlagAnalysis": [
+    {
+      "trait": "exact red flag text from the list",
+      "detected": true/false,
+      "evidence": "specific evidence if detected, or explanation if not",
+      "severity": "LOW" | "MEDIUM" | "HIGH"
+    }
+  ],
+  "overallAnalysis": "Comprehensive analysis of the entire application including document authenticity assessment",
+  "conclusion": "Concluding summary with your recommendation for HR's consideration"
 }
 
-IMPORTANT RULES FOR DOCUMENT ANALYSIS:
-- **documentAnalysis**: MUST include an entry for EACH document submitted. Use the exact document label as the fileName.
-- **Expected Documents Validation**: Compare the submitted documents against the EXPECTED DOCUMENTS list. Check if all required documents were submitted and if they match their expected types based on the labels.
-- **Document Content Validation**: For each submitted document, verify the content matches what the label suggests it should contain. Use the label text itself to determine expectations.
-- **Addressee Validation**: If a document label explicitly mentions who it should be addressed to (e.g., "Addressed to: Dr. John Doe"), verify the document is properly addressed to that specific person or entity.
-- **Quality Assessment**: Evaluate professionalism, completeness, clarity, and relevance of each document.
-- **Evidence Citation**: When referencing documents in criteriaAnalysis, always cite using the document label (e.g., "As shown in the Resume..." or "The Transcript of Records confirms...").
-- **Missing Documents**: If any expected documents are missing, note this in the overallAnalysis and reduce the score accordingly.
-- **Preferences & References**: STRICTLY enforce 'Job Requirement Preferences'. If a 'Must Have' is missing or a 'Must Avoid' is present, heavily penalize. Use 'Reference Materials' to benchmark quality.
+CRITICAL DOCUMENT AUTHENTICITY VALIDATION RULES:
+- **Authenticity Score (0-100)**: Rate each document's authenticity based on:
+  * 90-100: Professional formatting, official headers/logos, proper structure, signatures/seals visible
+  * 70-89: Good formatting, appears legitimate but minor quality issues
+  * 50-69: Basic formatting, questionable authenticity, lacks professional markers
+  * 30-49: Poor quality, likely fake, missing critical official elements
+  * 0-29: Obviously fake (e.g., plain text claiming to be official ID, no formatting, no official markers)
 
-QUALIFICATION RULES:
-- Status is "QUALIFIED" ONLY if ALL mandatory criteria are matched with strong evidence AND all expected documents are submitted and match their types AND no 'Must Avoid' items are present.
-- Status is "UNQUALIFIED" if any mandatory criteria is not matched OR if critical expected documents are missing OR if submitted documents don't match their expected types OR if 'Must Avoid' items are found.
-- Status is "WAITLISTED" if criteria are borderline or need clarification
-- Score should reflect overall fit (mandatory criteria + soft skills + screening answers + document completeness + document quality + document type matching + preferences)
-- Provide specific evidence from the documents/answers, citing document labels when relevant
-- Be thorough but fair in your assessment
-- Return ONLY the JSON object, no additional text
+- **Authenticity Issues to Detect**:
+  * Plain text documents claiming to be official IDs, licenses, or certificates
+  * Missing official headers, letterheads, or logos
+  * Lack of signatures, stamps, or official seals
+  * Unprofessional formatting or layout
+  * Inconsistent fonts or styling suggesting manual creation
+  * Missing document numbers, dates, or other official identifiers
+  * Content that doesn't match the document type (e.g., "PRC ID" that's just typed text)
 
-SCORING SCALE (0-100):
-- 0-35 (Poor Match): Missing primary mandatory requirements OR missing expected documents OR submitted documents don't match their expected types OR violates 'Must Avoid' preferences.
-- 36-60 (Partial Match): Has some mandatory requirements but lacks critical documentation, relevant experience, or required soft skills OR some expected documents are missing or don't match their labels.
-- 61-85 (Good Fit): Meets all mandatory requirements with proper documentation, all expected documents submitted and match their types, demonstrates solid professional competence.
-- 86-100 (Strong Match): Exceptional alignment; applicant provides comprehensive, high-quality documentation that perfectly matches all expected document types, with specific evidence of high-level performance or unique relevant skills. Meets ALL 'Must Have' preferences.`;
+- **Reference File Comparison**: If reference files are provided, compare submitted documents against them for:
+  * Similar formatting and structure
+  * Comparable level of professionalism
+  * Presence of similar official elements
+  * Overall quality and authenticity markers
+
+RECOMMENDATION GUIDELINES (HR makes final decision):
+- Status is your RECOMMENDATION based on the analysis below
+- "QUALIFIED" recommendation when:
+  * ALL mandatory criteria matched with strong evidence (confidence ≥ 0.8)
+  * ALL expected documents submitted and match their types
+  * ALL documents have authenticityScore ≥ 70
+  * NO "Must Avoid" items present
+  * NO HIGH severity red flags detected
+  * NO critical authenticity issues
+
+- "UNQUALIFIED" recommendation when ANY of:
+  * Any mandatory criteria not matched
+  * Critical expected documents missing
+  * ANY document has authenticityScore < 50 (likely fake)
+  * "Must Avoid" items found
+  * HIGH severity red flags detected
+  * Multiple documents with authenticity issues
+
+- "WAITLISTED" recommendation when:
+  * Criteria borderline (confidence 0.6-0.79)
+  * Documents have authenticityScore 50-69 (questionable)
+  * MEDIUM severity red flags detected
+  * Minor authenticity concerns that need HR clarification
+
+RED FLAG ANALYSIS:
+- For EACH red flag in the list, determine if it's present in the application
+- Assign severity: HIGH (disqualifying), MEDIUM (concerning), LOW (minor issue)
+- Provide specific evidence from documents or answers
+- High severity red flags should heavily impact the score
+
+SCORING ALGORITHM (0-100):
+Calculate score as weighted average:
+- Mandatory Criteria Match: 35% (0 if any unmatched)
+- Document Authenticity: 25% (average of all document authenticityScores)
+- Soft Skills: 15%
+- Document Completeness: 15% (all expected docs submitted)
+- Preferences Compliance: 10% (Must Have present, Must Avoid absent)
+- Red Flags: -5 to -30 points depending on severity
+
+Final Score Ranges:
+- 0-35: Poor Match - Critical failures in requirements or authenticity
+- 36-60: Partial Match - Some requirements met but significant concerns
+- 61-85: Good Fit - Meets requirements with authentic documentation
+- 86-100: Excellent Match - Exceptional candidate with verified credentials
+
+IMPORTANT: Your status is a RECOMMENDATION for HR review. The final hiring decision is made by HR personnel who will review your analysis, scores, and evidence. Be thorough, objective, and highlight both strengths and concerns to help HR make an informed decision.
+
+Return ONLY the JSON object, no additional text or markdown formatting.`;
 
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-pro",
       contents: prompt,
     });
     
@@ -245,6 +311,7 @@ SCORING SCALE (0-100):
         mandatoryCriteria: [],
         softSkills: [],
       },
+      redFlagAnalysis: analysis.redFlagAnalysis || [],
     };
   } catch (error) {
     console.error("Error analyzing application:", error);

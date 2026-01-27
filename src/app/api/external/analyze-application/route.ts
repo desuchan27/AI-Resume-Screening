@@ -4,7 +4,8 @@ import {
   jobPosting, 
   jobQualifications, 
   mandatoryCriteria, 
-  softSkills, 
+  softSkills,
+  redFlagTraits, 
   jobRequirementPreference, 
   jobRequirementPreferenceFile 
 } from "@/db/schema";
@@ -59,10 +60,11 @@ export async function POST(req: NextRequest) {
     }
 
     // Fetch granular screening criteria concurrently
-    const [qualifications, criteria, skills, preferences] = await Promise.all([
+    const [qualifications, criteria, skills, redFlags, preferences] = await Promise.all([
       db.select().from(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId)),
       db.select().from(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId)),
       db.select().from(softSkills).where(eq(softSkills.jobPostingId, jobId)),
+      db.select().from(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId)),
       db.select().from(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId)),
     ]);
 
@@ -143,6 +145,7 @@ export async function POST(req: NextRequest) {
       jobDescription: job.description,
       mandatoryCriteria: criteria.map(c => c.criteria),
       softSkills: skills.map(s => s.skill),
+      redFlags: redFlags.map(r => r.trait), // NEW: Pass red flags
       expectedDocuments: expectedDocuments, 
       applicantData: applicantData,
       jobRequirementPreferences: processedPreferences,

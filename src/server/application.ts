@@ -10,6 +10,7 @@ import {
   jobQualifications,
   mandatoryCriteria,
   softSkills,
+  redFlagTraits,
   jobRequirementPreference,
   jobRequirementPreferenceFile
 } from "@/db/schema";
@@ -272,10 +273,11 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
     }
 
     // 2. Fetch Criteria & Preferences
-    const [jobQualificationsData, jobCriteria, jobSkills, jobPreferences] = await Promise.all([
+    const [jobQualificationsData, jobCriteria, jobSkills, jobRedFlags, jobPreferences] = await Promise.all([
        db.select().from(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId)),
        db.select().from(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId)),
        db.select().from(softSkills).where(eq(softSkills.jobPostingId, jobId)),
+       db.select().from(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId)),
        db.select().from(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId)),
     ]);
 
@@ -384,6 +386,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
         jobDescription: job.description,
         mandatoryCriteria: jobCriteria.map(c => c.criteria),
         softSkills: jobSkills.map(s => s.skill),
+        redFlags: jobRedFlags.map(r => r.trait), // NEW: Pass red flags
         expectedDocuments,
         applicantData: {
             personalInfo: {
