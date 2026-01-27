@@ -63,3 +63,36 @@ export interface Application {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export interface AIScreeningAnalysis {
+  fileName: string;
+  analysis: string;
+}
+
+export interface CriteriaAnalysis { // Fixing typo from original request if any, but using standard naming
+  criteria: string;
+  matched: boolean;
+  evidence: string;
+  confidence?: number;
+}
+
+export interface SoftSkillAnalysis {
+  skill: string;
+  score: number;
+  evidence: string;
+}
+
+export interface AIScreeningResult {
+  intro: string;
+  score: number;
+  title: string;
+  status: "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED";
+  description: string;
+  documentAnalysis: AIScreeningAnalysis[];
+  criteriaAnalysis: {
+    mandatoryCriteria: CriteriaAnalysis[];
+    softSkills: SoftSkillAnalysis[];
+  };
+  overallAnalysis: string;
+  conclusion: string;
+}
