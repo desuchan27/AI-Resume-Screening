@@ -17,13 +17,11 @@ import {
   ArrowRight,
   Trash2,
   X,
-  AlertCircle,
   Sparkles,
   Loader2,
   Wand2,
   Pencil,
   Check,
-  PlusIcon,
   FileText,
   Upload,
   Image as ImageIcon,
@@ -563,7 +561,10 @@ export function JobForm({ type, slug }: JobFormProps) {
             : "Job posted! Redirecting...",
         );
         setFormData({ ...formData, title: "" });
-        setTimeout(() => (window.location.href = "/"), 1500);
+        const redirectUrl = result.job?.slug
+          ? `/recruitment/${result.job.slug}`
+          : "/recruitment";
+        setTimeout(() => (window.location.href = redirectUrl), 1500);
       } else {
         setError(result.message || "Failed to create job");
       }
@@ -902,35 +903,37 @@ export function JobForm({ type, slug }: JobFormProps) {
                   rightIcon={<Plus className="w-4 h-4" />}
                 />
               </TableSection>
-              {formData.mandatoryCriteria.map((criteria, index) =>
-                editingCriteriaIndex === index ? (
-                  <TableSection
-                    key={index}
-                    className="inline-flex items-center gap-[0.5rem]"
-                  >
-                    <Input
-                      type="text"
-                      value={editingCriteriaValue}
-                      onChange={(e) => setEditingCriteriaValue(e.target.value)}
-                      onKeyDown={(e) =>
-                        e.key === "Enter" &&
-                        (e.preventDefault(), handleSaveCriteria())
-                      }
-                      onBlur={handleSaveCriteria}
-                      className="flex-1 text-sm"
-                      autoFocus
-                    />
-                  </TableSection>
-                ) : (
-                  <Tag
-                    key={index}
-                    onClick={() => handleEditCriteria(index)}
-                    onRemove={() => handleRemoveMandatoryCriteria(index)}
-                  >
-                    {criteria}
-                  </Tag>
-                ),
-              )}
+              <div className="flex flex-wrap gap-[0.5rem] p-[1rem]">
+                {formData.mandatoryCriteria.map((criteria, index) =>
+                  editingCriteriaIndex === index ? (
+                    <TableSection
+                      key={index}
+                      className="inline-flex items-center gap-[0.5rem]"
+                    >
+                      <Input
+                        type="text"
+                        value={editingCriteriaValue}
+                        onChange={(e) => setEditingCriteriaValue(e.target.value)}
+                        onKeyDown={(e) =>
+                          e.key === "Enter" &&
+                          (e.preventDefault(), handleSaveCriteria())
+                        }
+                        onBlur={handleSaveCriteria}
+                        className="flex-1 text-sm"
+                        autoFocus
+                      />
+                    </TableSection>
+                  ) : (
+                    <Tag
+                      key={index}
+                      onClick={() => handleEditCriteria(index)}
+                      onRemove={() => handleRemoveMandatoryCriteria(index)}
+                    >
+                      {criteria}
+                    </Tag>
+                  ),
+                )}
+              </div>
               {formData.mandatoryCriteria.length === 0 && (
                 <TableSection className="text-sm text-gray-400 italic w-full text-center !border-b-0">
                   No items yet
@@ -966,40 +969,42 @@ export function JobForm({ type, slug }: JobFormProps) {
                   rightIcon={<Plus className="w-4 h-4" />}
                 />
               </TableSection>
-              {formData.softSkills.map((skill, index) =>
-                editingSkillIndex === index ? (
-                  <TableSection
-                    key={index}
-                    className="inline-flex items-center gap-[0.5rem]"
-                  >
-                    <Input
-                      type="text"
-                      value={editingSkillValue}
-                      onChange={(e) => setEditingSkillValue(e.target.value)}
-                      onKeyDown={(e) =>
-                        e.key === "Enter" &&
-                        (e.preventDefault(), handleSaveSkill())
-                      }
-                      onBlur={handleSaveSkill}
-                      className="flex-1 text-sm"
-                      autoFocus
-                    />
+              <div className="flex flex-wrap gap-[0.5rem] p-[1rem]">
+                {formData.softSkills.map((skill, index) =>
+                  editingSkillIndex === index ? (
+                    <TableSection
+                      key={index}
+                      className="inline-flex items-center gap-[0.5rem]"
+                    >
+                      <Input
+                        type="text"
+                        value={editingSkillValue}
+                        onChange={(e) => setEditingSkillValue(e.target.value)}
+                        onKeyDown={(e) =>
+                          e.key === "Enter" &&
+                          (e.preventDefault(), handleSaveSkill())
+                        }
+                        onBlur={handleSaveSkill}
+                        className="flex-1 text-sm"
+                        autoFocus
+                      />
+                    </TableSection>
+                  ) : (
+                    <Tag
+                      key={index}
+                      onClick={() => handleEditSkill(index)}
+                      onRemove={() => handleRemoveSoftSkill(index)}
+                    >
+                      {skill}
+                    </Tag>
+                  ),
+                )}
+                {formData.softSkills.length === 0 && (
+                  <TableSection className="text-sm text-gray-400 italic w-full text-center !border-b-0">
+                    No items yet
                   </TableSection>
-                ) : (
-                  <Tag
-                    key={index}
-                    onClick={() => handleEditSkill(index)}
-                    onRemove={() => handleRemoveSoftSkill(index)}
-                  >
-                    {skill}
-                  </Tag>
-                ),
-              )}
-              {formData.softSkills.length === 0 && (
-                <TableSection className="text-sm text-gray-400 italic w-full text-center !border-b-0">
-                  No items yet
-                </TableSection>
-              )}
+                )}
+              </div>
             </TableBody>
           </TableContainer>
         </div>
@@ -1112,7 +1117,7 @@ export function JobForm({ type, slug }: JobFormProps) {
             ))}
             {formData.redFlagTraits.length === 0 && (
               <TableSection className="text-sm text-gray-400 italic w-full text-center">
-                  No items yet
+                No items yet
               </TableSection>
             )}
             <TableSection>
