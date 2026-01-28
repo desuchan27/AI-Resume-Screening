@@ -69,6 +69,12 @@ export interface AIScreeningAnalysis {
   analysis: string;
   authenticityScore: number; // 0-100 rating of document authenticity
   authenticityIssues: string[]; // List of specific authenticity concerns
+  photoVerification?: {
+    documentContainsPhoto: boolean;
+    similarityToApplicant?: "MATCH" | "LIKELY_MATCH" | "UNCERTAIN" | "MISMATCH";
+    concerns: string[];
+    confidence?: number; // 0-100
+  };
 }
 
 export interface CriteriaAnalysis { // Fixing typo from original request if any, but using standard naming

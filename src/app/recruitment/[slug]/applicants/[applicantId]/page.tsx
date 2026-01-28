@@ -412,44 +412,6 @@ export default async function ApplicantDetailPage({
                             </div>
                           )}
 
-                          {/* Document Analysis */}
-                          {result.documentAnalysis && result.documentAnalysis.length > 0 && (
-                            <div className="mt-6">
-                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
-                                Document Analysis
-                              </h4>
-                              <div className="space-y-3">
-                                {result.documentAnalysis.map(
-                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                  (doc: any, idx: number) => (
-                                    <div
-                                      key={idx}
-                                      className="p-4 bg-slate-50 rounded-lg border border-slate-200"
-                                    >
-                                      <div className="flex items-start justify-between mb-2">
-                                        <p className="font-medium text-slate-900">
-                                          {doc.fileName}
-                                        </p>
-                                        {doc.authenticityScore !== undefined && (
-                                          <DocumentAuthenticityBadge
-                                            score={doc.authenticityScore}
-                                            issues={doc.authenticityIssues || []}
-                                            fileName={doc.fileName}
-                                          />
-                                        )}
-                                      </div>
-                                      {doc.analysis && (
-                                        <p className="text-sm text-slate-600 leading-relaxed">
-                                          {doc.analysis}
-                                        </p>
-                                      )}
-                                    </div>
-                                  )
-                                )}
-                              </div>
-                            </div>
-                          )}
-
 
                         </>
                       );
@@ -553,6 +515,48 @@ export default async function ApplicantDetailPage({
                                        documentAnalysis.summary || 
                                        documentAnalysis.findings}
                                     </p>
+                                  </div>
+                                )}
+
+                                {/* Photo Verification (Only if photo was found) */}
+                                {documentAnalysis.photoVerification?.documentContainsPhoto && (
+                                  <div className="p-3 bg-slate-50 rounded border border-slate-200">
+                                    <p className="text-xs font-semibold text-slate-700 mb-1.5">
+                                      Photo Verification
+                                    </p>
+                                    <div className="flex items-start gap-2">
+                                      <div className="flex-1">
+                                        {documentAnalysis.photoVerification.similarityToApplicant && (
+                                          <p className="text-sm">
+                                            <span className="font-medium">Similarity:</span>{' '}
+                                            <span className={
+                                              documentAnalysis.photoVerification.similarityToApplicant === 'MATCH'
+                                                ? 'text-green-700 font-semibold'
+                                                : documentAnalysis.photoVerification.similarityToApplicant === 'LIKELY_MATCH'
+                                                ? 'text-green-600'
+                                                : documentAnalysis.photoVerification.similarityToApplicant === 'MISMATCH'
+                                                ? 'text-red-700 font-semibold'
+                                                : 'text-yellow-700'
+                                            }>
+                                              {documentAnalysis.photoVerification.similarityToApplicant.replace('_', ' ')}
+                                              {documentAnalysis.photoVerification.confidence !== undefined && 
+                                                ` (${documentAnalysis.photoVerification.confidence}%)`
+                                              }
+                                            </span>
+                                          </p>
+                                        )}
+                                        {documentAnalysis.photoVerification.concerns?.length > 0 && (
+                                          <div className="mt-2">
+                                            <p className="text-xs font-medium text-amber-900 mb-1">Concerns:</p>
+                                            <ul className="list-disc list-inside text-xs text-amber-700 space-y-0.5">
+                                              {documentAnalysis.photoVerification.concerns.map((concern: string, i: number) => (
+                                                <li key={i}>{concern}</li>
+                                              ))}
+                                            </ul>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
                                   </div>
                                 )}
                               </div>

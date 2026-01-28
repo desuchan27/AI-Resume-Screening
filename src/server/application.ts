@@ -353,7 +353,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
       .from(applicationAttachment)
       .where(eq(applicationAttachment.jobApplicationId, applicationId));
 
-    const applicantDocuments: { fileName: string; text: string }[] = [];
+    const applicantDocuments: { fileName: string; text: string; fileUrl: string }[] = [];
 
     for (const att of attachments) {
          // Determine name: use fileName or Requirement Name
@@ -376,7 +376,8 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
          if (text) {
              applicantDocuments.push({
                  fileName: docLabel,
-                 text
+                 text,
+                 fileUrl: att.url // Include the actual file URL for multimodal analysis
              });
          }
     }
@@ -402,6 +403,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
             },
             documents: applicantDocuments
         },
+        applicantPhotoUrl: app.applicantImage || undefined, // Pass applicant photo for identity verification
         jobRequirementPreferences: processedPreferences,
         referenceFileContexts: processedReferences
     });

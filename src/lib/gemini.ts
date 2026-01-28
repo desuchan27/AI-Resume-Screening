@@ -93,9 +93,10 @@ export async function analyzeApplication(params: {
   expectedDocuments: string[];
   applicantData: {
     personalInfo: any;
-    documents: { text: string; fileName: string }[];
+    documents: { text: string; fileName: string; fileUrl?: string }[];
     screeningAnswers: any;
   };
+  applicantPhotoUrl?: string; // NEW: Applicant's 1x1 photo for identity verification
   jobRequirementPreferences?: {
     requirementName: string;
     mustHave: string[];
@@ -174,7 +175,13 @@ Analyze this application and return ONLY a valid JSON object with this exact str
       "fileName": "Exact document label from input",
       "analysis": "Comprehensive analysis covering content, authenticity, and compliance",
       "authenticityScore": 0-100 (document authenticity rating),
-      "authenticityIssues": ["List of specific authenticity concerns, if any"]
+      "authenticityIssues": ["List of specific authenticity concerns, if any"],
+      "photoVerification": {
+        "documentContainsPhoto": true/false,
+        "similarityToApplicant": "MATCH" | "LIKELY_MATCH" | "UNCERTAIN" | "MISMATCH" (only if applicant photo provided and document contains photo),
+        "concerns": ["List any identity verification concerns"],
+        "confidence": 0-100 (confidence in the similarity assessment, only if comparison was possible)
+      }
     }
   ],
   "criteriaAnalysis": {
@@ -229,6 +236,33 @@ CRITICAL DOCUMENT AUTHENTICITY VALIDATION RULES:
   * Presence of similar official elements
   * Overall quality and authenticity markers
 
+CRITICAL PHOTO VERIFICATION RULES${params.applicantPhotoUrl ? ' (APPLICANT PHOTO PROVIDED - PERFORM VERIFICATION)' : ' (NO APPLICANT PHOTO - SKIP VERIFICATION)'}:
+${params.applicantPhotoUrl ? `- **Identity Verification**: The applicant submitted a 1x1 photo. For EACH document:
+  * Check if the document contains a photo (e.g., resume with photo, ID with photo)
+  * If document contains a photo, compare it with the applicant's submitted 1x1 photo
+  * Assess facial similarity considering reasonable variations (lighting, angle, age)
+  
+- **Similarity Assessment Criteria**:
+  * "MATCH" (90-100% confidence): Same person, clear facial feature match
+  * "LIKELY_MATCH" (70-89% confidence): Probable same person, minor variations acceptable
+  * "UNCERTAIN" (40-69% confidence): Cannot determine conclusively, needs manual review
+  * "MISMATCH" (0-39% confidence): Likely different people, significant facial differences
+  
+- **Photo Verification Concerns to Flag**:
+  * Different facial features (eyes, nose, face shape)
+  * Significant age discrepancy beyond reasonable time gap
+  * Different gender presentation
+  * One photo appears digitally manipulated
+  * Photo quality too poor to make reliable comparison
+  * Document photo appears to be a different person entirely
+  
+- **Important Considerations**:
+  * Account for reasonable variations: different hairstyles, glasses, facial hair, lighting
+  * Consider age differences if documents are dated (e.g., old resume vs recent photo)
+  * Poor photo quality should result in "UNCERTAIN" not automatic "MISMATCH"
+  * If no photo in document, set documentContainsPhoto: false and omit similarity fields` 
+: `- **No Applicant Photo Provided**: Set documentContainsPhoto to true/false based on whether document contains a photo, but omit similarityToApplicant and confidence fields since no comparison is possible.`}
+
 RECOMMENDATION GUIDELINES (HR makes final decision):
 - Status is your RECOMMENDATION based on the analysis below
 - "QUALIFIED" recommendation when:
@@ -246,6 +280,7 @@ RECOMMENDATION GUIDELINES (HR makes final decision):
   * "Must Avoid" items found
   * HIGH severity red flags detected
   * Multiple documents with authenticity issues
+  * Photo verification shows "MISMATCH" (likely different person)
 
 - "WAITLISTED" recommendation when:
   * Criteria borderline (confidence 0.6-0.79)
@@ -276,12 +311,84 @@ Final Score Ranges:
 
 IMPORTANT: Your status is a RECOMMENDATION for HR review. The final hiring decision is made by HR personnel who will review your analysis, scores, and evidence. Be thorough, objective, and highlight both strengths and concerns to help HR make an informed decision.
 
+
 Return ONLY the JSON object, no additional text or markdown formatting.`;
 
   try {
+    // Prepare multimodal content parts
+    const parts: any[] = [{ text: prompt }];
+    
+    // Add applicant photo if provided
+    if (params.applicantPhotoUrl) {
+      try {
+        console.log('[Photo Verification] Fetching applicant photo:', params.applicantPhotoUrl);
+        const photoResponse = await fetch(params.applicantPhotoUrl);
+        const photoBuffer = await photoResponse.arrayBuffer();
+        const photoBase64 = Buffer.from(photoBuffer).toString('base64');
+        const mimeType = photoResponse.headers.get('content-type') || 'image/jpeg';
+        
+        console.log('[Photo Verification] Photo fetched successfully:', {
+          mimeType,
+          sizeKB: Math.round(photoBuffer.byteLength / 1024),
+          base64Length: photoBase64.length
+        });
+        
+        parts.push({
+          inlineData: {
+            mimeType,
+            data: photoBase64
+          }
+        });
+        
+        parts.push({ 
+          text: "\n\n☝️ ABOVE IS THE APPLICANT'S SUBMITTED 1x1 PHOTO for identity verification." 
+        });
+        
+        console.log('[Photo Verification] Applicant photo added to multimodal content');
+      } catch (error) {
+        console.error("[Photo Verification] Failed to fetch applicant photo:", error);
+      }
+    } else {
+      console.log('[Photo Verification] No applicant photo provided');
+    }
+    
+    // Add document PDFs if photo verification is needed
+    if (params.applicantPhotoUrl && params.applicantData.documents.length > 0) {
+      console.log('[Photo Verification] Fetching document PDFs for visual analysis...');
+      
+      for (const doc of params.applicantData.documents) {
+        if (doc.fileUrl) {
+          try {
+            const docResponse = await fetch(doc.fileUrl);
+            const docBuffer = await docResponse.arrayBuffer();
+            const docBase64 = Buffer.from(docBuffer).toString('base64');
+            const docMimeType = docResponse.headers.get('content-type') || 'application/pdf';
+            
+            parts.push({
+              inlineData: {
+                mimeType: docMimeType,
+                data: docBase64
+              }
+            });
+            
+            parts.push({
+              text: `\n\n☝️ ABOVE IS THE DOCUMENT: "${doc.fileName}" - Check if this document contains a photo and compare it with the applican's 1x1 photo for identity verification.`
+            });
+            
+            console.log(`[Photo Verification] Added document ${doc.fileName} (${Math.round(docBuffer.byteLength / 1024)}KB) as ${docMimeType}`);
+          } catch (error) {
+            console.error(`[Photo Verification] Failed to fetch document ${doc.fileName}:`, error);
+          }
+        }
+      }
+    }
+    
+    // Create contents structure
+    const contents = parts.length > 1 ? [{ role: 'user', parts }] : prompt;
+
     const response = await ai.models.generateContent({
       model: "gemini-2.5-pro",
-      contents: prompt,
+      contents,
     });
     
     const text = response.text || "";
@@ -295,6 +402,20 @@ Return ONLY the JSON object, no additional text or markdown formatting.`;
     }
     
     const analysis = JSON.parse(jsonText);
+    
+    // Debug: Log photo verification data
+    if (params.applicantPhotoUrl) {
+      console.log('[Photo Verification Debug] Applicant photo was provided:', params.applicantPhotoUrl);
+      console.log('[Photo Verification Debug] Document analysis count:', analysis.documentAnalysis?.length || 0);
+      if (analysis.documentAnalysis && analysis.documentAnalysis.length > 0) {
+        analysis.documentAnalysis.forEach((doc: any, idx: number) => {
+          console.log(`[Photo Verification Debug] Document ${idx + 1} (${doc.fileName}):`, {
+            hasPhotoVerification: !!doc.photoVerification,
+            photoVerificationData: doc.photoVerification
+          });
+        });
+      }
+    }
     
     // Validate and ensure required fields
     return {
