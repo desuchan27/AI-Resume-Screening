@@ -254,7 +254,7 @@ export async function POST(req: NextRequest) {
                 id: crypto.randomUUID(),
                 jobApplicationId: applicationId,
                 score: analysisResult.score,
-                analysis: analysisResult.intro + "\n\n" + analysisResult.overallAnalysis,
+                analysis: analysisResult.description + "\n\n" + analysisResult.overallAnalysis,
                 resultJson: analysisResult,
             });
         }
