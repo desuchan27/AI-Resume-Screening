@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
-import { jobPosting, jobQualifications, mandatoryCriteria, softSkills, redFlagTraits } from "@/db/schema";
+import { jobPosting, jobQualifications, mandatoryCriteria, softSkills, redFlagTraits, jobRequirementPreference, jobRequirementPreferenceFile } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { eq, like } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
@@ -14,6 +14,7 @@ export const createJob = async (
   mandatoryCriteriaList: string[],
   softSkillsList: string[],
   redFlagTraitsList: string[],
+  postingRequirements: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[] = [],
   deadline: Date | null,
   status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT"
 ) => {
@@ -100,6 +101,33 @@ export const createJob = async (
           }))
         );
       }
+      
+      // 6. Insert posting requirements (preferences)
+      if (postingRequirements.length > 0) {
+        for (const req of postingRequirements) {
+          const prefId = crypto.randomUUID();
+          await tx.insert(jobRequirementPreference).values({
+            id: prefId,
+            jobPostingId: jobId,
+            jobRequirementId: req.requirementId,
+            mustHave: req.mustHave || [],
+            mustAvoid: req.mustAvoid || [],
+          });
+
+          if (req.referenceFiles && req.referenceFiles.length > 0) {
+            await tx.insert(jobRequirementPreferenceFile).values(
+              req.referenceFiles.map((file) => ({
+                id: crypto.randomUUID(),
+                jobRequirementPreferenceId: prefId,
+                fileUrl: file.url,
+                fileName: file.name,
+                fileType: file.type,
+                aiAnalysis: file.analysis,
+              }))
+            );
+          }
+        }
+      }
 
       return newJob;
     });
@@ -126,6 +154,7 @@ export const updateJob = async (
     mandatoryCriteria?: string[];
     softSkills?: string[];
     redFlagTraits?: string[];
+    postingRequirements?: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[];
     deadline?: Date | null;
     status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
   }
@@ -212,6 +241,38 @@ export const updateJob = async (
               trait: trait,
             }))
           );
+        }
+      }
+
+      // 6. Update posting requirements
+      if (data.postingRequirements) {
+        // Delete existing preferences (cascade will delete files)
+        await tx.delete(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId));
+        
+        if (data.postingRequirements.length > 0) {
+          for (const req of data.postingRequirements) {
+            const prefId = crypto.randomUUID();
+            await tx.insert(jobRequirementPreference).values({
+              id: prefId,
+              jobPostingId: jobId,
+              jobRequirementId: req.requirementId,
+              mustHave: req.mustHave || [],
+              mustAvoid: req.mustAvoid || [],
+            });
+  
+            if (req.referenceFiles && req.referenceFiles.length > 0) {
+              await tx.insert(jobRequirementPreferenceFile).values(
+                req.referenceFiles.map((file) => ({
+                  id: crypto.randomUUID(),
+                  jobRequirementPreferenceId: prefId,
+                  fileUrl: file.url,
+                  fileName: file.name,
+                  fileType: file.type,
+                  aiAnalysis: file.analysis,
+                }))
+              );
+            }
+          }
         }
       }
 
@@ -318,6 +379,33 @@ export const getJobBySlug = async (slug: string) => {
       .from(redFlagTraits)
       .where(eq(redFlagTraits.jobPostingId, job.id));
 
+    // Get posting requirements (preferences)
+    const preferences = await db
+      .select()
+      .from(jobRequirementPreference)
+      .where(eq(jobRequirementPreference.jobPostingId, job.id));
+
+    const requirementsWithFiles = await Promise.all(
+      preferences.map(async (pref) => {
+        const files = await db
+          .select()
+          .from(jobRequirementPreferenceFile)
+          .where(eq(jobRequirementPreferenceFile.jobRequirementPreferenceId, pref.id));
+        
+        return {
+          requirementId: pref.jobRequirementId,
+          mustHave: pref.mustHave,
+          mustAvoid: pref.mustAvoid,
+          referenceFiles: files.map(f => ({
+            url: f.fileUrl,
+            name: f.fileName || "",
+            type: f.fileType as "image" | "pdf",
+            analysis: f.aiAnalysis
+          }))
+        };
+      })
+    );
+
     return {
       success: true,
       job: {
@@ -326,6 +414,7 @@ export const getJobBySlug = async (slug: string) => {
         mandatoryCriteria: criteria.map(c => c.criteria),
         softSkills: skills.map(s => s.skill),
         redFlagTraits: redFlags.map(r => r.trait),
+        postingRequirements: requirementsWithFiles,
       },
     };
   } catch (error) {
@@ -359,6 +448,7 @@ export const deleteJob = async (jobId: string) => {
       await tx.delete(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId));
       await tx.delete(softSkills).where(eq(softSkills.jobPostingId, jobId));
       await tx.delete(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId));
+      await tx.delete(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId));
       
       // Finally delete the job posting itself
       await tx.delete(jobPosting).where(eq(jobPosting.id, jobId));

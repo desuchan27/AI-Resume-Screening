@@ -1,0 +1,281 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/db/drizzle";
+import { 
+  jobApplication, 
+  applicationAttachment, 
+  jobPosting,
+  jobQualifications,
+  mandatoryCriteria,
+  softSkills,
+  redFlagTraits,
+  jobRequirementPreference,
+  jobRequirementPreferenceFile,
+  aiAnalysis
+} from "@/db/schema";
+import { eq, and } from "drizzle-orm";
+import { 
+  analyzeApplication, 
+  extractTextFromPDF, 
+  extractTextFromImage 
+} from "@/lib/gemini";
+import { AIScreeningResult } from "@/types/job";
+
+// CORS Helper
+function corsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
+    "Access-Control-Max-Age": "86400",
+  };
+}
+
+export async function OPTIONS() {
+  return NextResponse.json({}, { headers: corsHeaders() });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { jobId, step1, step2, step3 } = body;
+
+    // Basic Validation
+    if (!jobId || !step1 || !step2 || !step3) {
+      return NextResponse.json(
+        { error: "Missing required fields (jobId, step1, step2, step3)" },
+        { status: 400, headers: corsHeaders() }
+      );
+    }
+
+    // --- 1. PREP DATA ---
+    const applicationId = crypto.randomUUID();
+
+    const willingToBeAssignedInButuan =
+      step3.willingToBeAssignedInButuan === "Other"
+        ? step3.willingToBeAssignedInButuanDetails
+        : step3.willingToBeAssignedInButuan;
+
+    const willingToStartASAP =
+      step3.willingToStartASAP === "Other"
+        ? step3.willingToStartASAPDetails
+        : step3.willingToStartASAP;
+
+    let resumeUrl = "";
+    if (step1.requirements) {
+        for (const [_, value] of Object.entries(step1.requirements)) {
+            if (typeof value === "string" && value) {
+                resumeUrl = value; // Simple heuristic: first string is likely resume if not keyed properly
+                break;
+            }
+        }
+    }
+
+    // --- 2. DB INSERTION ---
+    await db.transaction(async (tx) => {
+      // Check for existing application with same email for this job
+      const [existingApplication] = await tx
+        .select({ id: jobApplication.id })
+        .from(jobApplication)
+        .where(
+          and(
+            eq(jobApplication.jobPostingId, jobId),
+            eq(jobApplication.email, step2.email)
+          )
+        )
+        .limit(1);
+
+      // If exists, delete it (cascade will handle attachments and analysis)
+      if (existingApplication) {
+        await tx.delete(jobApplication).where(eq(jobApplication.id, existingApplication.id));
+      }
+
+      // Insert Job Application
+      await tx.insert(jobApplication).values({
+        id: applicationId,
+        jobPostingId: jobId,
+        status: "PENDING",
+        firstName: step2.firstName,
+        middleInitial: step2.middleName ? step2.middleName.charAt(0).toUpperCase() : null,
+        lastName: step2.lastName,
+        email: step2.email,
+        phone: step2.phone,
+        applicantImage: step1.applicantImage || null,
+        willingToBeAssignedInButuan,
+        willingToStartASAP,
+        whyShouldWeHireYou: step3.whyShouldWeHireYou,
+        dataPrivacyConsent: Boolean(step3.dataPrivacyConsent),
+        resumeUrl: resumeUrl || "",     
+      });
+
+      // Insert Attachments
+      if (step1.requirements) {
+        for (const [requirementId, value] of Object.entries(step1.requirements)) {
+            if (!value) continue;
+            const filesToInsert = [];
+            
+            if (Array.isArray(value)) {
+                for (const fileUrl of value) {
+                     if (typeof fileUrl === 'string') filesToInsert.push({ url: fileUrl });
+                }
+            } else if (typeof value === "string") {
+                filesToInsert.push({ url: value });
+            }
+
+            for (const file of filesToInsert) {
+                const fileName = file.url.split('/').pop() || "Unknown File";
+                await tx.insert(applicationAttachment).values({
+                    id: crypto.randomUUID(),
+                    jobApplicationId: applicationId,
+                    jobRequirementId: requirementId,
+                    fileUrl: file.url,
+                    fileName: fileName,
+                });
+            }
+        }
+      }
+    });
+
+    // --- 3. AUTO-TRIGGER AI ANALYSIS ---
+    // We perform this *after* the transaction to ensure data is committed.
+    // Ideally this would be a background job, but for now we await it or catch errors so submission doesn't fail.
+    
+    try {
+        // Fetch Job Details for Analysis Context
+        const [job] = await db.select().from(jobPosting).where(eq(jobPosting.id, jobId)).limit(1);
+        
+        if (job) {
+             const [qualifications, criteria, skills, redFlags, preferences] = await Promise.all([
+                db.select().from(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId)),
+                db.select().from(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId)),
+                db.select().from(softSkills).where(eq(softSkills.jobPostingId, jobId)),
+                db.select().from(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId)),
+                db.select().from(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId)),
+            ]);
+
+            // Construct Applicant Data for AI
+            const documents = [];
+            // We need to fetch/extract text from the *newly submitted* documents?
+            // Yes, user just uploaded them. 
+            // To make this fast, we might skip full extraction of all docs if slow, BUT user wants analysis.
+            // Let's iterate through the submitted requirements.
+            
+            if (step1.requirements) {
+                  for (const [reqId, value] of Object.entries(step1.requirements)) {
+                      // Fetch Requirement Name from DB to ensure AI understands what this doc is
+                      const reqDef = await db.query.jobRequirement.findFirst({
+                          where: (jr, { eq }) => eq(jr.id, reqId),
+                      });
+                      const reqName = reqDef ? reqDef.name : "Document";
+
+                      const urls = Array.isArray(value) ? value : [value];
+                      for (const url of urls) {
+                          if (typeof url !== 'string' || !url) continue;
+                          
+                          // EXTRACT TEXT
+                          // Use Requirement Name as filename so AI knows "This is the Resume"
+                          const fileName = reqName; 
+                          
+                          // Use the new unified extractor that handles Content-Type detection
+                          const { extractTextFromURL } = await import("@/lib/gemini");
+                          const text = await extractTextFromURL(url);
+                          
+                          if (text) {
+                              documents.push({ fileName, text });
+                          } else {
+                              console.warn(`[API] Failed to extract text from ${fileName} (${url})`);
+                          }
+                      }
+                  }
+            }
+
+            // Process Preferences & Reference Files (Similar to analyze-application route)
+            const processedPreferences = [];
+            const processedReferences = [];
+            const expectedDocuments = [];
+
+            for (const pref of preferences) {
+                 const reqDef = await db.query.jobRequirement.findFirst({
+                    where: (jr, { eq }) => eq(jr.id, pref.jobRequirementId),
+                 });
+                 if (reqDef) {
+                     expectedDocuments.push(reqDef.name);
+                     if ((pref.mustHave && pref.mustHave.length > 0) || (pref.mustAvoid && pref.mustAvoid.length > 0)) {
+                        processedPreferences.push({
+                            requirementName: reqDef.name,
+                            mustHave: pref.mustHave || [],
+                            mustAvoid: pref.mustAvoid || [],
+                        });
+                     }
+                 }
+                 // Fetch Ref Files
+                 const refFiles = await db.select().from(jobRequirementPreferenceFile).where(eq(jobRequirementPreferenceFile.jobRequirementPreferenceId, pref.id));
+                 for (const file of refFiles) {
+                     let content = "";
+                     if (file.aiAnalysis) {
+                         const a = file.aiAnalysis as any;
+                         content = `Summary: ${a.summary || ""}\nTraits: ${Array.isArray(a.traits) ? a.traits.join(", ") : ""}`;
+                     }
+                     // If no analysis, we skip extracting ref files here to save time/resources, usually they are pre-analyzed
+                     processedReferences.push({
+                         requirementName: reqDef?.name || "Requirement",
+                         fileName: file.fileName || "Ref File",
+                         content
+                     });
+                 }
+            }
+
+            // Perform Analysis
+            const analysisResult: AIScreeningResult = await analyzeApplication({
+                jobDescription: job.description,
+                mandatoryCriteria: criteria.map(c => c.criteria),
+                softSkills: skills.map(s => s.skill),
+                redFlags: redFlags.map(r => r.trait), // NEW: Pass red flags
+                expectedDocuments,
+                applicantData: {
+                    personalInfo: {
+                        firstName: step2.firstName,
+                        lastName: step2.lastName,
+                        email: step2.email,
+                        phone: step2.phone
+                    },
+                    screeningAnswers: {
+                         willingToBeAssignedInButuan,
+                         willingToStartASAP,
+                         whyShouldWeHireYou: step3.whyShouldWeHireYou
+                    },
+                    documents
+                },
+                jobRequirementPreferences: processedPreferences,
+                referenceFileContexts: processedReferences
+            });
+
+            // SAVE ANALYSIS TO DB
+            await db.insert(aiAnalysis).values({
+                id: crypto.randomUUID(),
+                jobApplicationId: applicationId,
+                score: analysisResult.score,
+                analysis: analysisResult.description + "\n\n" + analysisResult.overallAnalysis,
+                resultJson: analysisResult,
+            });
+        }
+
+    } catch (analysisError) {
+        console.error("Auto-analysis failed (application was still saved):", analysisError);
+        // We do NOT return error to client, as the application itself was successful.
+        // The admin can manually trigger analysis later if needed.
+    }
+
+    return NextResponse.json({
+      success: true,
+      applicationId,
+      message: "Application submitted successfully",
+    }, { headers: corsHeaders() });
+
+  } catch (error) {
+    console.error("Error in submit-application API:", error);
+    return NextResponse.json(
+      { success: false, error: "Failed to submit application", details: String(error) },
+      { status: 500, headers: corsHeaders() }
+    );
+  }
+}

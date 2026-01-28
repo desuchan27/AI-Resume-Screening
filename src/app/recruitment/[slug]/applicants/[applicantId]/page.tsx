@@ -15,6 +15,9 @@ import { ApplicantStatusControls } from "@/components/applicant/applicant-status
 import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
 import { ScoreCircle } from "@/components/ui/score-circle";
 import Separator from "@/components/layout/separator";
+import { DocumentAuthenticityBadge } from "@/components/applicant/document-authenticity-badge";
+import { RedFlagCard } from "@/components/applicant/red-flag-card";
+import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
 
 export default async function ApplicantDetailPage({
   params,
@@ -55,6 +58,32 @@ export default async function ApplicantDetailPage({
     { label: job.title, href: `/recruitment/${slug}` },
     { label: app.name },
   ];
+
+  // Process AI Analysis data (cast from unknown jsonb type)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const analysisData = app.analysisResultJson as any;
+  
+  // Compute AI summary stats
+  let aiSummaryStats = null;
+  if (analysisData) {
+    const documentAnalysis = analysisData.documentAnalysis || [];
+    const redFlagAnalysis = analysisData.redFlagAnalysis || [];
+    
+    const avgAuthenticityScore = documentAnalysis.length > 0
+      ? documentAnalysis.reduce((sum: number, doc: any) => sum + (doc.authenticityScore || 0), 0) / documentAnalysis.length
+      : undefined;
+    
+    const redFlagsDetected = redFlagAnalysis.filter((flag: any) => flag.detected).length;
+    const highSeverityFlags = redFlagAnalysis.filter((flag: any) => flag.detected && flag.severity === "HIGH").length;
+
+    aiSummaryStats = {
+      overallScore: analysisData.score || 0,
+      totalDocuments: documentAnalysis.length,
+      averageAuthenticityScore: avgAuthenticityScore,
+      redFlagsDetected: redFlagsDetected,
+      highSeverityFlags: highSeverityFlags,
+    };
+  }
 
   return (
     <>
@@ -133,7 +162,7 @@ export default async function ApplicantDetailPage({
                 <Separator />
 
                 {/* AI Score */}
-                {app.grade !== null && (
+                {app.grade !== null && app.grade !== undefined && (
                   <div className="flex flex-col gap-[1rem]">
                     <h3 className="text-sm font-medium text-slate-600 mb-4 text-center">
                       AI Assessment
@@ -149,7 +178,7 @@ export default async function ApplicantDetailPage({
             {/* Right Column - Details */}
             <div className="lg:col-span-2 space-y-6">
               {/* Personal Information */}
-              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
+              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <h2 className="text-xl font-bold text-slate-900 mb-4">
                   Personal Information
                 </h2>
@@ -158,207 +187,233 @@ export default async function ApplicantDetailPage({
                     <label className="text-sm font-medium text-slate-600">
                       First Name
                     </label>
-                    <p className="text-slate-900 mt-1">{app.firstName}</p>
+                    <p className="text-slate-900">{app.firstName}</p>
                   </div>
                   {app.middleInitial && (
                     <div>
                       <label className="text-sm font-medium text-slate-600">
                         Middle Initial
                       </label>
-                      <p className="text-slate-900 mt-1">{app.middleInitial}</p>
+                      <p className="text-slate-900">{app.middleInitial}</p>
                     </div>
                   )}
                   <div>
                     <label className="text-sm font-medium text-slate-600">
                       Last Name
                     </label>
-                    <p className="text-slate-900 mt-1">{app.lastName}</p>
+                    <p className="text-slate-900">{app.lastName}</p>
                   </div>
                 </div>
               </div>
 
               {/* Application Responses */}
-              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900 mb-4">
+              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
+                <h2 className="text-xl font-bold text-slate-900 mb-[0.5rem]">
                   Application Responses
                 </h2>
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-sm font-medium text-slate-600">
-                      Willing to be assigned in Butuan?
-                    </label>
-                    <p className="text-slate-900 mt-1">
-                      {app.willingToBeAssignedInButuan}
-                    </p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-slate-600">
-                      Willing to start ASAP?
-                    </label>
-                    <p className="text-slate-900 mt-1">
-                      {app.willingToStartASAP}
-                    </p>
+                <div className="flex flex-col gap-[1rem]">
+                  <div className="flex flex-col md:flex-row gap-[1rem] gap-x-[1.5rem]">
+                    <div>
+                      <label className="text-sm font-medium text-slate-600">
+                        Willing to be assigned in Butuan?
+                      </label>
+                      <p className="text-slate-900">
+                        {app.willingToBeAssignedInButuan}
+                      </p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-slate-600">
+                        Willing to start ASAP?
+                      </label>
+                      <p className="text-slate-900">
+                        {String(app.willingToStartASAP)}
+                      </p>
+                    </div>
                   </div>
                   <div>
                     <label className="text-sm font-medium text-slate-600">
                       Why should we hire you?
                     </label>
-                    <p className="text-slate-900 mt-1 whitespace-pre-wrap">
-                      {app.whyShouldWeHireYou}
+                    <p className="text-slate-900 whitespace-pre-wrap">
+                      {String(app.whyShouldWeHireYou)}
                     </p>
                   </div>
                 </div>
               </div>
-
               {/* AI Analysis */}
               <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900 mb-4">
+                <h2 className="text-xl font-bold text-slate-900 mb-6">
                   AI Analysis
                 </h2>
                 
-                {app.analysisResultJson ? (
+                {aiSummaryStats && (
+                  <div className="space-y-6">
+                    <AISummaryStats
+                      overallScore={aiSummaryStats.overallScore}
+                      totalDocuments={aiSummaryStats.totalDocuments}
+                      averageAuthenticityScore={aiSummaryStats.averageAuthenticityScore}
+                      redFlagsDetected={aiSummaryStats.redFlagsDetected}
+                      highSeverityFlags={aiSummaryStats.highSeverityFlags}
+                    />
+                  </div>
+                )}
+                
+                {analysisData ? (
                   <div className="space-y-6">
                     {/* Title and Status */}
-                    {(() => {
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      const result = app.analysisResultJson as any;
-                      return (
-                        <>
-                          {result.title && (
-                            <div>
-                              <h3 className="text-lg font-semibold text-slate-900">
-                                {result.title}
-                              </h3>
-                              {result.description && (
-                                <p className="text-slate-600 mt-2">
-                                  {result.description}
-                                </p>
-                              )}
-                            </div>
-                          )}
+                    {analysisData.status && (
+                       <div className="mb-2">
+                          <span className={`px-3 py-1 text-sm font-bold rounded-full ${
+                              analysisData.status === "QUALIFIED" ? "bg-green-100 text-green-700" :
+                              analysisData.status === "UNQUALIFIED" ? "bg-red-100 text-red-700" :
+                              "bg-yellow-100 text-yellow-700"
+                          }`}>
+                              {analysisData.status}
+                          </span>
+                       </div>
+                    )}
 
-                          {/* Overall Analysis */}
-                          {result.overallAnalysis && (
-                            <div>
-                              <h4 className="text-sm font-semibold text-slate-700 mb-2">
-                                Overall Assessment
-                              </h4>
-                              <p className="text-slate-600 leading-relaxed">
-                                {result.overallAnalysis}
-                              </p>
-                            </div>
-                          )}
+                    {analysisData.title && (
+                      <div>
+                        <h3 className="text-lg font-semibold text-slate-900">
+                          {analysisData.title}
+                        </h3>
+                        {analysisData.description && (
+                          <p className="text-slate-600 mt-2">
+                            {analysisData.description}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
-                          {/* Mandatory Criteria */}
-                          {result.criteriaAnalysis?.mandatoryCriteria && 
-                           result.criteriaAnalysis.mandatoryCriteria.length > 0 && (
-                            <div>
-                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
-                                Mandatory Criteria
-                              </h4>
-                              <div className="space-y-3">
-                                {result.criteriaAnalysis.mandatoryCriteria.map(
-                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                  (criteria: any, idx: number) => (
-                                    <div
-                                      key={idx}
-                                      className={`p-4 rounded-lg border-l-4 ${
+                    {/* Overall Analysis */}
+                    {analysisData.overallAnalysis && (
+                      <div className="mt-4">
+                        <h4 className="text-sm font-semibold text-slate-700 mb-2">
+                          Overall Assessment
+                        </h4>
+                        <p className="text-slate-600 leading-relaxed">
+                          {analysisData.overallAnalysis}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Mandatory Criteria */}
+                    {analysisData.criteriaAnalysis?.mandatoryCriteria && 
+                     analysisData.criteriaAnalysis.mandatoryCriteria.length > 0 && (
+                      <div className="mt-6">
+                        <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                          Mandatory Criteria
+                        </h4>
+                        <div className="space-y-3">
+                          {analysisData.criteriaAnalysis.mandatoryCriteria.map(
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            (criteria: any, idx: number) => (
+                              <div
+                                key={idx}
+                                className={`p-4 rounded-lg border-l-4 ${
+                                  criteria.matched
+                                    ? "bg-green-50 border-green-500"
+                                    : "bg-red-50 border-red-500"
+                                }`}
+                              >
+                                <div className="flex items-start justify-between">
+                                  <div className="flex-1">
+                                    <p className="font-medium text-slate-900">
+                                      {criteria.criteria}
+                                    </p>
+                                    <p className="text-sm text-slate-600 mt-1">
+                                      {criteria.evidence}
+                                    </p>
+                                  </div>
+                                  <div className="ml-4 flex items-center gap-2">
+                                    <span
+                                      className={`px-2 py-1 text-xs font-medium rounded ${
                                         criteria.matched
-                                          ? "bg-green-50 border-green-500"
-                                          : "bg-red-50 border-red-500"
+                                          ? "bg-green-100 text-green-700"
+                                          : "bg-red-100 text-red-700"
                                       }`}
                                     >
-                                      <div className="flex items-start justify-between">
-                                        <div className="flex-1">
-                                          <p className="font-medium text-slate-900">
-                                            {criteria.criteria}
-                                          </p>
-                                          <p className="text-sm text-slate-600 mt-1">
-                                            {criteria.evidence}
-                                          </p>
-                                        </div>
-                                        <div className="ml-4 flex items-center gap-2">
-                                          <span
-                                            className={`px-2 py-1 text-xs font-medium rounded ${
-                                              criteria.matched
-                                                ? "bg-green-100 text-green-700"
-                                                : "bg-red-100 text-red-700"
-                                            }`}
-                                          >
-                                            {criteria.matched ? "✓ Met" : "✗ Not Met"}
-                                          </span>
-                                          {criteria.confidence !== undefined && (
-                                            <span className="text-xs text-slate-500">
-                                              {Math.round(criteria.confidence * 100)}%
-                                            </span>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  )
-                                )}
+                                      {criteria.matched ? "✓ Met" : "✗ Not Met"}
+                                    </span>
+                                    {criteria.confidence !== undefined && (
+                                      <span className="text-xs text-slate-500">
+                                        {Math.round(criteria.confidence * 100)}%
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
                               </div>
-                            </div>
+                            )
                           )}
+                        </div>
+                      </div>
+                    )}
 
-                          {/* Soft Skills */}
-                          {result.criteriaAnalysis?.softSkills && 
-                           result.criteriaAnalysis.softSkills.length > 0 && (
-                            <div>
-                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
-                                Soft Skills Assessment
-                              </h4>
-                              <div className="space-y-3">
-                                {result.criteriaAnalysis.softSkills.map(
-                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                  (skill: any, idx: number) => (
-                                    <div
-                                      key={idx}
-                                      className="p-4 bg-slate-50 rounded-lg"
-                                    >
-                                      <div className="flex items-start justify-between">
-                                        <div className="flex-1">
-                                          <p className="font-medium text-slate-900">
-                                            {skill.skill}
-                                          </p>
-                                          <p className="text-sm text-slate-600 mt-1">
-                                            {skill.evidence}
-                                          </p>
-                                        </div>
-                                        <div className="ml-4">
-                                          <div className="flex items-center gap-2">
-                                            <span className="text-lg font-bold text-slate-900">
-                                              {skill.score}
-                                            </span>
-                                            <span className="text-sm text-slate-500">
-                                              / 100
-                                            </span>
-                                          </div>
-                                        </div>
-                                      </div>
+                    {/* Soft Skills */}
+                    {analysisData.criteriaAnalysis?.softSkills && 
+                     analysisData.criteriaAnalysis.softSkills.length > 0 && (
+                      <div className="mt-6">
+                        <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                          Soft Skills Assessment
+                        </h4>
+                        <div className="space-y-3">
+                          {analysisData.criteriaAnalysis.softSkills.map(
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            (skill: any, idx: number) => (
+                              <div
+                                key={idx}
+                                className="p-4 bg-slate-50 rounded-lg"
+                              >
+                                <div className="flex items-start justify-between">
+                                  <div className="flex-1">
+                                    <p className="font-medium text-slate-900">
+                                      {skill.skill}
+                                    </p>
+                                    <p className="text-sm text-slate-600 mt-1">
+                                      {skill.evidence}
+                                    </p>
+                                  </div>
+                                  <div className="ml-4">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-lg font-bold text-slate-900">
+                                        {skill.score}
+                                      </span>
+                                      <span className="text-sm text-slate-500">
+                                        / 100
+                                      </span>
                                     </div>
-                                  )
-                                )}
+                                  </div>
+                                </div>
                               </div>
-                            </div>
+                            )
                           )}
+                        </div>
+                      </div>
+                    )}
 
-
-
-                          {/* Conclusion */}
-                          {result.conclusion && (
-                            <div className="p-4 bg-slate-100 rounded-lg">
-                              <h4 className="text-sm font-semibold text-slate-700 mb-2">
-                                Conclusion
-                              </h4>
-                              <p className="text-slate-600 leading-relaxed">
-                                {result.conclusion}
-                              </p>
-                            </div>
+                    {/* Red Flags Analysis */}
+                    {analysisData.redFlagAnalysis && analysisData.redFlagAnalysis.length > 0 && (
+                      <div className="mt-6">
+                        <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                          Red Flags Analysis
+                        </h4>
+                        <div className="space-y-3">
+                          {analysisData.redFlagAnalysis.map(
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            (flag: any, idx: number) => (
+                              <RedFlagCard
+                                key={idx}
+                                trait={flag.trait}
+                                detected={flag.detected}
+                                evidence={flag.evidence}
+                                severity={flag.severity}
+                              />
+                            )
                           )}
-                        </>
-                      );
-                    })()}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="prose prose-slate max-w-none">
@@ -378,19 +433,15 @@ export default async function ApplicantDetailPage({
                   <div className="space-y-3">
                     {app.attachments.map((attachment, index) => {
                       // Find AI analysis for this document if it exists
-                      const documentAnalysis = app.analysisResultJson
-                        ? (() => {
+                      const documentAnalysis = analysisData
+                        ? analysisData.documentAnalysis?.find(
                             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                            const result = app.analysisResultJson as any;
-                            return result.documentAnalysis?.find(
-                              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                              (doc: any) =>
-                                doc.documentType === attachment.requirementName ||
-                                doc.fileName === attachment.requirementName ||
-                                doc.fileName === attachment.fileName ||
-                                doc.documentIndex === index
-                            );
-                          })()
+                            (doc: any) =>
+                              doc.documentType === attachment.requirementName ||
+                              doc.fileName === attachment.requirementName ||
+                              doc.fileName === attachment.fileName ||
+                              doc.documentIndex === index
+                          )
                         : null;
 
                       return (
@@ -398,33 +449,25 @@ export default async function ApplicantDetailPage({
                           key={attachment.id}
                           className="border border-slate-200 rounded-lg overflow-hidden"
                         >
-                          <div className="flex items-center justify-between p-3 hover:bg-slate-50 transition-colors">
-                            <div className="flex items-center gap-3 flex-1">
-                              <FileText className="w-5 h-5 text-slate-400 flex-shrink-0" />
-                              <div className="flex-1">
-                                <p className="font-medium text-slate-900">
-                                  {attachment.requirementName}
-                                </p>
-                                {documentAnalysis && (
-                                  <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                                    {documentAnalysis.analysis || 
-                                     documentAnalysis.summary || 
-                                     documentAnalysis.findings}
+                          <div className="p-4 space-y-3">
+                            {/* Document Header */}
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3 flex-1">
+                                <FileText className="w-5 h-5 text-slate-400 flex-shrink-0" />
+                                <div className="flex-1">
+                                  <p className="font-medium text-slate-900">
+                                    {attachment.requirementName}
                                   </p>
-                                )}
+                                  <p className="text-xs text-slate-500 mt-0.5">
+                                    {attachment.fileName}
+                                  </p>
+                                </div>
                               </div>
-                            </div>
-                            <div className="flex flex-col items-end gap-2">
-                              {documentAnalysis && (
-                                <span className="inline-flex items-center rounded-full bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-700/10">
-                                  Analyzed
-                                </span>
-                              )}
                               <a
                                 href={attachment.fileUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline"
+                                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline flex-shrink-0"
                               >
                                 View
                                 <svg
@@ -442,8 +485,77 @@ export default async function ApplicantDetailPage({
                                 </svg>
                               </a>
                             </div>
+
+                            {/* Document Analysis */}
+                            {documentAnalysis && (
+                              <div className="space-y-3 pt-3 border-t border-slate-200">
+                                {/* Authenticity Badge */}
+                                {documentAnalysis.authenticityScore !== undefined && (
+                                  <DocumentAuthenticityBadge
+                                    score={documentAnalysis.authenticityScore}
+                                    issues={documentAnalysis.authenticityIssues || []}
+                                    fileName={attachment.requirementName}
+                                  />
+                                )}
+
+                                {/* AI Analysis Text */}
+                                {(documentAnalysis.analysis || documentAnalysis.summary || documentAnalysis.findings) && (
+                                  <div>
+                                    <p className="text-sm font-medium text-slate-700 mb-1">
+                                      Analysis
+                                    </p>
+                                    <p className="text-sm text-slate-600 leading-relaxed">
+                                      {documentAnalysis.analysis || 
+                                       documentAnalysis.summary || 
+                                       documentAnalysis.findings}
+                                    </p>
+                                  </div>
+                                )}
+
+                                {/* Photo Verification (Only if photo was found) */}
+                                {documentAnalysis.photoVerification?.documentContainsPhoto && (
+                                  <div className="p-3 bg-slate-50 rounded border border-slate-200">
+                                    <p className="text-xs font-semibold text-slate-700 mb-1.5">
+                                      Photo Verification
+                                    </p>
+                                    <div className="flex items-start gap-2">
+                                      <div className="flex-1">
+                                        {documentAnalysis.photoVerification.similarityToApplicant && (
+                                          <p className="text-sm">
+                                            <span className="font-medium">Similarity:</span>{' '}
+                                            <span className={
+                                              documentAnalysis.photoVerification.similarityToApplicant === 'MATCH'
+                                                ? 'text-green-700 font-semibold'
+                                                : documentAnalysis.photoVerification.similarityToApplicant === 'LIKELY_MATCH'
+                                                ? 'text-green-600'
+                                                : documentAnalysis.photoVerification.similarityToApplicant === 'MISMATCH'
+                                                ? 'text-red-700 font-semibold'
+                                                : 'text-yellow-700'
+                                            }>
+                                              {documentAnalysis.photoVerification.similarityToApplicant.replace('_', ' ')}
+                                              {documentAnalysis.photoVerification.confidence !== undefined && 
+                                                ` (${documentAnalysis.photoVerification.confidence}%)`
+                                              }
+                                            </span>
+                                          </p>
+                                        )}
+                                        {documentAnalysis.photoVerification.concerns?.length > 0 && (
+                                          <div className="mt-2">
+                                            <p className="text-xs font-medium text-amber-900 mb-1">Concerns:</p>
+                                            <ul className="list-disc list-inside text-xs text-amber-700 space-y-0.5">
+                                              {documentAnalysis.photoVerification.concerns.map((concern: string, i: number) => (
+                                                <li key={i}>{concern}</li>
+                                              ))}
+                                            </ul>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
-                      
                         </div>
                       );
                     })}
@@ -452,6 +564,20 @@ export default async function ApplicantDetailPage({
                   <p className="text-slate-500">No documents uploaded</p>
                 )}
               </div>
+
+              {/* Conclusion - Rendered last after Documents */}
+              {analysisData && analysisData.conclusion && (
+                <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
+                  <h4 className="text-lg font-bold text-slate-900 mb-4">
+                    Conclusion
+                  </h4>
+                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-slate-700 leading-relaxed">
+                      {analysisData.conclusion}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -43,3 +43,12 @@ export const TableBody = ({ children, className = "" }: TableBodyProps) => {
     <div className={`px-[1.5rem] py-[0.875rem] ${className}`}>{children}</div>
   );
 };
+
+export const TableSection = ({
+  children,
+  className = "",
+}: TableContainerProps) => {
+  return (
+    <div className={`border-b border-slate-200 px-[1.5rem] py-[0.875rem] ${className}`}>{children}</div>
+  );
+};

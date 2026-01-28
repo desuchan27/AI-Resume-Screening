@@ -63,3 +63,51 @@ export interface Application {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export interface AIScreeningAnalysis {
+  fileName: string;
+  analysis: string;
+  authenticityScore: number; // 0-100 rating of document authenticity
+  authenticityIssues: string[]; // List of specific authenticity concerns
+  photoVerification?: {
+    documentContainsPhoto: boolean;
+    similarityToApplicant?: "MATCH" | "LIKELY_MATCH" | "UNCERTAIN" | "MISMATCH";
+    concerns: string[];
+    confidence?: number; // 0-100
+  };
+}
+
+export interface CriteriaAnalysis { // Fixing typo from original request if any, but using standard naming
+  criteria: string;
+  matched: boolean;
+  evidence: string;
+  confidence?: number;
+}
+
+export interface SoftSkillAnalysis {
+  skill: string;
+  score: number;
+  evidence: string;
+}
+
+export interface RedFlagAnalysis {
+  trait: string;
+  detected: boolean;
+  evidence: string;
+  severity: "LOW" | "MEDIUM" | "HIGH";
+}
+
+export interface AIScreeningResult {
+  score: number;
+  status: "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED";
+  title: string;
+  description: string;
+  documentAnalysis: AIScreeningAnalysis[];
+  criteriaAnalysis: {
+    mandatoryCriteria: CriteriaAnalysis[];
+    softSkills: SoftSkillAnalysis[];
+  };
+  redFlagAnalysis: RedFlagAnalysis[]; // NEW: Analysis of red flag traits
+  overallAnalysis: string;
+  conclusion: string;
+}

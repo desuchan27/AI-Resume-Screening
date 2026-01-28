@@ -9,6 +9,7 @@ type ButtonProps = {
   size?: "sm" | "md" | "lg";
   isLoading?: boolean;
   disabled?: boolean;
+  leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   iconOnly?: boolean;
   onClick?: React.MouseEventHandler<HTMLButtonElement>;
@@ -25,6 +26,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       size = "md",
       isLoading = false,
       disabled = false,
+      leftIcon,
       rightIcon,
       iconOnly = false,
       onClick,
@@ -81,6 +83,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         className={`${baseStyles} ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
       >
         {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+        {!isLoading && leftIcon && <span>{leftIcon}</span>}
         {!iconOnly && children}
         {!isLoading && rightIcon && <span>{rightIcon}</span>}
       </button>

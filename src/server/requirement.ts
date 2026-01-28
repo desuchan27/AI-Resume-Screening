@@ -45,7 +45,8 @@ export const getAllRequirements = async () => {
 export const createRequirement = async (
   name: string,
   isMandatory: boolean = true,
-  acceptsMultiple: boolean = false
+  acceptsMultiple: boolean = false,
+  fileType: "image" | "pdf" = "pdf"
 ) => {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
@@ -79,6 +80,7 @@ export const createRequirement = async (
         name: name.trim(),
         isMandatory,
         acceptsMultiple,
+        fileType,
         order: maxOrder + 1,
       })
       .returning();
@@ -103,7 +105,8 @@ export const updateRequirement = async (
   id: string,
   name: string,
   isMandatory: boolean,
-  acceptsMultiple: boolean
+  acceptsMultiple: boolean,
+  fileType?: "image" | "pdf"
 ) => {
   try {
     const session = await auth.api.getSession({ headers: await headers() });
@@ -126,6 +129,7 @@ export const updateRequirement = async (
         name: name.trim(),
         isMandatory,
         acceptsMultiple,
+        ...(fileType && { fileType }),
       })
       .where(eq(jobRequirement.id, id))
       .returning();

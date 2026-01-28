@@ -1,4 +1,4 @@
-import { NewJobForm } from "@/components/forms/job-forms";
+import { JobForm} from "@/components/forms/job-form";
 import Separator from "@/components/layout/separator";
 
 import { Title } from "@/components/typography/title";
@@ -12,7 +12,7 @@ export default function AddJobPage() {
         textAlign="left"
       />
       <Separator />
-      <NewJobForm />
+      <JobForm type="add" />
     </div>
   );
 }

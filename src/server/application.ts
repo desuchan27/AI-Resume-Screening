@@ -1,7 +1,19 @@
 "use server";
 
 import { db } from "@/db/drizzle";
-import { jobApplication, aiAnalysis, applicationAttachment, jobRequirement } from "@/db/schema";
+import { 
+  jobApplication, 
+  aiAnalysis, 
+  applicationAttachment, 
+  jobRequirement,
+  jobPosting,
+  jobQualifications,
+  mandatoryCriteria,
+  softSkills,
+  redFlagTraits,
+  jobRequirementPreference,
+  jobRequirementPreferenceFile
+} from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
@@ -29,7 +41,7 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
     // Transform applications to include ranking and formatted data
     const applicationsWithRanking = results
       .map((row, index) => {
-        const score = row.analysisScore || null;
+        const score = row.analysisScore ?? null;
         
         // Determine grade label based on score
         let gradeLabel = "Not scored";
@@ -159,7 +171,7 @@ export const getApplicationById = async (applicationId: string) => {
     }
 
     const app = result[0];
-    const score = app.analysisScore || null;
+    const score = app.analysisScore ?? null;
 
     // Determine grade label based on score
     let gradeLabel = "Not scored";
@@ -233,3 +245,208 @@ export const getApplicationById = async (applicationId: string) => {
   }
 };
 
+
+export const reAnalyzeApplication = async (applicationId: string, revalidatePathUrl?: string) => {
+  "use server";
+  
+  try {
+    // 1. Fetch Application & Job Details
+    const [app] = await db
+      .select()
+      .from(jobApplication)
+      .where(eq(jobApplication.id, applicationId))
+      .limit(1);
+
+    if (!app) {
+      throw new Error("Application not found");
+    }
+
+    const jobId = app.jobPostingId;
+    const [job] = await db
+      .select()
+      .from(jobPosting)
+      .where(eq(jobPosting.id, jobId))
+      .limit(1);
+
+    if (!job) {
+      throw new Error("Job posting not found");
+    }
+
+    // 2. Fetch Criteria & Preferences
+    const [jobQualificationsData, jobCriteria, jobSkills, jobRedFlags, jobPreferences] = await Promise.all([
+       db.select().from(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId)),
+       db.select().from(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId)),
+       db.select().from(softSkills).where(eq(softSkills.jobPostingId, jobId)),
+       db.select().from(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId)),
+       db.select().from(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId)),
+    ]);
+
+    // 3. Process Preferences & Reference Files (Context Construction)
+    const processedPreferences: any[] = [];
+    const processedReferences: any[] = [];
+    const expectedDocuments: string[] = [];
+
+    const { 
+        analyzeApplication 
+    } = await import("@/lib/gemini"); 
+    
+    // We need jobRequirement table queries
+    // const { jobRequirement, jobRequirementPreferenceFile } = await import("@/db/schema"); // Imported at top
+
+    for (const pref of jobPreferences) {
+        // Get Requirement Name
+        const reqDef = await db.query.jobRequirement.findFirst({
+           where: (jr, { eq }) => eq(jr.id, pref.jobRequirementId),
+        });
+
+        if (reqDef) {
+            expectedDocuments.push(reqDef.name);
+            if ((pref.mustHave && pref.mustHave.length > 0) || (pref.mustAvoid && pref.mustAvoid.length > 0)) {
+               processedPreferences.push({
+                   requirementName: reqDef.name,
+                   mustHave: pref.mustHave || [],
+                   mustAvoid: pref.mustAvoid || [],
+               });
+            }
+        }
+
+        // Fetch Reference Files
+        const refFiles = await db
+          .select()
+          .from(jobRequirementPreferenceFile)
+          .where(eq(jobRequirementPreferenceFile.jobRequirementPreferenceId, pref.id));
+
+        for (const file of refFiles) {
+            let content = "";
+            if (file.aiAnalysis) {
+               const analysis = file.aiAnalysis as any;
+               const summary = analysis.summary || "No summary.";
+               const traits = Array.isArray(analysis.traits) ? analysis.traits.join(", ") : "";
+               content = `Summary: ${summary}\nKey Traits: ${traits}`;
+            } else {
+               // Extract on-the-fly
+               try {
+                  const { extractTextFromURL } = await import("@/lib/gemini");
+                  content = await extractTextFromURL(file.fileUrl);
+                  
+                  if (content.length > 5000) content = content.substring(0, 5000) + "... [Truncated]";
+               } catch (e) {
+                  // ignore
+               }
+            }
+            
+            processedReferences.push({
+               requirementName: reqDef?.name || "Requirement",
+               fileName: file.fileName || "Reference File",
+               content: content || "No content available"
+            });
+        }
+    }
+
+    // 4. Fetch & Process Applicant Documents
+    const attachments = await db
+      .select({
+         url: applicationAttachment.fileUrl,
+         fileName: applicationAttachment.fileName,
+         reqId: applicationAttachment.jobRequirementId
+      })
+      .from(applicationAttachment)
+      .where(eq(applicationAttachment.jobApplicationId, applicationId));
+
+    const applicantDocuments: { fileName: string; text: string; fileUrl: string }[] = [];
+
+    for (const att of attachments) {
+         // Determine name: use fileName or Requirement Name
+         // Let's try to get requirement name if possible for better context
+         let docLabel = att.fileName || "Document";
+         if (att.reqId) {
+             const jr = await db.query.jobRequirement.findFirst({ where: (r, { eq }) => eq(r.id, att.reqId!) });
+             if (jr) docLabel = jr.name; // Use requirement name (e.g. "Resume") as label
+         }
+
+         let text = "";
+         try {
+             const { extractTextFromURL } = await import("@/lib/gemini");
+             text = await extractTextFromURL(att.url);
+         } catch (e) {
+             console.error("Failed to extract text from attachment:", att.url);
+             text = "Failed to extract text.";
+         }
+         
+         if (text) {
+             applicantDocuments.push({
+                 fileName: docLabel,
+                 text,
+                 fileUrl: att.url // Include the actual file URL for multimodal analysis
+             });
+         }
+    }
+
+    // 5. Run Analysis
+    const result = await analyzeApplication({
+        jobDescription: job.description,
+        mandatoryCriteria: jobCriteria.map(c => c.criteria),
+        softSkills: jobSkills.map(s => s.skill),
+        redFlags: jobRedFlags.map(r => r.trait), // NEW: Pass red flags
+        expectedDocuments,
+        applicantData: {
+            personalInfo: {
+                firstName: app.firstName,
+                lastName: app.lastName,
+                email: app.email,
+                phone: app.phone
+            },
+            screeningAnswers: {
+                willingToBeAssignedInButuan: app.willingToBeAssignedInButuan,
+                willingToStartASAP: app.willingToStartASAP,
+                whyShouldWeHireYou: app.whyShouldWeHireYou
+            },
+            documents: applicantDocuments
+        },
+        applicantPhotoUrl: app.applicantImage || undefined, // Pass applicant photo for identity verification
+        jobRequirementPreferences: processedPreferences,
+        referenceFileContexts: processedReferences
+    });
+
+    // 6. Save Result (Update or Insert)
+    // Check if analysis exists
+    const existingAnalysis = await db.query.aiAnalysis.findFirst({
+        where: (a, { eq }) => eq(a.jobApplicationId, applicationId)
+    });
+
+    if (existingAnalysis) {
+        await db
+          .update(aiAnalysis)
+          .set({
+              score: result.score,
+              analysis: result.description + "\n\n" + result.overallAnalysis,
+              resultJson: result,
+              updatedAt: new Date()
+          })
+          .where(eq(aiAnalysis.id, existingAnalysis.id));
+    } else {
+        await db.insert(aiAnalysis).values({
+            id: crypto.randomUUID(),
+            jobApplicationId: applicationId,
+            score: result.score,
+            analysis: result.description + "\n\n" + result.overallAnalysis,
+            resultJson: result,
+        });
+    }
+
+    // 7. Revalidate
+    if (revalidatePathUrl) {
+      const { revalidatePath } = await import("next/cache");
+      revalidatePath(revalidatePathUrl);
+    }
+
+    return { success: true, message: "Analysis completed successfully" };
+
+  } catch (error) {
+    console.error("Error re-analyzing application:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to re-analyze application"
+    };
+  }
+};
