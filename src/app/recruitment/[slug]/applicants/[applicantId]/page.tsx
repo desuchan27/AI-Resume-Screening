@@ -200,7 +200,7 @@ export default async function ApplicantDetailPage({
                         Willing to start ASAP?
                       </label>
                       <p className="text-slate-900">
-                        {app.willingToStartASAP}
+                        {String(app.willingToStartASAP)}
                       </p>
                     </div>
                   </div>
@@ -209,7 +209,7 @@ export default async function ApplicantDetailPage({
                       Why should we hire you?
                     </label>
                     <p className="text-slate-900 whitespace-pre-wrap">
-                      {app.whyShouldWeHireYou}
+                      {String(app.whyShouldWeHireYou)}
                     </p>
                   </div>
                 </div>
@@ -258,6 +258,18 @@ export default async function ApplicantDetailPage({
                       const result = app.analysisResultJson as any;
                       return (
                         <>
+                          {result.status && (
+                             <div className="mb-2">
+                                <span className={`px-3 py-1 text-sm font-bold rounded-full ${
+                                    result.status === "QUALIFIED" ? "bg-green-100 text-green-700" :
+                                    result.status === "UNQUALIFIED" ? "bg-red-100 text-red-700" :
+                                    "bg-yellow-100 text-yellow-700"
+                                }`}>
+                                    {result.status}
+                                </span>
+                             </div>
+                          )}
+
                           {result.title && (
                             <div>
                               <h3 className="text-lg font-semibold text-slate-900">
@@ -273,7 +285,7 @@ export default async function ApplicantDetailPage({
 
                           {/* Overall Analysis */}
                           {result.overallAnalysis && (
-                            <div>
+                            <div className="mt-4">
                               <h4 className="text-sm font-semibold text-slate-700 mb-2">
                                 Overall Assessment
                               </h4>
@@ -286,7 +298,7 @@ export default async function ApplicantDetailPage({
                           {/* Mandatory Criteria */}
                           {result.criteriaAnalysis?.mandatoryCriteria && 
                            result.criteriaAnalysis.mandatoryCriteria.length > 0 && (
-                            <div>
+                            <div className="mt-6">
                               <h4 className="text-sm font-semibold text-slate-700 mb-3">
                                 Mandatory Criteria
                               </h4>
@@ -338,7 +350,7 @@ export default async function ApplicantDetailPage({
                           {/* Soft Skills */}
                           {result.criteriaAnalysis?.softSkills && 
                            result.criteriaAnalysis.softSkills.length > 0 && (
-                            <div>
+                            <div className="mt-6">
                               <h4 className="text-sm font-semibold text-slate-700 mb-3">
                                 Soft Skills Assessment
                               </h4>
@@ -377,11 +389,9 @@ export default async function ApplicantDetailPage({
                             </div>
                           )}
 
-
-
                           {/* Red Flags Analysis */}
                           {result.redFlagAnalysis && result.redFlagAnalysis.length > 0 && (
-                            <div>
+                            <div className="mt-6">
                               <h4 className="text-sm font-semibold text-slate-700 mb-3">
                                 Red Flags Analysis
                               </h4>
@@ -402,17 +412,45 @@ export default async function ApplicantDetailPage({
                             </div>
                           )}
 
-                          {/* Conclusion */}
-                          {result.conclusion && (
-                            <div className="p-4 bg-slate-100 rounded-lg">
-                              <h4 className="text-sm font-semibold text-slate-700 mb-2">
-                                Conclusion
+                          {/* Document Analysis */}
+                          {result.documentAnalysis && result.documentAnalysis.length > 0 && (
+                            <div className="mt-6">
+                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                                Document Analysis
                               </h4>
-                              <p className="text-slate-600 leading-relaxed">
-                                {result.conclusion}
-                              </p>
+                              <div className="space-y-3">
+                                {result.documentAnalysis.map(
+                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                                  (doc: any, idx: number) => (
+                                    <div
+                                      key={idx}
+                                      className="p-4 bg-slate-50 rounded-lg border border-slate-200"
+                                    >
+                                      <div className="flex items-start justify-between mb-2">
+                                        <p className="font-medium text-slate-900">
+                                          {doc.fileName}
+                                        </p>
+                                        {doc.authenticityScore !== undefined && (
+                                          <DocumentAuthenticityBadge
+                                            score={doc.authenticityScore}
+                                            issues={doc.authenticityIssues || []}
+                                            fileName={doc.fileName}
+                                          />
+                                        )}
+                                      </div>
+                                      {doc.analysis && (
+                                        <p className="text-sm text-slate-600 leading-relaxed">
+                                          {doc.analysis}
+                                        </p>
+                                      )}
+                                    </div>
+                                  )
+                                )}
+                              </div>
                             </div>
                           )}
+
+
                         </>
                       );
                     })()}
@@ -528,6 +566,27 @@ export default async function ApplicantDetailPage({
                   <p className="text-slate-500">No documents uploaded</p>
                 )}
               </div>
+
+              {/* Conclusion - Rendered last after Documents */}
+              {app.analysisResultJson && (() => {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                const result = app.analysisResultJson as any;
+                if (result.conclusion) {
+                  return (
+                    <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
+                      <h4 className="text-lg font-bold text-slate-900 mb-4">
+                        Conclusion
+                      </h4>
+                      <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                        <p className="text-slate-700 leading-relaxed">
+                          {result.conclusion}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
             </div>
           </div>
         </div>

@@ -92,10 +92,9 @@ export interface RedFlagAnalysis {
 }
 
 export interface AIScreeningResult {
-  intro: string;
   score: number;
-  title: string;
   status: "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED";
+  title: string;
   description: string;
   documentAnalysis: AIScreeningAnalysis[];
   criteriaAnalysis: {

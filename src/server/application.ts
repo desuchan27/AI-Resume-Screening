@@ -417,7 +417,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
           .update(aiAnalysis)
           .set({
               score: result.score,
-              analysis: result.intro + "\n\n" + result.overallAnalysis,
+              analysis: result.description + "\n\n" + result.overallAnalysis,
               resultJson: result,
               updatedAt: new Date()
           })
@@ -427,7 +427,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
             id: crypto.randomUUID(),
             jobApplicationId: applicationId,
             score: result.score,
-            analysis: result.intro + "\n\n" + result.overallAnalysis,
+            analysis: result.description + "\n\n" + result.overallAnalysis,
             resultJson: result,
         });
     }

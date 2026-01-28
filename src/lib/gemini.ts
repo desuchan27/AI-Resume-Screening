@@ -165,11 +165,10 @@ ${params.applicantData.documents.length > 0
 Analyze this application and return ONLY a valid JSON object with this exact structure:
 
 {
-  "intro": "A brief introduction acknowledging the applicant and the role.",
   "score": 0-100 (overall score),
-  "title": "Brief title summarizing the assessment",
   "status": "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED",
-  "description": "Short summary (1-2 sentences) of your recommendation",
+  "title": "Brief title summarizing the assessment",
+  "description": "A brief introduction acknowledging the applicant and the role, followed by a short summary (2-3 sentences) of your recommendation",
   "documentAnalysis": [
     {
       "fileName": "Exact document label from input",
@@ -303,7 +302,6 @@ Return ONLY the JSON object, no additional text or markdown formatting.`;
       status: analysis.status || "WAITLISTED",
       title: analysis.title || "Analysis Complete",
       description: analysis.description || "",
-      intro: analysis.intro || "Analysis of application.",
       documentAnalysis: analysis.documentAnalysis || [],
       overallAnalysis: analysis.overallAnalysis || "No overall analysis provided.",
       conclusion: analysis.conclusion || "Review completed.",
