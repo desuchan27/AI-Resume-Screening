@@ -29,7 +29,7 @@ Example format:
 Do not include job title, deadline, salary information, or application instructions in the description.`;
 
     const result = await genAI.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-flash",
       contents: prompt,
     });
 
@@ -85,7 +85,7 @@ CRITICAL OUTPUT RULE:
 Return ONLY the final polished text. Do not output "Okay", "I understand", "Here is the refined text", or any conversational filler. Just the polished paragraph.`;
 
     const result = await genAI.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-flash",
       contents: prompt,
     });
 
@@ -150,7 +150,7 @@ Guidelines:
 - Return ONLY the JSON, no additional text`;
 
     const result = await genAI.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-flash",
       contents: prompt,
     });
 
@@ -228,7 +228,7 @@ Guidelines:
 - Return ONLY the JSON array, no additional text`;
 
     const result = await genAI.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-flash",
       contents: prompt,
     });
 
@@ -282,7 +282,7 @@ Original Text: "${text}"
 Return ONLY the enhanced text as a single string. Do not add quotes or explanations.`;
 
     const result = await genAI.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-flash",
       contents: prompt,
     });
 
@@ -333,7 +333,7 @@ export async function analyzeReferenceFile(fileUrl: string, fileType: "pdf" | "i
     - Return ONLY the JSON.`;
     
     const result = await genAI.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-flash",
       contents: [
         {
           role: "user",
@@ -429,7 +429,7 @@ Guidelines:
 - Return ONLY the JSON.`;
 
     const result = await genAI.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.5-flash",
       contents: prompt,
     });
 
