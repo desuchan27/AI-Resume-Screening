@@ -363,7 +363,7 @@ export async function extractTextFromURL(fileUrl: string): Promise<string> {
     const prompt = "Extract all text from this document. Return only the extracted text, preserving structure. Include all headers, labels, and personal details found.";
 
     const aiResponse = await ai.models.generateContent({
-      model: "gemini-2.0-flash-exp",
+      model: "gemini-2.0-flash-001",
       contents: [
         { text: prompt },
         {

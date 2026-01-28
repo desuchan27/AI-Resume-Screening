@@ -152,7 +152,7 @@ export default async function ApplicantDetailPage({
             {/* Right Column - Details */}
             <div className="lg:col-span-2 space-y-6">
               {/* Personal Information */}
-              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
+              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <h2 className="text-xl font-bold text-slate-900 mb-4">
                   Personal Information
                 </h2>
@@ -161,52 +161,54 @@ export default async function ApplicantDetailPage({
                     <label className="text-sm font-medium text-slate-600">
                       First Name
                     </label>
-                    <p className="text-slate-900 mt-1">{app.firstName}</p>
+                    <p className="text-slate-900">{app.firstName}</p>
                   </div>
                   {app.middleInitial && (
                     <div>
                       <label className="text-sm font-medium text-slate-600">
                         Middle Initial
                       </label>
-                      <p className="text-slate-900 mt-1">{app.middleInitial}</p>
+                      <p className="text-slate-900">{app.middleInitial}</p>
                     </div>
                   )}
                   <div>
                     <label className="text-sm font-medium text-slate-600">
                       Last Name
                     </label>
-                    <p className="text-slate-900 mt-1">{app.lastName}</p>
+                    <p className="text-slate-900">{app.lastName}</p>
                   </div>
                 </div>
               </div>
 
               {/* Application Responses */}
-              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900 mb-4">
+              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
+                <h2 className="text-xl font-bold text-slate-900 mb-[0.5rem]">
                   Application Responses
                 </h2>
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-sm font-medium text-slate-600">
-                      Willing to be assigned in Butuan?
-                    </label>
-                    <p className="text-slate-900 mt-1">
-                      {app.willingToBeAssignedInButuan}
-                    </p>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-slate-600">
-                      Willing to start ASAP?
-                    </label>
-                    <p className="text-slate-900 mt-1">
-                      {app.willingToStartASAP}
-                    </p>
+                <div className="flex flex-col gap-[1rem]">
+                  <div className="flex flex-col md:flex-row gap-[1rem] gap-x-[1.5rem]">
+                    <div>
+                      <label className="text-sm font-medium text-slate-600">
+                        Willing to be assigned in Butuan?
+                      </label>
+                      <p className="text-slate-900">
+                        {app.willingToBeAssignedInButuan}
+                      </p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-slate-600">
+                        Willing to start ASAP?
+                      </label>
+                      <p className="text-slate-900">
+                        {app.willingToStartASAP}
+                      </p>
+                    </div>
                   </div>
                   <div>
                     <label className="text-sm font-medium text-slate-600">
                       Why should we hire you?
                     </label>
-                    <p className="text-slate-900 mt-1 whitespace-pre-wrap">
+                    <p className="text-slate-900 whitespace-pre-wrap">
                       {app.whyShouldWeHireYou}
                     </p>
                   </div>

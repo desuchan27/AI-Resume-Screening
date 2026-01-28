@@ -33,7 +33,7 @@ export function AISummaryStats({
     ...(averageAuthenticityScore !== undefined
       ? [
           {
-            label: "Avg. Authenticity",
+            label: "Avgerage Authenticity",
             value: `${Math.round(averageAuthenticityScore)}/100`,
             icon: <Shield className="w-5 h-5" />,
             color: averageAuthenticityScore >= 70 ? "text-green-600" : averageAuthenticityScore >= 50 ? "text-yellow-600" : "text-red-600",
