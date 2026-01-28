@@ -38,6 +38,7 @@ type Requirement = {
   name: string;
   isMandatory: boolean | null;
   acceptsMultiple: boolean | null;
+  fileType: "image" | "pdf";
   order: number;
   createdAt: Date;
   updatedAt: Date;
@@ -52,6 +53,7 @@ function SortableRequirementItem({
   requirement,
   isEditing,
   editingValue,
+  editingFileType,
   loading,
   onEdit,
   onSave,
@@ -59,10 +61,13 @@ function SortableRequirementItem({
   onToggleMultiple,
   onDelete,
   onEditValueChange,
+  onEditFileTypeChange,
+  onUpdateFileType,
 }: {
   requirement: Requirement;
   isEditing: boolean;
   editingValue: string;
+  editingFileType: "image" | "pdf";
   loading: string | null;
   onEdit: () => void;
   onSave: () => void;
@@ -70,6 +75,8 @@ function SortableRequirementItem({
   onToggleMultiple: () => void;
   onDelete: () => void;
   onEditValueChange: (value: string) => void;
+  onEditFileTypeChange: (fileType: "image" | "pdf") => void;
+  onUpdateFileType: (fileType: "image" | "pdf") => void;
 }) {
   const {
     attributes,
@@ -118,6 +125,15 @@ function SortableRequirementItem({
             autoFocus
             disabled={loading === requirement.id}
           />
+          <select
+            value={editingFileType}
+            onChange={(e) => onEditFileTypeChange(e.target.value as "image" | "pdf")}
+            className="px-2 py-1 border border-slate-200 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-[0.875rem]"
+            disabled={loading === requirement.id}
+          >
+            <option value="pdf">PDF</option>
+            <option value="image">Image</option>
+          </select>
           <button
             type="button"
             onClick={onSave}
@@ -132,6 +148,15 @@ function SortableRequirementItem({
           <span className="flex-1 text-[0.875rem] font-medium">
             {requirement.name}
           </span>
+          <select
+            value={requirement.fileType}
+            onChange={(e) => onUpdateFileType(e.target.value as "image" | "pdf")}
+            className="text-xs text-slate-500 px-2 py-1 bg-slate-100 rounded border-none focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+            disabled={loading === requirement.id}
+          >
+            <option value="pdf">PDF</option>
+            <option value="image">Image</option>
+          </select>
           <div className="flex items-center gap-[0.5rem]">
             <div className="flex flex-col gap-[0.25rem]">
               <div className="flex items-center gap-[0.25rem]">
@@ -183,8 +208,10 @@ export function RequirementsManager({
   const [newRequirementName, setNewRequirementName] = useState("");
   const [newRequirementMandatory, setNewRequirementMandatory] = useState(true);
   const [newRequirementMultiple, setNewRequirementMultiple] = useState(false);
+  const [newRequirementFileType, setNewRequirementFileType] = useState<"image" | "pdf">("pdf");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState("");
+  const [editingFileType, setEditingFileType] = useState<"image" | "pdf">("pdf");
   const [loading, setLoading] = useState<string | null>(null);
   const [isReordering, setIsReordering] = useState(false);
 
@@ -237,7 +264,8 @@ export function RequirementsManager({
     const result = await createRequirement(
       name,
       newRequirementMandatory,
-      newRequirementMultiple
+      newRequirementMultiple,
+      newRequirementFileType
     );
 
     if (result.success && result.requirement) {
@@ -245,6 +273,7 @@ export function RequirementsManager({
       setNewRequirementName("");
       setNewRequirementMandatory(true); // Reset to default
       setNewRequirementMultiple(false); // Reset to default
+      setNewRequirementFileType("pdf"); // Reset to default
     }
     setLoading(null);
   };
@@ -253,6 +282,7 @@ export function RequirementsManager({
   const handleEditRequirement = (requirement: Requirement) => {
     setEditingId(requirement.id);
     setEditingValue(requirement.name);
+    setEditingFileType(requirement.fileType);
   };
 
   // Save edited requirement
@@ -264,7 +294,8 @@ export function RequirementsManager({
       requirement.id,
       editingValue.trim(),
       requirement.isMandatory ?? true,
-      requirement.acceptsMultiple ?? false
+      requirement.acceptsMultiple ?? false,
+      editingFileType
     );
 
     if (result.success && result.requirement) {
@@ -307,6 +338,27 @@ export function RequirementsManager({
       requirement.name,
       requirement.isMandatory ?? true,
       !(requirement.acceptsMultiple ?? false)
+    );
+
+    if (result.success && result.requirement) {
+      setRequirements((prev) =>
+        prev.map((req) =>
+          req.id === requirement.id ? result.requirement : req
+        )
+      );
+    }
+    setLoading(null);
+  };
+
+  // Update file type (inline)
+  const handleUpdateFileType = async (requirement: Requirement, fileType: "image" | "pdf") => {
+    setLoading(requirement.id);
+    const result = await updateRequirement(
+      requirement.id,
+      requirement.name,
+      requirement.isMandatory ?? true,
+      requirement.acceptsMultiple ?? false,
+      fileType
     );
 
     if (result.success && result.requirement) {
@@ -367,6 +419,7 @@ export function RequirementsManager({
                       requirement={requirement}
                       isEditing={editingId === requirement.id}
                       editingValue={editingValue}
+                      editingFileType={editingFileType}
                       loading={loading}
                       onEdit={() => handleEditRequirement(requirement)}
                       onSave={() => handleSaveRequirement(requirement)}
@@ -376,6 +429,8 @@ export function RequirementsManager({
                       onToggleMultiple={() => handleToggleMultiple(requirement)}
                       onDelete={() => handleDeleteRequirement(requirement.id)}
                       onEditValueChange={setEditingValue}
+                      onEditFileTypeChange={setEditingFileType}
+                      onUpdateFileType={(fileType) => handleUpdateFileType(requirement, fileType)}
                     />
                   ))}
                 </div>
@@ -443,6 +498,19 @@ export function RequirementsManager({
               >
                 Accepts multiple files
               </label>
+            </div>
+            <div className="flex items-center gap-[0.5rem] px-2">
+              <label className="text-sm text-slate-600">
+                File type:
+              </label>
+              <select
+                value={newRequirementFileType}
+                onChange={(e) => setNewRequirementFileType(e.target.value as "image" | "pdf")}
+                className="px-2 py-1 border border-slate-200 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 text-[0.875rem]"
+              >
+                <option value="pdf">PDF</option>
+                <option value="image">Image</option>
+              </select>
             </div>
           </div>
         </div>

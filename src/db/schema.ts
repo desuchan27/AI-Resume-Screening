@@ -132,6 +132,7 @@ export const jobRequirement = pgTable("job_requirement", {
   name: text("name").notNull(), // e.g. "Application Letter", "Resume", "Diploma"
   isMandatory: boolean("is_mandatory").default(true),
   acceptsMultiple: boolean("accepts_multiple").default(false), // Allow multiple file uploads
+  fileType: text("file_type").notNull().default("pdf").$type<"image" | "pdf">(), // File type accepted: image or pdf
   order: real("order").notNull().default(0), // For drag-and-drop ordering
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
