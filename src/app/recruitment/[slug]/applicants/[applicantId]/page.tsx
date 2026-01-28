@@ -59,6 +59,32 @@ export default async function ApplicantDetailPage({
     { label: app.name },
   ];
 
+  // Process AI Analysis data (cast from unknown jsonb type)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const analysisData = app.analysisResultJson as any;
+  
+  // Compute AI summary stats
+  let aiSummaryStats = null;
+  if (analysisData) {
+    const documentAnalysis = analysisData.documentAnalysis || [];
+    const redFlagAnalysis = analysisData.redFlagAnalysis || [];
+    
+    const avgAuthenticityScore = documentAnalysis.length > 0
+      ? documentAnalysis.reduce((sum: number, doc: any) => sum + (doc.authenticityScore || 0), 0) / documentAnalysis.length
+      : undefined;
+    
+    const redFlagsDetected = redFlagAnalysis.filter((flag: any) => flag.detected).length;
+    const highSeverityFlags = redFlagAnalysis.filter((flag: any) => flag.detected && flag.severity === "HIGH").length;
+
+    aiSummaryStats = {
+      overallScore: analysisData.score || 0,
+      totalDocuments: documentAnalysis.length,
+      averageAuthenticityScore: avgAuthenticityScore,
+      redFlagsDetected: redFlagsDetected,
+      highSeverityFlags: highSeverityFlags,
+    };
+  }
+
   return (
     <>
       <SetBreadcrumb items={breadcrumbItems} />
@@ -214,208 +240,180 @@ export default async function ApplicantDetailPage({
                   </div>
                 </div>
               </div>
-
               {/* AI Analysis */}
               <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <h2 className="text-xl font-bold text-slate-900 mb-6">
                   AI Analysis
                 </h2>
                 
-                {app.analysisResultJson ? (
+                {aiSummaryStats && (
                   <div className="space-y-6">
-                    {/* AI Summary Stats */}
-                    {(() => {
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      const result = app.analysisResultJson as any;
-                      const documentAnalysis = result.documentAnalysis || [];
-                      const redFlagAnalysis = result.redFlagAnalysis || [];
-                      
-                      const avgAuthenticityScore = documentAnalysis.length > 0
-                        ? documentAnalysis.reduce((sum: number, doc: any) => sum + (doc.authenticityScore || 0), 0) / documentAnalysis.length
-                        : undefined;
-                      
-                      const redFlagsDetected = redFlagAnalysis.filter((flag: any) => flag.detected).length;
-                      const highSeverityFlags = redFlagAnalysis.filter((flag: any) => flag.detected && flag.severity === "HIGH").length;
-
-                      return (
-                        <AISummaryStats
-                          overallScore={result.score || 0}
-                          totalDocuments={documentAnalysis.length}
-                          averageAuthenticityScore={avgAuthenticityScore}
-                          redFlagsDetected={redFlagsDetected}
-                          highSeverityFlags={highSeverityFlags}
-                        />
-                      );
-                    })()}
+                    <AISummaryStats
+                      overallScore={aiSummaryStats.overallScore}
+                      totalDocuments={aiSummaryStats.totalDocuments}
+                      averageAuthenticityScore={aiSummaryStats.averageAuthenticityScore}
+                      redFlagsDetected={aiSummaryStats.redFlagsDetected}
+                      highSeverityFlags={aiSummaryStats.highSeverityFlags}
+                    />
                   </div>
-                ) : null}
+                )}
                 
-                {app.analysisResultJson ? (
+                {analysisData ? (
                   <div className="space-y-6">
                     {/* Title and Status */}
-                    {(() => {
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                      const result = app.analysisResultJson as any;
-                      return (
-                        <>
-                          {result.status && (
-                             <div className="mb-2">
-                                <span className={`px-3 py-1 text-sm font-bold rounded-full ${
-                                    result.status === "QUALIFIED" ? "bg-green-100 text-green-700" :
-                                    result.status === "UNQUALIFIED" ? "bg-red-100 text-red-700" :
-                                    "bg-yellow-100 text-yellow-700"
-                                }`}>
-                                    {result.status}
-                                </span>
-                             </div>
-                          )}
+                    {analysisData.status && (
+                       <div className="mb-2">
+                          <span className={`px-3 py-1 text-sm font-bold rounded-full ${
+                              analysisData.status === "QUALIFIED" ? "bg-green-100 text-green-700" :
+                              analysisData.status === "UNQUALIFIED" ? "bg-red-100 text-red-700" :
+                              "bg-yellow-100 text-yellow-700"
+                          }`}>
+                              {analysisData.status}
+                          </span>
+                       </div>
+                    )}
 
-                          {result.title && (
-                            <div>
-                              <h3 className="text-lg font-semibold text-slate-900">
-                                {result.title}
-                              </h3>
-                              {result.description && (
-                                <p className="text-slate-600 mt-2">
-                                  {result.description}
-                                </p>
-                              )}
-                            </div>
-                          )}
+                    {analysisData.title && (
+                      <div>
+                        <h3 className="text-lg font-semibold text-slate-900">
+                          {analysisData.title}
+                        </h3>
+                        {analysisData.description && (
+                          <p className="text-slate-600 mt-2">
+                            {analysisData.description}
+                          </p>
+                        )}
+                      </div>
+                    )}
 
-                          {/* Overall Analysis */}
-                          {result.overallAnalysis && (
-                            <div className="mt-4">
-                              <h4 className="text-sm font-semibold text-slate-700 mb-2">
-                                Overall Assessment
-                              </h4>
-                              <p className="text-slate-600 leading-relaxed">
-                                {result.overallAnalysis}
-                              </p>
-                            </div>
-                          )}
+                    {/* Overall Analysis */}
+                    {analysisData.overallAnalysis && (
+                      <div className="mt-4">
+                        <h4 className="text-sm font-semibold text-slate-700 mb-2">
+                          Overall Assessment
+                        </h4>
+                        <p className="text-slate-600 leading-relaxed">
+                          {analysisData.overallAnalysis}
+                        </p>
+                      </div>
+                    )}
 
-                          {/* Mandatory Criteria */}
-                          {result.criteriaAnalysis?.mandatoryCriteria && 
-                           result.criteriaAnalysis.mandatoryCriteria.length > 0 && (
-                            <div className="mt-6">
-                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
-                                Mandatory Criteria
-                              </h4>
-                              <div className="space-y-3">
-                                {result.criteriaAnalysis.mandatoryCriteria.map(
-                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                  (criteria: any, idx: number) => (
-                                    <div
-                                      key={idx}
-                                      className={`p-4 rounded-lg border-l-4 ${
+                    {/* Mandatory Criteria */}
+                    {analysisData.criteriaAnalysis?.mandatoryCriteria && 
+                     analysisData.criteriaAnalysis.mandatoryCriteria.length > 0 && (
+                      <div className="mt-6">
+                        <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                          Mandatory Criteria
+                        </h4>
+                        <div className="space-y-3">
+                          {analysisData.criteriaAnalysis.mandatoryCriteria.map(
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            (criteria: any, idx: number) => (
+                              <div
+                                key={idx}
+                                className={`p-4 rounded-lg border-l-4 ${
+                                  criteria.matched
+                                    ? "bg-green-50 border-green-500"
+                                    : "bg-red-50 border-red-500"
+                                }`}
+                              >
+                                <div className="flex items-start justify-between">
+                                  <div className="flex-1">
+                                    <p className="font-medium text-slate-900">
+                                      {criteria.criteria}
+                                    </p>
+                                    <p className="text-sm text-slate-600 mt-1">
+                                      {criteria.evidence}
+                                    </p>
+                                  </div>
+                                  <div className="ml-4 flex items-center gap-2">
+                                    <span
+                                      className={`px-2 py-1 text-xs font-medium rounded ${
                                         criteria.matched
-                                          ? "bg-green-50 border-green-500"
-                                          : "bg-red-50 border-red-500"
+                                          ? "bg-green-100 text-green-700"
+                                          : "bg-red-100 text-red-700"
                                       }`}
                                     >
-                                      <div className="flex items-start justify-between">
-                                        <div className="flex-1">
-                                          <p className="font-medium text-slate-900">
-                                            {criteria.criteria}
-                                          </p>
-                                          <p className="text-sm text-slate-600 mt-1">
-                                            {criteria.evidence}
-                                          </p>
-                                        </div>
-                                        <div className="ml-4 flex items-center gap-2">
-                                          <span
-                                            className={`px-2 py-1 text-xs font-medium rounded ${
-                                              criteria.matched
-                                                ? "bg-green-100 text-green-700"
-                                                : "bg-red-100 text-red-700"
-                                            }`}
-                                          >
-                                            {criteria.matched ? "✓ Met" : "✗ Not Met"}
-                                          </span>
-                                          {criteria.confidence !== undefined && (
-                                            <span className="text-xs text-slate-500">
-                                              {Math.round(criteria.confidence * 100)}%
-                                            </span>
-                                          )}
-                                        </div>
-                                      </div>
+                                      {criteria.matched ? "✓ Met" : "✗ Not Met"}
+                                    </span>
+                                    {criteria.confidence !== undefined && (
+                                      <span className="text-xs text-slate-500">
+                                        {Math.round(criteria.confidence * 100)}%
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Soft Skills */}
+                    {analysisData.criteriaAnalysis?.softSkills && 
+                     analysisData.criteriaAnalysis.softSkills.length > 0 && (
+                      <div className="mt-6">
+                        <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                          Soft Skills Assessment
+                        </h4>
+                        <div className="space-y-3">
+                          {analysisData.criteriaAnalysis.softSkills.map(
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            (skill: any, idx: number) => (
+                              <div
+                                key={idx}
+                                className="p-4 bg-slate-50 rounded-lg"
+                              >
+                                <div className="flex items-start justify-between">
+                                  <div className="flex-1">
+                                    <p className="font-medium text-slate-900">
+                                      {skill.skill}
+                                    </p>
+                                    <p className="text-sm text-slate-600 mt-1">
+                                      {skill.evidence}
+                                    </p>
+                                  </div>
+                                  <div className="ml-4">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-lg font-bold text-slate-900">
+                                        {skill.score}
+                                      </span>
+                                      <span className="text-sm text-slate-500">
+                                        / 100
+                                      </span>
                                     </div>
-                                  )
-                                )}
+                                  </div>
+                                </div>
                               </div>
-                            </div>
+                            )
                           )}
+                        </div>
+                      </div>
+                    )}
 
-                          {/* Soft Skills */}
-                          {result.criteriaAnalysis?.softSkills && 
-                           result.criteriaAnalysis.softSkills.length > 0 && (
-                            <div className="mt-6">
-                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
-                                Soft Skills Assessment
-                              </h4>
-                              <div className="space-y-3">
-                                {result.criteriaAnalysis.softSkills.map(
-                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                  (skill: any, idx: number) => (
-                                    <div
-                                      key={idx}
-                                      className="p-4 bg-slate-50 rounded-lg"
-                                    >
-                                      <div className="flex items-start justify-between">
-                                        <div className="flex-1">
-                                          <p className="font-medium text-slate-900">
-                                            {skill.skill}
-                                          </p>
-                                          <p className="text-sm text-slate-600 mt-1">
-                                            {skill.evidence}
-                                          </p>
-                                        </div>
-                                        <div className="ml-4">
-                                          <div className="flex items-center gap-2">
-                                            <span className="text-lg font-bold text-slate-900">
-                                              {skill.score}
-                                            </span>
-                                            <span className="text-sm text-slate-500">
-                                              / 100
-                                            </span>
-                                          </div>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  )
-                                )}
-                              </div>
-                            </div>
+                    {/* Red Flags Analysis */}
+                    {analysisData.redFlagAnalysis && analysisData.redFlagAnalysis.length > 0 && (
+                      <div className="mt-6">
+                        <h4 className="text-sm font-semibold text-slate-700 mb-3">
+                          Red Flags Analysis
+                        </h4>
+                        <div className="space-y-3">
+                          {analysisData.redFlagAnalysis.map(
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            (flag: any, idx: number) => (
+                              <RedFlagCard
+                                key={idx}
+                                trait={flag.trait}
+                                detected={flag.detected}
+                                evidence={flag.evidence}
+                                severity={flag.severity}
+                              />
+                            )
                           )}
-
-                          {/* Red Flags Analysis */}
-                          {result.redFlagAnalysis && result.redFlagAnalysis.length > 0 && (
-                            <div className="mt-6">
-                              <h4 className="text-sm font-semibold text-slate-700 mb-3">
-                                Red Flags Analysis
-                              </h4>
-                              <div className="space-y-3">
-                                {result.redFlagAnalysis.map(
-                                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                                  (flag: any, idx: number) => (
-                                    <RedFlagCard
-                                      key={idx}
-                                      trait={flag.trait}
-                                      detected={flag.detected}
-                                      evidence={flag.evidence}
-                                      severity={flag.severity}
-                                    />
-                                  )
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-
-                        </>
-                      );
-                    })()}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="prose prose-slate max-w-none">
@@ -435,19 +433,15 @@ export default async function ApplicantDetailPage({
                   <div className="space-y-3">
                     {app.attachments.map((attachment, index) => {
                       // Find AI analysis for this document if it exists
-                      const documentAnalysis = app.analysisResultJson
-                        ? (() => {
+                      const documentAnalysis = analysisData
+                        ? analysisData.documentAnalysis?.find(
                             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                            const result = app.analysisResultJson as any;
-                            return result.documentAnalysis?.find(
-                              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                              (doc: any) =>
-                                doc.documentType === attachment.requirementName ||
-                                doc.fileName === attachment.requirementName ||
-                                doc.fileName === attachment.fileName ||
-                                doc.documentIndex === index
-                            );
-                          })()
+                            (doc: any) =>
+                              doc.documentType === attachment.requirementName ||
+                              doc.fileName === attachment.requirementName ||
+                              doc.fileName === attachment.fileName ||
+                              doc.documentIndex === index
+                          )
                         : null;
 
                       return (
@@ -572,25 +566,18 @@ export default async function ApplicantDetailPage({
               </div>
 
               {/* Conclusion - Rendered last after Documents */}
-              {app.analysisResultJson && (() => {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const result = app.analysisResultJson as any;
-                if (result.conclusion) {
-                  return (
-                    <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
-                      <h4 className="text-lg font-bold text-slate-900 mb-4">
-                        Conclusion
-                      </h4>
-                      <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
-                        <p className="text-slate-700 leading-relaxed">
-                          {result.conclusion}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                }
-                return null;
-              })()}
+              {analysisData && analysisData.conclusion && (
+                <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
+                  <h4 className="text-lg font-bold text-slate-900 mb-4">
+                    Conclusion
+                  </h4>
+                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
+                    <p className="text-slate-700 leading-relaxed">
+                      {analysisData.conclusion}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
