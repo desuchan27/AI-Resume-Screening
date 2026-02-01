@@ -155,12 +155,12 @@ export function EmailManagementForm({ initialTemplates }: { initialTemplates: Te
                             <div className="flex items-center gap-3">
                                 {/* Only show active indicator if selected */}
                                 <div className={`w-1 h-8 rounded-full transition-colors ${
-                                    isSelected ? "bg-blue-500" : "bg-transparent"
+                                    isSelected ? "bg-accent" : "bg-transparent"
                                 }`} />
                                 
                                 <div>
                                     <p className={`text-sm font-medium ${
-                                        isSelected ? "text-blue-700" : "text-slate-700"
+                                        isSelected ? "text-accent font-semibold" : "text-slate-700"
                                     }`}>
                                         {label}
                                     </p>
@@ -184,14 +184,14 @@ export function EmailManagementForm({ initialTemplates }: { initialTemplates: Te
              </div>
          </div>
          
-         <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
+         <div className="border border-slate-100 rounded-xl p-4">
              <div className="flex items-start gap-3">
-                 <div className="p-2 bg-blue-100 rounded-lg text-blue-600">
+                 <div className="p-2 bg-slate-100 rounded-lg text-gray-500">
                      <Check className="w-5 h-5" />
                  </div>
                  <div>
-                     <h4 className="text-sm font-semibold text-blue-900">Pro Tip</h4>
-                     <p className="text-sm text-blue-700 mt-1 leading-relaxed">
+                     <h4 className="text-sm font-semibold">Pro Tip</h4>
+                     <p className="text-sm mt-1 leading-relaxed">
                          Customize these templates to match your brand's voice. Ensuring a personal touch can significantly improve candidate experience.
                      </p>
                  </div>
