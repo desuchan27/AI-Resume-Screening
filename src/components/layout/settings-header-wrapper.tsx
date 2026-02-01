@@ -22,6 +22,10 @@ const PAGE_CONFIG: Record<string, { title: string; description: string }> = {
     title: "Requirement Management",
     description: "Manage document requirements for job applications.",
   },
+  "/settings/email-management": {
+    title: "Email Management",
+    description: "Manage email templates and settings.",
+  },
 };
 
 export function SettingsHeaderWrapper() {

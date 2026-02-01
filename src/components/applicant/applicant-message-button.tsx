@@ -49,6 +49,25 @@ interface MessageModalProps {
   currentStatus: string;
 }
 
+// Template Helper
+// Returns null if fails, otherwise { subject, message }
+async function fetchTemplateForStatus(status: string) {
+  try {
+    const { getEmailTemplate } = await import("@/server/actions/email-templates");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await getEmailTemplate(status as any);
+    if (result.success && result.template) {
+        return {
+            subject: result.template.subject,
+            message: result.template.message
+        };
+    }
+  } catch (e) {
+      console.error("Failed to fetch template", e);
+  }
+  return null;
+}
+
 function MessageModal({
   isOpen,
   onClose,
@@ -69,9 +88,21 @@ function MessageModal({
       setSuccess(false);
       setLoading(false);
       
-      const { defaultSubject, defaultMessage } = getEmailTemplate(currentStatus, applicantName);
-      setSubject(defaultSubject);
-      setMessage(defaultMessage);
+      // Fetch dynamic template
+      const loadTemplate = async () => {
+         const tmpl = await fetchTemplateForStatus(currentStatus);
+         if (tmpl) {
+             // Replace placeholder {name} with actual name
+             setSubject(tmpl.subject.replace(/{name}/g, applicantName));
+             setMessage(tmpl.message.replace(/{name}/g, applicantName));
+         } else {
+             // Fallback if something fails or if it's PENDING (which often uses a generic blank/starter)
+             setSubject("");
+             setMessage(`Dear ${applicantName},\n\n`);
+         }
+      };
+      
+      loadTemplate();
     }
   }, [isOpen, currentStatus, applicantName]);
 
@@ -185,76 +216,4 @@ function MessageModal({
       </div>
     </div>
   );
-}
-
-// Template Helper
-function getEmailTemplate(status: string, name: string) {
-  let defaultSubject = "";
-  let defaultMessage = "";
-
-  switch (status) {
-    case "QUALIFIED":
-      defaultSubject = "Update on your Job Application - Qualified";
-      defaultMessage = `Dear ${name},
-
-We are pleased to inform you that your application has been reviewed, and you have met our initial qualifications!
-
-We would like to proceed with your application. Our team will be in touch shortly with the next steps.
-
-Best regards,
-The Recruitment Team`;
-      break;
-
-    case "UNQUALIFIED":
-      defaultSubject = "Update on your Job Application";
-      defaultMessage = `Dear ${name},
-
-Thank you for your interest in joining our team.
-
-After careful review of your application, we regret to inform you that we will not be moving forward with your candidacy at this time.
-
-We appreciate the time you took to apply and wish you the best in your job search.
-
-Sincerely,
-The Recruitment Team`;
-      break;
-
-    case "WAITLISTED":
-      defaultSubject = "Update on your Job Application - Waitlisted";
-      defaultMessage = `Dear ${name},
-
-Thank you for your application.
-
-We were impressed with your qualifications, but we are currently reviewing other candidates. We have placed your application on our waitlist and will contact you if a position becomes available that matches your skills.
-
-Thank you for your patience.
-
-Best regards,
-The Recruitment Team`;
-      break;
-      
-    case "INTERVIEW":
-      defaultSubject = "Invitation to Interview";
-      defaultMessage = `Dear ${name},
-
-We are excited to invite you to an interview!
-
-We were impressed by your application and would like to get to know you better. Please let us know your availability for the coming week.
-
-We look forward to meeting you.
-
-Best regards,
-The Recruitment Team`;
-      break;
-
-    case "PENDING":
-    default:
-      defaultSubject = "Regarding your Job Application";
-      defaultMessage = `Dear ${name},
-
-`;
-      break;
-  }
-
-  return { defaultSubject, defaultMessage };
 }
