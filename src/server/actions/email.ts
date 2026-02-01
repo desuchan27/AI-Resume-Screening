@@ -27,7 +27,7 @@ export async function sendApplicantEmail(
     }
 
     const { data, error } = await resend.emails.send({
-      from: "MJHS Recruitment <onboarding@resend.dev>",
+      from: "MJHS Recruitment <recruitment@ai-resume-screening-project.me>",
       to: [email],
       subject: subject,
       // Convert newlines to breaks for simple formatting
