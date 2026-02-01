@@ -19,6 +19,7 @@ import Separator from "@/components/layout/separator";
 import { DocumentAuthenticityBadge } from "@/components/applicant/document-authenticity-badge";
 import { RedFlagCard } from "@/components/applicant/red-flag-card";
 import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
+import { ScoreBar } from "@/components/ui/score-bar";
 
 export default async function ApplicantDetailPage({
   params,
@@ -85,6 +86,48 @@ export default async function ApplicantDetailPage({
       highSeverityFlags: highSeverityFlags,
     };
   }
+
+  // Helper to map numeric scores to color classes (red → amber → green)
+  const getScoreColor = (score: number | undefined) => {
+    if (score === undefined || score === null) return "bg-white border-slate-200";
+    if (score < 40) return "bg-red-50 border-red-300";
+    return "bg-white border-slate-200";
+  };
+
+  const getBarColor = (score: number | undefined) => {
+    if (score === undefined || score === null) return "bg-slate-400";
+    if (score < 40) return "bg-red-500";
+    if (score < 70) return "bg-amber-500";
+    return "bg-green-500";
+  };
+
+  const getDocumentCardStyles = (score: number | undefined) => {
+    if (score === undefined || score === null) {
+      return {
+        container: "border border-slate-200 bg-white",
+        iconColor: "text-slate-400",
+      };
+    }
+
+    if (score < 50) {
+      return {
+        container: "border border-red-300 bg-red-50",
+        iconColor: "text-red-500",
+      };
+    }
+
+    if (score < 70) {
+      return {
+        container: "border border-slate-200 bg-white",
+        iconColor: "text-amber-500",
+      };
+    }
+
+    return {
+      container: "border border-slate-200 bg-white",
+      iconColor: "text-green-500",
+    };
+  };
 
   return (
     <>
@@ -187,7 +230,7 @@ export default async function ApplicantDetailPage({
             <div className="lg:col-span-2 space-y-6">
               {/* Personal Information */}
               <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900 mb-4">
+                <h2 className="text-xl font-bold text-slate-900">
                   Personal Information
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -249,8 +292,8 @@ export default async function ApplicantDetailPage({
                 </div>
               </div>
               {/* AI Analysis */}
-              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900 mb-6">
+              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
+                <h2 className="text-xl font-bold text-slate-900">
                   AI Analysis
                 </h2>
                 
@@ -268,19 +311,6 @@ export default async function ApplicantDetailPage({
                 
                 {analysisData ? (
                   <div className="space-y-6">
-                    {/* Title and Status */}
-                    {analysisData.status && (
-                       <div className="mb-2">
-                          <span className={`px-3 py-1 text-sm font-bold rounded-full ${
-                              analysisData.status === "QUALIFIED" ? "bg-green-100 text-green-700" :
-                              analysisData.status === "UNQUALIFIED" ? "bg-red-100 text-red-700" :
-                              "bg-yellow-100 text-yellow-700"
-                          }`}>
-                              {analysisData.status}
-                          </span>
-                       </div>
-                    )}
-
                     {analysisData.title && (
                       <div>
                         <h3 className="text-lg font-semibold text-slate-900">
@@ -319,10 +349,10 @@ export default async function ApplicantDetailPage({
                             (criteria: any, idx: number) => (
                               <div
                                 key={idx}
-                                className={`p-4 rounded-lg border-l-4 ${
+                                className={`p-4 rounded-lg ${
                                   criteria.matched
-                                    ? "bg-green-50 border-green-500"
-                                    : "bg-red-50 border-red-500"
+                                    ? "border border-slate-200 bg-white"
+                                    : "border border-red-500 border-l-4 bg-red-50"
                                 }`}
                               >
                                 <div className="flex items-start justify-between">
@@ -338,17 +368,12 @@ export default async function ApplicantDetailPage({
                                     <span
                                       className={`px-2 py-1 text-xs font-medium rounded ${
                                         criteria.matched
-                                          ? "bg-green-100 text-green-700"
+                                          ? "border border-green-300 text-green-700 bg-white"
                                           : "bg-red-100 text-red-700"
                                       }`}
                                     >
                                       {criteria.matched ? "✓ Met" : "✗ Not Met"}
                                     </span>
-                                    {criteria.confidence !== undefined && (
-                                      <span className="text-xs text-slate-500">
-                                        {Math.round(criteria.confidence * 100)}%
-                                      </span>
-                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -371,27 +396,27 @@ export default async function ApplicantDetailPage({
                             (skill: any, idx: number) => (
                               <div
                                 key={idx}
-                                className="p-4 bg-slate-50 rounded-lg"
+                                className={`p-4 rounded-lg border ${getScoreColor(skill.score)}`}
                               >
-                                <div className="flex items-start justify-between">
-                                  <div className="flex-1">
-                                    <p className="font-medium text-slate-900">
-                                      {skill.skill}
-                                    </p>
-                                    <p className="text-sm text-slate-600 mt-1">
-                                      {skill.evidence}
-                                    </p>
-                                  </div>
-                                  <div className="ml-4">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-lg font-bold text-slate-900">
-                                        {skill.score}
+                                <div>
+                                  <p className="font-medium text-slate-900">
+                                    {skill.skill}
+                                  </p>
+                                  <p className="text-sm text-slate-600 mt-1">
+                                    {skill.evidence}
+                                  </p>
+                                </div>
+                                <div className="mt-4">
+                                  <ScoreBar
+                                    label="Score"
+                                    percent={skill.score ?? 0}
+                                    barColorClass={getBarColor(skill.score)}
+                                    badge={
+                                      <span className="text-xs font-semibold text-slate-700">
+                                        {skill.score}/100
                                       </span>
-                                      <span className="text-sm text-slate-500">
-                                        / 100
-                                      </span>
-                                    </div>
-                                  </div>
+                                    }
+                                  />
                                 </div>
                               </div>
                             )
@@ -433,8 +458,8 @@ export default async function ApplicantDetailPage({
               </div>
 
               {/* Documents */}
-              <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900 mb-4">
+              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
+                <h2 className="text-xl font-bold text-slate-900">
                   Documents
                 </h2>
                 {app.attachments && app.attachments.length > 0 ? (
@@ -452,22 +477,22 @@ export default async function ApplicantDetailPage({
                           )
                         : null;
 
+                      const authenticityScore = documentAnalysis?.authenticityScore;
+                      const cardStyles = getDocumentCardStyles(authenticityScore);
+
                       return (
                         <div
                           key={attachment.id}
-                          className="border border-slate-200 rounded-lg overflow-hidden"
+                          className={`rounded-lg overflow-hidden ${cardStyles.container}`}
                         >
                           <div className="p-4 space-y-3">
                             {/* Document Header */}
-                            <div className="flex items-center justify-between">
+                            <div className="flex items-start justify-between">
                               <div className="flex items-center gap-3 flex-1">
-                                <FileText className="w-5 h-5 text-slate-400 flex-shrink-0" />
+                                <FileText className={`w-5 h-5 ${cardStyles.iconColor} flex-shrink-0`} />
                                 <div className="flex-1">
                                   <p className="font-medium text-slate-900">
                                     {attachment.requirementName}
-                                  </p>
-                                  <p className="text-xs text-slate-500 mt-0.5">
-                                    {attachment.fileName}
                                   </p>
                                 </div>
                               </div>
@@ -579,11 +604,9 @@ export default async function ApplicantDetailPage({
                   <h4 className="text-lg font-bold text-slate-900 mb-4">
                     Conclusion
                   </h4>
-                  <div className="p-4 bg-slate-50 rounded-lg border border-slate-200">
                     <p className="text-slate-700 leading-relaxed">
                       {analysisData.conclusion}
                     </p>
-                  </div>
                 </div>
               )}
             </div>

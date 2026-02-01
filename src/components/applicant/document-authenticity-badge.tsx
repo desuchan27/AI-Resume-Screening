@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
+import { ScoreBar } from "@/components/ui/score-bar";
 
 interface DocumentAuthenticityBadgeProps {
   score: number;
@@ -20,26 +21,26 @@ export function DocumentAuthenticityBadge({
   const getScoreConfig = (score: number) => {
     if (score >= 90) {
       return {
-        color: "bg-green-100 text-green-800 border-green-300",
         label: "Excellent",
+        badgeClass: "bg-white text-green-700 border border-green-300",
         barColor: "bg-green-500",
       };
     } else if (score >= 70) {
       return {
-        color: "bg-blue-100 text-blue-800 border-blue-300",
         label: "Good",
-        barColor: "bg-blue-500",
+        badgeClass: "bg-white text-green-700 border border-green-300",
+        barColor: "bg-green-500",
       };
     } else if (score >= 50) {
       return {
-        color: "bg-yellow-100 text-yellow-800 border-yellow-300",
         label: "Questionable",
-        barColor: "bg-yellow-500",
+        badgeClass: "bg-white text-amber-700 border border-amber-300",
+        barColor: "bg-amber-500",
       };
     } else {
       return {
-        color: "bg-red-100 text-red-800 border-red-300",
         label: "Poor",
+        badgeClass: "bg-red-100 text-red-800 border border-red-200",
         barColor: "bg-red-500",
       };
     }
@@ -50,25 +51,16 @@ export function DocumentAuthenticityBadge({
   return (
     <div className="space-y-2">
       {/* Score Badge and Progress Bar */}
-      <div className="flex items-center gap-3">
-        <div className="flex-1">
-          <div className="flex items-center justify-between mb-1">
-            <span className="text-xs font-medium text-slate-600">
-              Authenticity Score
-            </span>
-            <span className={`text-xs font-semibold px-2 py-0.5 rounded border ${config.color}`}>
-              {score}/100 • {config.label}
-            </span>
-          </div>
-          {/* Progress Bar */}
-          <div className="w-full bg-slate-200 rounded-full h-2">
-            <div
-              className={`h-2 rounded-full transition-all ${config.barColor}`}
-              style={{ width: `${score}%` }}
-            />
-          </div>
-        </div>
-      </div>
+      <ScoreBar
+        label="Authenticity Score"
+        percent={score}
+        barColorClass={config.barColor}
+        badge={
+          <span className={`text-xs font-semibold px-2 py-0.5 rounded ${config.badgeClass}`}>
+            {score}/100 • {config.label}
+          </span>
+        }
+      />
 
       {/* Authenticity Issues */}
       {issues && issues.length > 0 && (
