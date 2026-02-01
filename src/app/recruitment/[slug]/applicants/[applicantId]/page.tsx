@@ -2,6 +2,7 @@ import { getApplicationById } from "@/server/application";
 import { getJobBySlug } from "@/server/job";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { ApplicantMessageButton } from "@/components/applicant/applicant-message-button";
 import {
   ChevronLeft,
   User,
@@ -172,6 +173,13 @@ export default async function ApplicantDetailPage({
                     </div>
                   </div>
                 )}
+
+                <ApplicantMessageButton
+                  applicantId={applicantId}
+                  applicantEmail={app.email}
+                  applicantName={app.name}
+                  currentStatus={app.status}
+                />
               </div>
             </div>
 
