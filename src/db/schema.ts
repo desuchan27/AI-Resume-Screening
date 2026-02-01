@@ -20,6 +20,15 @@ export const applicationStatusEnum = pgEnum("application_status", [
   "INTERVIEW", 
 ]);
 
+// --- EMAIL TEMPLATES ---
+export const emailTemplate = pgTable("email_template", {
+  id: text("id").primaryKey(),
+  status: applicationStatusEnum("status").notNull().unique(),
+  subject: text("subject").notNull(),
+  message: text("message").notNull(), 
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
 // --- AUTH TABLES ---
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -322,6 +331,7 @@ export const schema = {
   jobApplication,
   applicationAttachment,
   aiAnalysis,
+  emailTemplate,
 
   jobPostingRelations,
   jobQualificationsRelations,
