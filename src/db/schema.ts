@@ -29,6 +29,15 @@ export const emailTemplate = pgTable("email_template", {
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
+export const emailLogs = pgTable("email_logs", {
+  id: text("id").primaryKey(),
+  recipientEmail: text("recipient_email").notNull(),
+  subject: text("subject").notNull(),
+  message: text("message").notNull(), 
+  status: text("status").notNull().default("SENT"), 
+  sentAt: timestamp("sent_at").defaultNow().notNull(),
+});
+
 // --- AUTH TABLES ---
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
@@ -332,6 +341,7 @@ export const schema = {
   applicationAttachment,
   aiAnalysis,
   emailTemplate,
+  emailLogs,
 
   jobPostingRelations,
   jobQualificationsRelations,

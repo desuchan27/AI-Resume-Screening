@@ -2,11 +2,17 @@
 
 import { Resend } from "resend";
 
+import { db } from "@/db/drizzle";
+import { emailLogs } from "@/db/schema";
+import { desc, eq } from "drizzle-orm";
+import { v4 as uuidv4 } from "uuid";
+
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 interface SendEmailResponse {
   success: boolean;
   error?: string;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data?: any;
 }
 
@@ -37,9 +43,37 @@ export async function sendApplicantEmail(
       return { success: false, error: error.message };
     }
 
+    // Log the successful email
+    try {
+      await db.insert(emailLogs).values({
+        id: uuidv4(),
+        recipientEmail: email,
+        subject: subject,
+        message: message,
+        status: "SENT",
+      });
+    } catch (logError) {
+      console.error("Failed to log email to database:", logError);
+      // We don't fail the request if logging fails, but we log the error
+    }
+
     return { success: true, data };
   } catch (error) {
     console.error("Server action error:", error);
     return { success: false, error: "Failed to send email internal server error" };
   }
+}
+
+export async function getApplicantEmails(email: string) {
+    try {
+        const logs = await db.select()
+            .from(emailLogs)
+            .where(eq(emailLogs.recipientEmail, email))
+            .orderBy(desc(emailLogs.sentAt));
+        
+        return { success: true, logs };
+    } catch (error) {
+        console.error("Failed to fetch email logs:", error);
+        return { success: false, logs: [] };
+    }
 }
