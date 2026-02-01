@@ -44,7 +44,7 @@ export function ApplicantDetailsTabs({ applications, profile, emailLogs }: Appli
       {/* Content Area */}
       <div>
           {activeTab === "history" ? (
-            <div className="bg-white rounded-lg border border-slate-200 p-[2rem] animate-in fade-in duration-200">
+            <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
               <h2 className="text-xl font-bold mb-4">Application History</h2>
               <div className="text-sm text-slate-600 mb-6">
                  History of all job positions applied for by this candidate.
@@ -52,7 +52,7 @@ export function ApplicantDetailsTabs({ applications, profile, emailLogs }: Appli
               <ApplicantApplicationsTable applications={applications} />
             </div>
           ) : (
-            <div className="h-full animate-in fade-in duration-200">
+            <div className="h-full">
               <ApplicantEmailView 
                 applicantEmail={profile.email} 
                 applicantName={profile.name} 
