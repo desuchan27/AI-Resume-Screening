@@ -247,6 +247,7 @@ export function RankingTable({
       name: app.name,
       email: app.email,
       status: getCurrentStatus(app.id), // Use *current* status including unsaved checks if any, though likely user saves first
+      image: app.image, // Include image field for profile pictures
   }));
 
   // Format date
