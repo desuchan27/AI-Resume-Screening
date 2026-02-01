@@ -25,6 +25,7 @@ type InputProps = {
   className?: string;
   leftIcon?: React.ReactNode;
   autoFocus?: boolean;
+  disabled?: boolean;
 };
 
 export const Input = forwardRef<
@@ -49,6 +50,7 @@ export const Input = forwardRef<
       className = "",
       leftIcon,
       autoFocus = false,
+      disabled = false,
     },
     ref
   ) => {
@@ -59,7 +61,9 @@ export const Input = forwardRef<
       lg: "px-6 py-3 text-lg",
     };
 
-    const baseClasses = `w-full ${sizeClasses[size]} border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all`;
+    const baseClasses = `w-full ${sizeClasses[size]} border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${
+      disabled ? "bg-slate-50 text-slate-400 cursor-not-allowed" : "bg-white"
+    }`;
 
     const inputId = id || name;
 
@@ -87,6 +91,7 @@ export const Input = forwardRef<
             onBlur={onBlur}
             rows={rows}
             autoFocus={autoFocus}
+            disabled={disabled}
             className={baseClasses}
           />
         ) : type === "date" ? (
@@ -101,6 +106,7 @@ export const Input = forwardRef<
             onKeyDown={onKeyDown}
             onBlur={onBlur}
             autoFocus={autoFocus}
+            disabled={disabled}
             className={baseClasses}
           />
         ) : leftIcon ? (
@@ -119,6 +125,7 @@ export const Input = forwardRef<
               onKeyDown={onKeyDown}
               onBlur={onBlur}
               autoFocus={autoFocus}
+              disabled={disabled}
               className={`${baseClasses} pl-10`}
             />
           </div>
@@ -134,6 +141,7 @@ export const Input = forwardRef<
             onKeyDown={onKeyDown}
             onBlur={onBlur}
             autoFocus={autoFocus}
+            disabled={disabled}
             className={baseClasses}
           />
         )}

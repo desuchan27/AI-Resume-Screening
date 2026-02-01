@@ -10,6 +10,7 @@ import { ScoreCircle } from "@/components/ui/score-circle";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { updateApplicationStatus } from "@/server/application";
 import Link from "next/link";
+import Separator from "../layout/separator";
 
 
 type ApplicationRecord = {
@@ -165,7 +166,7 @@ export function ApplicantApplicationsTable({
   });
 
   return (
-    <div className="flex flex-col gap-[1.5rem]">
+    <div className="flex flex-col gap-[2rem]">
         <TableContainer>
         <div className="overflow-x-auto">
             <table className="w-full">
@@ -205,7 +206,7 @@ export function ApplicantApplicationsTable({
                     key={app.id}
                     className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem] [&>td]:align-top"
                 >
-                    <td className="w-[30%]">
+                    <td className="w-[20%]">
                     <Link 
                         href={`/recruitment/${app.jobSlug}/applicants/${app.id}`}
                         className="flex flex-col group"
@@ -269,8 +270,10 @@ export function ApplicantApplicationsTable({
         </div>
         </TableContainer>
 
+        <Separator />
+
         {/* Global Save/Cancel Buttons */}
-        <div className="flex justify-end items-center gap-4 border-t border-slate-200 pt-[1.5rem]">
+        <div className="flex justify-end items-center gap-4">
             {hasChanges && (
                 <span className="text-sm text-slate-600">
                 {Object.keys(statusChanges).length} unsaved change

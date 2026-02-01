@@ -2,8 +2,10 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { getApplicantDetails } from "@/server/applicant";
+import { getApplicantEmails } from "@/server/actions/email";
 import { ApplicantProfileCard } from "@/components/cards/applicant-profile-card";
 import { ApplicantApplicationsTable } from "@/components/tables/applicant-applications-table";
+import { ApplicantDetailsTabs } from "@/components/applicant/applicant-details-tabs";
 import Separator from "@/components/layout/separator";
 
 export default async function ApplicantDetailsPage({
@@ -21,7 +23,11 @@ export default async function ApplicantDetailsPage({
   const { email } = await params;
   const decodedEmail = decodeURIComponent(email);
 
-  const result = await getApplicantDetails(decodedEmail);
+  // Fetch applicant details and email logs in parallel
+  const [result, emailLogsResult] = await Promise.all([
+    getApplicantDetails(decodedEmail),
+    getApplicantEmails(decodedEmail)
+  ]);
 
   if (!result.success || !result.profile) {
     notFound();
@@ -44,17 +50,13 @@ export default async function ApplicantDetailsPage({
             <ApplicantProfileCard profile={profile} />
         </div>
 
-        {/* Right: Applications Table (2 cols) */}
-        <div className="lg:col-span-2 flex flex-col gap-[1.5rem]">
-           <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold mb-4">Application History</h2>
-                <div className="text-sm text-slate-600 mb-6">
-                    History of all job positions applied for by this candidate.
-                </div>
-                 <ApplicantApplicationsTable 
-                    applications={result.applications || []} 
-                />
-           </div>
+        {/* Right: Tabs (2 cols) */}
+        <div className="lg:col-span-2">
+           <ApplicantDetailsTabs 
+             applications={result.applications || []} 
+             profile={{ email: result.profile.email, name: result.profile.name }}
+             emailLogs={emailLogsResult.logs || []}
+           />
         </div>
       </div>
     </div>

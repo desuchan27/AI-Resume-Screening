@@ -1,4 +1,4 @@
-import { FileText, Users, UserCircle } from "lucide-react";
+import { FileText, Users, UserCircle, MailIcon } from "lucide-react";
 import Link from "next/link";
 import Separator from "@/components/layout/separator";
 import { auth } from "@/lib/auth";
@@ -8,28 +8,52 @@ async function SettingsPage() {
   // Check if user is SUPERADMIN
   const session = await auth.api.getSession({ headers: await headers() });
   const isSuperAdmin = session?.user?.role === "SUPERADMIN";
+
+  const pages = [
+    {
+      label: "Requirement Management",
+      description: "Manage document requirements for job applications.",
+      icon: <FileText className="w-5 h-5 text-slate-500" />,
+      href: "/settings/requirements",
+    },
+    {
+      label: "My Account",
+      description: "Manage your personal information and password.",
+      icon: <UserCircle className="w-5 h-5 text-slate-500" />,
+      href: "/settings/my-account",
+    },
+    {
+      label: "Email Management",
+      description: "Manage email templates and settings.",
+      icon: <MailIcon className="w-5 h-5 text-slate-500" />,
+      href: "/settings/email-management",
+    }
+  ]
   
 
   return (
     <>
       <Separator />
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-[1.5rem]">
-        <Link
-          href="/settings/requirements"
-          className="group flex flex-col gap-[1rem] p-6 border border-slate-200 rounded-lg hover:border-slate-300 hover:shadow-md transition-all"
-        >
-          <div className="flex items-center gap-[0.75rem]">
-            <div className="p-2 bg-slate-100 rounded-lg group-hover:bg-gray-200 transition-colors">
-              <FileText className="w-5 h-5 text-slate-500" />
+        {pages.map((page) => (
+          <Link
+            key={page.href}
+            href={page.href}
+            className="group flex flex-col gap-[1rem] p-6 border border-slate-200 rounded-lg hover:border-slate-300 hover:shadow-md transition-all"
+          >
+            <div className="flex items-center gap-[0.75rem]">
+              <div className="p-2 bg-slate-100 rounded-lg group-hover:bg-gray-200 transition-colors">
+                {page.icon}
+              </div>
+              <h3 className="text-[1.125rem] font-semibold group-hover:text-slate-700">
+                {page.label}
+              </h3>
             </div>
-            <h3 className="text-[1.125rem] font-semibold group-hover:text-slate-700">
-              Requirement Management
-            </h3>
-          </div>
-          <p className="text-[0.875rem] text-slate-600">
-            Manage document requirements for job applications.
-          </p>
-        </Link>
+            <p className="text-[0.875rem] text-slate-600">
+              {page.description}
+            </p>
+          </Link>
+        ))}
 
         {isSuperAdmin && (
           <Link
@@ -49,23 +73,6 @@ async function SettingsPage() {
             </p>
           </Link>
         )}
-
-        <Link
-          href="/settings/my-account"
-          className="group flex flex-col gap-[1rem] p-6 border border-slate-200 rounded-lg hover:border-slate-300 hover:shadow-md transition-all"
-        >
-          <div className="flex items-center gap-[0.75rem]">
-            <div className="p-2 bg-gray-100 rounded-lg group-hover:bg-gray-200 transition-colors">
-              <UserCircle className="w-5 h-5 text-gray-500" />
-            </div>
-            <h3 className="text-[1.125rem] font-semibold group-hover:text-slate-700">
-              My Account
-            </h3>
-          </div>
-          <p className="text-[0.875rem] text-slate-600">
-            Manage your personal information and password.
-          </p>
-        </Link>
       </div>
     </>
   );
