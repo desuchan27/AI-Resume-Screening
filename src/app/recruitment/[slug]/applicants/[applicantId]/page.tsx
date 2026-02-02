@@ -101,6 +101,19 @@ export default async function ApplicantDetailPage({
     return "bg-green-500";
   };
 
+  const getScoreBadgeClass = (score: number | undefined) => {
+    if (score === undefined || score === null) {
+      return "bg-white text-slate-700 border border-slate-200";
+    }
+    if (score < 40) {
+      return "bg-red-50 text-red-700 border border-red-200";
+    }
+    if (score < 70) {
+      return "bg-amber-50 text-amber-700 border border-amber-200";
+    }
+    return "bg-white text-green-700 border border-green-300";
+  };
+
   const getDocumentCardStyles = (score: number | undefined) => {
     if (score === undefined || score === null) {
       return {
@@ -412,8 +425,14 @@ export default async function ApplicantDetailPage({
                                     percent={skill.score ?? 0}
                                     barColorClass={getBarColor(skill.score)}
                                     badge={
-                                      <span className="text-xs font-semibold text-slate-700">
-                                        {skill.score}/100
+                                      <span
+                                        className={`text-xs font-semibold px-2 py-0.5 rounded ${getScoreBadgeClass(
+                                          skill.score
+                                        )}`}
+                                      >
+                                        {skill.score !== undefined && skill.score !== null
+                                          ? `${skill.score}/100`
+                                          : "N/A"}
                                       </span>
                                     }
                                   />
@@ -489,7 +508,7 @@ export default async function ApplicantDetailPage({
                             {/* Document Header */}
                             <div className="flex items-start justify-between">
                               <div className="flex items-center gap-3 flex-1">
-                                <FileText className={`w-5 h-5 ${cardStyles.iconColor} flex-shrink-0`} />
+                                <FileText className="w-5 h-5 text-slate-900 flex-shrink-0" />
                                 <div className="flex-1">
                                   <p className="font-medium text-slate-900">
                                     {attachment.requirementName}

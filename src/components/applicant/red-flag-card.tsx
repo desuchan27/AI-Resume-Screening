@@ -17,9 +17,8 @@ export function RedFlagCard({
   const getSeverityConfig = () => {
     if (!detected) {
       return {
-        bgColor: "bg-slate-50",
-        borderColor: "border-slate-200",
-        badgeColor: "bg-slate-100 text-slate-800",
+        containerClass: "bg-white border border-slate-200",
+        badgeClass: "bg-white text-slate-700 border border-slate-300",
         icon: <CheckCircle className="w-5 h-5 text-green-600" />,
         severityLabel: "Not Detected",
       };
@@ -28,33 +27,29 @@ export function RedFlagCard({
     switch (severity) {
       case "HIGH":
         return {
-          bgColor: "bg-red-50",
-          borderColor: "border-red-300",
-          badgeColor: "bg-red-100 text-red-800",
+          containerClass: "bg-red-50 border border-red-300",
+          badgeClass: "bg-red-100 text-red-800",
           icon: <Flag className="w-5 h-5 text-red-600" />,
           severityLabel: "HIGH",
         };
       case "MEDIUM":
         return {
-          bgColor: "bg-white",
-          borderColor: "border-amber-300",
-          badgeColor: "bg-white text-amber-800 border border-amber-300",
+          containerClass: "bg-white border border-amber-300",
+          badgeClass: "bg-white text-amber-800 border border-amber-300",
           icon: <AlertCircle className="w-5 h-5 text-amber-600" />,
           severityLabel: "MEDIUM",
         };
       case "LOW":
         return {
-          bgColor: "bg-white",
-          borderColor: "border-amber-200",
-          badgeColor: "bg-white text-amber-700 border border-amber-300",
+          containerClass: "bg-white border border-amber-200",
+          badgeClass: "bg-white text-amber-700 border border-amber-300",
           icon: <AlertCircle className="w-5 h-5 text-amber-500" />,
           severityLabel: "LOW",
         };
       default:
         return {
-          bgColor: "bg-slate-50",
-          borderColor: "border-slate-300",
-          badgeColor: "bg-slate-100 text-slate-800",
+          containerClass: "bg-slate-50 border border-slate-300",
+          badgeClass: "bg-slate-100 text-slate-800",
           icon: <AlertCircle className="w-5 h-5 text-slate-600" />,
           severityLabel: severity,
         };
@@ -64,9 +59,7 @@ export function RedFlagCard({
   const config = getSeverityConfig();
 
   return (
-    <div
-      className={`p-4 rounded-lg border-l-4 ${config.bgColor} ${config.borderColor}`}
-    >
+    <div className={`p-4 rounded-lg ${config.containerClass}`}>
       <div className="flex items-start gap-3">
         {/* Icon */}
         <div className="flex-shrink-0 mt-0.5">{config.icon}</div>
@@ -78,7 +71,7 @@ export function RedFlagCard({
               {trait}
             </h4>
             <span
-              className={`flex-shrink-0 px-2 py-1 text-xs font-semibold rounded ${config.badgeColor}`}
+              className={`flex-shrink-0 px-2 py-1 text-xs font-semibold rounded ${config.badgeClass}`}
             >
               {config.severityLabel}
             </span>

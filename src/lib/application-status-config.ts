@@ -33,7 +33,6 @@ export const APPLICATION_STATUS_CONFIG = {
     bgColor: "bg-green-500",
     textColor: "text-green-700",
     bgLight: "bg-green-50",
-    borderColor: "border-green-500",
   },
   INTERVIEW: {
     label: "Interview",
