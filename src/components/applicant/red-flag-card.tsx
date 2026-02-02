@@ -1,4 +1,4 @@
-import { AlertCircle, CheckCircle, XCircle } from "lucide-react";
+import { AlertCircle, CheckCircle, Flag } from "lucide-react";
 
 interface RedFlagCardProps {
   trait: string;
@@ -17,9 +17,9 @@ export function RedFlagCard({
   const getSeverityConfig = () => {
     if (!detected) {
       return {
-        bgColor: "bg-green-50",
-        borderColor: "border-green-200",
-        badgeColor: "bg-green-100 text-green-800",
+        bgColor: "bg-slate-50",
+        borderColor: "border-slate-200",
+        badgeColor: "bg-slate-100 text-slate-800",
         icon: <CheckCircle className="w-5 h-5 text-green-600" />,
         severityLabel: "Not Detected",
       };
@@ -31,23 +31,23 @@ export function RedFlagCard({
           bgColor: "bg-red-50",
           borderColor: "border-red-300",
           badgeColor: "bg-red-100 text-red-800",
-          icon: <XCircle className="w-5 h-5 text-red-600" />,
+          icon: <Flag className="w-5 h-5 text-red-600" />,
           severityLabel: "HIGH",
         };
       case "MEDIUM":
         return {
-          bgColor: "bg-yellow-50",
-          borderColor: "border-yellow-300",
-          badgeColor: "bg-yellow-100 text-yellow-800",
-          icon: <AlertCircle className="w-5 h-5 text-yellow-600" />,
+          bgColor: "bg-white",
+          borderColor: "border-amber-300",
+          badgeColor: "bg-white text-amber-800 border border-amber-300",
+          icon: <AlertCircle className="w-5 h-5 text-amber-600" />,
           severityLabel: "MEDIUM",
         };
       case "LOW":
         return {
-          bgColor: "bg-blue-50",
-          borderColor: "border-blue-300",
-          badgeColor: "bg-blue-100 text-blue-800",
-          icon: <AlertCircle className="w-5 h-5 text-blue-600" />,
+          bgColor: "bg-white",
+          borderColor: "border-amber-200",
+          badgeColor: "bg-white text-amber-700 border border-amber-300",
+          icon: <AlertCircle className="w-5 h-5 text-amber-500" />,
           severityLabel: "LOW",
         };
       default:
