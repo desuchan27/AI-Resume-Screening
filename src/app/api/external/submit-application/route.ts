@@ -154,33 +154,45 @@ export async function POST(req: NextRequest) {
 
             // Construct Applicant Data for AI
             const documents = [];
-            // We need to fetch/extract text from the *newly submitted* documents?
-            // Yes, user just uploaded them. 
-            // To make this fast, we might skip full extraction of all docs if slow, BUT user wants analysis.
-            // Let's iterate through the submitted requirements.
             
             if (step1.requirements) {
+                  // Group files by requirement to handle multiple files per requirement
+                  const filesByRequirement = new Map<string, string[]>();
+                  
                   for (const [reqId, value] of Object.entries(step1.requirements)) {
-                      // Fetch Requirement Name from DB to ensure AI understands what this doc is
+                      const urls = Array.isArray(value) ? value : [value];
+                      const validUrls = urls.filter(url => typeof url === 'string' && url);
+                      if (validUrls.length > 0) {
+                          filesByRequirement.set(reqId, validUrls);
+                      }
+                  }
+                  
+                  for (const [reqId, urls] of filesByRequirement.entries()) {
+                      // Fetch Requirement Name from DB
                       const reqDef = await db.query.jobRequirement.findFirst({
                           where: (jr, { eq }) => eq(jr.id, reqId),
                       });
                       const reqName = reqDef ? reqDef.name : "Document";
 
-                      const urls = Array.isArray(value) ? value : [value];
                       for (const url of urls) {
-                          if (typeof url !== 'string' || !url) continue;
-                          
                           // EXTRACT TEXT
-                          // Use Requirement Name as filename so AI knows "This is the Resume"
-                          const fileName = reqName; 
+                          // Use same naming logic as re-analysis for consistency
+                          let fileName;
+                          if (urls.length > 1) {
+                              // Multiple files for same requirement - use requirement name + file identifier
+                              const fileId = url.split('/').pop() || "file";
+                              fileName = `${reqName} - ${fileId}`;
+                          } else {
+                              // Single file - use just requirement name
+                              fileName = reqName;
+                          }
                           
                           // Use the new unified extractor that handles Content-Type detection
                           const { extractTextFromURL } = await import("@/lib/gemini");
                           const text = await extractTextFromURL(url);
                           
                           if (text) {
-                              documents.push({ fileName, text });
+                              documents.push({ fileName, text, fileUrl: url });
                           } else {
                               console.warn(`[API] Failed to extract text from ${fileName} (${url})`);
                           }
@@ -192,6 +204,7 @@ export async function POST(req: NextRequest) {
             const processedPreferences = [];
             const processedReferences = [];
             const expectedDocuments = [];
+            const documentRequirements: { name: string; isMandatory: boolean }[] = []; // NEW: Track mandatory status
 
             for (const pref of preferences) {
                  const reqDef = await db.query.jobRequirement.findFirst({
@@ -199,6 +212,10 @@ export async function POST(req: NextRequest) {
                  });
                  if (reqDef) {
                      expectedDocuments.push(reqDef.name);
+                     documentRequirements.push({
+                         name: reqDef.name,
+                         isMandatory: reqDef.isMandatory || false
+                     });
                      if ((pref.mustHave && pref.mustHave.length > 0) || (pref.mustAvoid && pref.mustAvoid.length > 0)) {
                         processedPreferences.push({
                             requirementName: reqDef.name,
@@ -231,6 +248,7 @@ export async function POST(req: NextRequest) {
                 softSkills: skills.map(s => s.skill),
                 redFlags: redFlags.map(r => r.trait), // NEW: Pass red flags
                 expectedDocuments,
+                documentRequirements, // NEW: Pass document requirements with mandatory status
                 applicantData: {
                     personalInfo: {
                         firstName: step2.firstName,
@@ -245,6 +263,7 @@ export async function POST(req: NextRequest) {
                     },
                     documents
                 },
+                applicantPhotoUrl: step1.applicantImage || undefined, // Pass applicant photo for identity verification
                 jobRequirementPreferences: processedPreferences,
                 referenceFileContexts: processedReferences
             });

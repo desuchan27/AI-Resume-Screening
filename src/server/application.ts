@@ -285,6 +285,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
     const processedPreferences: any[] = [];
     const processedReferences: any[] = [];
     const expectedDocuments: string[] = [];
+    const documentRequirements: { name: string; isMandatory: boolean }[] = []; // NEW: Track mandatory status
 
     const { 
         analyzeApplication 
@@ -301,6 +302,10 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
 
         if (reqDef) {
             expectedDocuments.push(reqDef.name);
+            documentRequirements.push({
+                name: reqDef.name,
+                isMandatory: reqDef.isMandatory || false
+            });
             if ((pref.mustHave && pref.mustHave.length > 0) || (pref.mustAvoid && pref.mustAvoid.length > 0)) {
                processedPreferences.push({
                    requirementName: reqDef.name,
@@ -355,13 +360,33 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
 
     const applicantDocuments: { fileName: string; text: string; fileUrl: string }[] = [];
 
+    // Group attachments by requirement to handle multiple files per requirement
+    const attachmentsByRequirement = new Map<string, typeof attachments>();
+    
+    for (const att of attachments) {
+        const reqId = att.reqId || 'no-requirement';
+        if (!attachmentsByRequirement.has(reqId)) {
+            attachmentsByRequirement.set(reqId, []);
+        }
+        attachmentsByRequirement.get(reqId)!.push(att);
+    }
+
     for (const att of attachments) {
          // Determine name: use fileName or Requirement Name
-         // Let's try to get requirement name if possible for better context
+         // For multiple files in same requirement, include original fileName as suffix
          let docLabel = att.fileName || "Document";
          if (att.reqId) {
              const jr = await db.query.jobRequirement.findFirst({ where: (r, { eq }) => eq(r.id, att.reqId!) });
-             if (jr) docLabel = jr.name; // Use requirement name (e.g. "Resume") as label
+             if (jr) {
+                 const filesInSameReq = attachmentsByRequirement.get(att.reqId) || [];
+                 if (filesInSameReq.length > 1 && att.fileName) {
+                     // Multiple files for same requirement - use requirement name + original filename
+                     docLabel = `${jr.name} - ${att.fileName}`;
+                 } else {
+                     // Single file - use requirement name only
+                     docLabel = jr.name;
+                 }
+             }
          }
 
          let text = "";
@@ -389,6 +414,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
         softSkills: jobSkills.map(s => s.skill),
         redFlags: jobRedFlags.map(r => r.trait), // NEW: Pass red flags
         expectedDocuments,
+        documentRequirements, // NEW: Pass document requirements with mandatory status
         applicantData: {
             personalInfo: {
                 firstName: app.firstName,
