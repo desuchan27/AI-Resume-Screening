@@ -91,6 +91,10 @@ export async function analyzeApplication(params: {
   softSkills: string[];
   redFlags?: string[]; // NEW: Red flag traits to detect
   expectedDocuments: string[];
+  documentRequirements?: { // NEW: Document requirements with mandatory status
+    name: string;
+    isMandatory: boolean;
+  }[];
   applicantData: {
     personalInfo: any;
     documents: { text: string; fileName: string; fileUrl?: string }[];
@@ -142,9 +146,11 @@ RED FLAGS TO DETECT (Negative indicators that should disqualify or heavily penal
 ${redFlagsText}
 
 EXPECTED DOCUMENTS FOR THIS JOB:
-${params.expectedDocuments.length > 0 
-  ? params.expectedDocuments.map((doc, i) => `${i + 1}. "${doc}"`).join("\n")
-  : "No specific document requirements defined."}
+${params.documentRequirements && params.documentRequirements.length > 0
+  ? params.documentRequirements.map((doc, i) => `${i + 1}. "${doc.name}"${doc.isMandatory ? ' (MANDATORY)' : ' (OPTIONAL - Bonus points only)'}`).join("\n")
+  : params.expectedDocuments.length > 0 
+    ? params.expectedDocuments.map((doc, i) => `${i + 1}. "${doc}" (Status unknown)`).join("\n")
+    : "No specific document requirements defined."}
 
 JOB REQUIREMENT PREFERENCES (Strict Guidelines - MUST BE ENFORCED):
 ${preferencesText}
@@ -160,8 +166,16 @@ ${JSON.stringify(params.applicantData.screeningAnswers, null, 2)}
 
 SUBMITTED DOCUMENTS:
 ${params.applicantData.documents.length > 0 
-  ? params.applicantData.documents.map(d => `--- DOCUMENT LABEL: "${d.fileName}" ---\n${d.text}\n--- END OF DOCUMENT ---`).join("\n\n")
+  ? params.applicantData.documents.map((d, index) => `--- DOCUMENT LABEL: "${d.fileName}" (Document #${index + 1}) ---\n${d.text}\n--- END OF DOCUMENT ---`).join("\n\n")
   : "No documents were uploaded by the applicant."}
+
+ANALYSIS INSTRUCTIONS FOR MULTIPLE DOCUMENTS:
+- Each document should be analyzed individually and thoroughly
+- If multiple documents have similar requirement names (e.g., "Certificate of Trainings - File1.pdf", "Certificate of Trainings - File2.pdf"), analyze each one separately
+- Look for specific content differences between documents (different certificate types, names, dates, etc.)
+- Use the exact document labels provided above in your documentAnalysis array
+- Do NOT duplicate analysis between different documents - each should have unique findings
+- Pay special attention to document-specific details like names, dates, certificate types, and authenticity markers
 
 Analyze this application and return ONLY a valid JSON object with this exact structure:
 
@@ -221,14 +235,37 @@ CRITICAL DOCUMENT AUTHENTICITY VALIDATION RULES:
   * 30-49: Poor quality, likely fake, missing critical official elements
   * 0-29: Obviously fake (e.g., plain text claiming to be official ID, no formatting, no official markers)
 
+CRITICAL: Philippine PRC Professional IDs are government-issued cards with specific features. If you see:
+- "Professional Regulation Commission" header with government logos
+- Professional photograph of the license holder
+- Structured data fields (Last Name, First Name, Registration No., etc.)
+- Professional designation in red banner (e.g., "NURSE")
+- Barcode and security features
+This is likely a LEGITIMATE government document and should score 85-100, NOT be flagged as fake.
+
 - **Authenticity Issues to Detect**:
-  * Plain text documents claiming to be official IDs, licenses, or certificates
+  * Plain text documents claiming to be official IDs, licenses, or certificates (text-only files without images)
   * Missing official headers, letterheads, or logos
   * Lack of signatures, stamps, or official seals
   * Unprofessional formatting or layout
   * Inconsistent fonts or styling suggesting manual creation
   * Missing document numbers, dates, or other official identifiers
   * Content that doesn't match the document type (e.g., "PRC ID" that's just typed text)
+
+- **Philippine PRC ID Authenticity Markers** (IMPORTANT - Look for these specific features):
+  * Official "Professional Regulation Commission" header
+  * Government coat of arms and PRC logo
+  * Professional photograph of the license holder
+  * Structured data fields: Last Name, First Name, Middle Name, Registration No., Registration Date, Valid Until
+  * Professional designation (e.g., "NURSE", "ENGINEER", etc.) in red banner
+  * Barcode at the bottom
+  * Security background pattern
+  * If document contains these elements, it is likely AUTHENTIC, not fake
+
+- **Legitimate Document Recognition**:
+  * If you see a scanned image of an official government ID with photo, logos, proper formatting, and security features, rate it HIGH (80-100)
+  * Only rate documents as fake/low authenticity (0-50) if they are clearly text-only files or missing ALL official markers
+  * Be especially careful with Philippine government documents - they have specific formatting that should be recognized as authentic
 
 - **Reference File Comparison**: If reference files are provided, compare submitted documents against them for:
   * Similar formatting and structure
@@ -267,15 +304,16 @@ RECOMMENDATION GUIDELINES (HR makes final decision):
 - Status is your RECOMMENDATION based on the analysis below
 - "QUALIFIED" recommendation when:
   * ALL mandatory criteria matched with strong evidence (confidence ≥ 0.8)
-  * ALL expected documents submitted and match their types
+  * ALL MANDATORY documents submitted and match their types
   * ALL documents have authenticityScore ≥ 70
   * NO "Must Avoid" items present
   * NO HIGH severity red flags detected
   * NO critical authenticity issues
+  * (Optional documents missing is OK - they are bonus only)
 
 - "UNQUALIFIED" recommendation when ANY of:
   * Any mandatory criteria not matched
-  * Critical expected documents missing
+  * Critical MANDATORY documents missing
   * ANY document has authenticityScore < 50 (likely fake)
   * "Must Avoid" items found
   * HIGH severity red flags detected
@@ -299,9 +337,16 @@ Calculate score as weighted average:
 - Mandatory Criteria Match: 35% (0 if any unmatched)
 - Document Authenticity: 25% (average of all document authenticityScores)
 - Soft Skills: 15%
-- Document Completeness: 15% (all expected docs submitted)
+- Mandatory Document Completeness: 15% (only mandatory docs count, optional docs are bonus)
 - Preferences Compliance: 10% (Must Have present, Must Avoid absent)
 - Red Flags: -5 to -30 points depending on severity
+- Optional Document Bonus: +0 to +10 points for high-quality optional documents
+
+IMPORTANT DOCUMENT SCORING RULES:
+- Missing MANDATORY documents: Heavily penalize the score
+- Missing OPTIONAL documents: No penalty (they are bonus only)
+- High-quality OPTIONAL documents: Award bonus points (up to +10)
+- Only count mandatory documents for "Document Completeness" percentage
 
 Final Score Ranges:
 - 0-35: Poor Match - Critical failures in requirements or authenticity

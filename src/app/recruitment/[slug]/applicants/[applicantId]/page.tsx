@@ -10,6 +10,8 @@ import {
   Phone,
   Calendar,
   FileText,
+  CheckCircle,
+  X,
 } from "lucide-react";
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
 import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
@@ -18,6 +20,7 @@ import { ScoreCircle } from "@/components/ui/score-circle";
 import Separator from "@/components/layout/separator";
 import { DocumentAuthenticityBadge } from "@/components/applicant/document-authenticity-badge";
 import { RedFlagCard } from "@/components/applicant/red-flag-card";
+import { AnalysisBadge } from "@/components/ui/analysis-badge";
 import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
 import { ScoreBar } from "@/components/ui/score-bar";
 
@@ -365,15 +368,15 @@ export default async function ApplicantDetailPage({
                                     </p>
                                   </div>
                                   <div className="ml-4 flex items-center gap-2">
-                                    <span
-                                      className={`px-2 py-1 text-xs font-medium rounded ${
-                                        criteria.matched
-                                          ? "border border-green-300 text-green-700 bg-white"
-                                          : "bg-red-100 text-red-700"
-                                      }`}
-                                    >
-                                      {criteria.matched ? "✓ Met" : "✗ Not Met"}
-                                    </span>
+                                    <AnalysisBadge
+                                      variant={criteria.matched ? "success" : "error"}
+                                      text={criteria.matched ? "Met" : "Not Met"}
+                                    />
+                                    {criteria.matched ? (
+                                      <CheckCircle className="w-5 h-5 text-green-600" />
+                                    ) : (
+                                      <X className="w-5 h-5 text-red-600" />
+                                    )}
                                   </div>
                                 </div>
                               </div>
@@ -466,14 +469,33 @@ export default async function ApplicantDetailPage({
                   <div className="space-y-3">
                     {app.attachments.map((attachment, index) => {
                       // Find AI analysis for this document if it exists
+                      // The AI analysis fileName format: "RequirementName - OriginalFileName" for multiple files
+                      // or just "RequirementName" for single files
                       const documentAnalysis = analysisData
                         ? analysisData.documentAnalysis?.find(
                             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                            (doc: any) =>
-                              doc.documentType === attachment.requirementName ||
-                              doc.fileName === attachment.requirementName ||
-                              doc.fileName === attachment.fileName ||
-                              doc.documentIndex === index
+                            (doc: any) => {
+                              // For multiple files: AI analysis uses format "Requirement - FileName"
+                              if (attachment.fileName && attachment.requirementName) {
+                                const expectedName = `${attachment.requirementName} - ${attachment.fileName}`;
+                                if (doc.fileName === expectedName) {
+                                  return true;
+                                }
+                              }
+                              
+                              // For single files: AI analysis uses just the requirement name
+                              if (doc.fileName === attachment.requirementName) {
+                                return true;
+                              }
+                              
+                              // Fallback: check if the document filename ends with our attachment filename
+                              if (attachment.fileName && doc.fileName && 
+                                  doc.fileName.endsWith(attachment.fileName)) {
+                                return true;
+                              }
+                              
+                              return false;
+                            }
                           )
                         : null;
 
@@ -489,10 +511,19 @@ export default async function ApplicantDetailPage({
                             {/* Document Header */}
                             <div className="flex items-start justify-between">
                               <div className="flex items-center gap-3 flex-1">
-                                <FileText className={`w-5 h-5 ${cardStyles.iconColor} flex-shrink-0`} />
+                                <FileText className="w-5 h-5 text-gray-600 flex-shrink-0" />
                                 <div className="flex-1">
                                   <p className="font-medium text-slate-900">
+                                    {/* Show clean requirement name, with file number for multiple files */}
                                     {attachment.requirementName}
+                                    {app.attachments.filter(att => att.requirementName === attachment.requirementName).length > 1 && (
+                                      <span className="text-sm text-slate-500 ml-1">
+                                        (File {app.attachments.filter(att => 
+                                          att.requirementName === attachment.requirementName &&
+                                          app.attachments.indexOf(att) <= app.attachments.indexOf(attachment)
+                                        ).length})
+                                      </span>
+                                    )}
                                   </p>
                                 </div>
                               </div>
