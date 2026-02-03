@@ -10,6 +10,8 @@ import {
   Phone,
   Calendar,
   FileText,
+  CheckCircle,
+  X,
 } from "lucide-react";
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
 import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
@@ -18,6 +20,7 @@ import { ScoreCircle } from "@/components/ui/score-circle";
 import Separator from "@/components/layout/separator";
 import { DocumentAuthenticityBadge } from "@/components/applicant/document-authenticity-badge";
 import { RedFlagCard } from "@/components/applicant/red-flag-card";
+import { AnalysisBadge } from "@/components/ui/analysis-badge";
 import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
 import { ScoreBar } from "@/components/ui/score-bar";
 
@@ -365,15 +368,15 @@ export default async function ApplicantDetailPage({
                                     </p>
                                   </div>
                                   <div className="ml-4 flex items-center gap-2">
-                                    <span
-                                      className={`px-2 py-1 text-xs font-medium rounded ${
-                                        criteria.matched
-                                          ? "border border-green-300 text-green-700 bg-white"
-                                          : "bg-red-100 text-red-700"
-                                      }`}
-                                    >
-                                      {criteria.matched ? "✓ Met" : "✗ Not Met"}
-                                    </span>
+                                    <AnalysisBadge
+                                      variant={criteria.matched ? "success" : "error"}
+                                      text={criteria.matched ? "Met" : "Not Met"}
+                                    />
+                                    {criteria.matched ? (
+                                      <CheckCircle className="w-5 h-5 text-green-600" />
+                                    ) : (
+                                      <X className="w-5 h-5 text-red-600" />
+                                    )}
                                   </div>
                                 </div>
                               </div>

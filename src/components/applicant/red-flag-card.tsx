@@ -1,4 +1,5 @@
-import { AlertCircle, CheckCircle, Flag } from "lucide-react";
+import { CheckCircle, X } from "lucide-react";
+import { AnalysisBadge } from "@/components/ui/analysis-badge";
 
 interface RedFlagCardProps {
   trait: string;
@@ -13,77 +14,45 @@ export function RedFlagCard({
   evidence,
   severity,
 }: RedFlagCardProps) {
-  // Determine styling based on severity and detection
-  const getSeverityConfig = () => {
+  // Use consistent styling like mandatory criteria
+  const getConfig = () => {
     if (!detected) {
       return {
-        bgColor: "bg-slate-50",
-        borderColor: "border-slate-200",
-        badgeColor: "bg-slate-100 text-slate-800",
+        containerClass: "border border-slate-200 bg-white",
         icon: <CheckCircle className="w-5 h-5 text-green-600" />,
-        severityLabel: "Not Detected",
+        badgeVariant: "success" as const,
+        badgeText: "Not Detected"
       };
     }
 
-    switch (severity) {
-      case "HIGH":
-        return {
-          bgColor: "bg-red-50",
-          borderColor: "border-red-300",
-          badgeColor: "bg-red-100 text-red-800",
-          icon: <Flag className="w-5 h-5 text-red-600" />,
-          severityLabel: "HIGH",
-        };
-      case "MEDIUM":
-        return {
-          bgColor: "bg-white",
-          borderColor: "border-amber-300",
-          badgeColor: "bg-white text-amber-800 border border-amber-300",
-          icon: <AlertCircle className="w-5 h-5 text-amber-600" />,
-          severityLabel: "MEDIUM",
-        };
-      case "LOW":
-        return {
-          bgColor: "bg-white",
-          borderColor: "border-amber-200",
-          badgeColor: "bg-white text-amber-700 border border-amber-300",
-          icon: <AlertCircle className="w-5 h-5 text-amber-500" />,
-          severityLabel: "LOW",
-        };
-      default:
-        return {
-          bgColor: "bg-slate-50",
-          borderColor: "border-slate-300",
-          badgeColor: "bg-slate-100 text-slate-800",
-          icon: <AlertCircle className="w-5 h-5 text-slate-600" />,
-          severityLabel: severity,
-        };
-    }
+    // All detected flags use red styling to indicate issues
+    return {
+      containerClass: "border border-red-500 border-l-4 bg-red-50",
+      icon: <X className="w-5 h-5 text-red-600" />,
+      badgeVariant: "error" as const,
+      badgeText: severity
+    };
   };
 
-  const config = getSeverityConfig();
+  const config = getConfig();
 
   return (
-    <div
-      className={`p-4 rounded-lg border-l-4 ${config.bgColor} ${config.borderColor}`}
-    >
-      <div className="flex items-start gap-3">
-        {/* Icon */}
-        <div className="flex-shrink-0 mt-0.5">{config.icon}</div>
-
-        {/* Content */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-3 mb-2">
-            <h4 className="font-medium text-slate-900 leading-tight">
-              {trait}
-            </h4>
-            <span
-              className={`flex-shrink-0 px-2 py-1 text-xs font-semibold rounded ${config.badgeColor}`}
-            >
-              {config.severityLabel}
-            </span>
-          </div>
-          <p className="text-sm text-slate-600 leading-relaxed">{evidence}</p>
+    <div className={`p-4 rounded-lg ${config.containerClass}`}>
+      <div className="flex items-start justify-between">
+        <div className="flex-1">
+          <p className="font-medium text-slate-900">
+            {trait}
+          </p>
+          <p className="text-sm text-slate-600 mt-1">
+            {evidence}
+          </p>
+        </div>
+        <div className="ml-4 flex items-center gap-2">
+          <AnalysisBadge 
+            variant={config.badgeVariant}
+            text={config.badgeText}
+          />
+          {config.icon}
         </div>
       </div>
     </div>

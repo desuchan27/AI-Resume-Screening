@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
 import { ScoreBar } from "@/components/ui/score-bar";
+import { AnalysisBadge } from "@/components/ui/analysis-badge";
 
 interface DocumentAuthenticityBadgeProps {
   score: number;
@@ -17,30 +18,30 @@ export function DocumentAuthenticityBadge({
 }: DocumentAuthenticityBadgeProps) {
   const [showIssues, setShowIssues] = useState(false);
 
-  // Determine color and label based on score
+  // Determine color and label based on score - using unified AnalysisBadge
   const getScoreConfig = (score: number) => {
     if (score >= 90) {
       return {
         label: "Excellent",
-        badgeClass: "bg-white text-green-700 border border-green-300",
+        variant: "success" as const,
         barColor: "bg-green-500",
       };
     } else if (score >= 70) {
       return {
         label: "Good",
-        badgeClass: "bg-white text-green-700 border border-green-300",
+        variant: "success" as const,
         barColor: "bg-green-500",
       };
     } else if (score >= 50) {
       return {
         label: "Questionable",
-        badgeClass: "bg-white text-amber-700 border border-amber-300",
+        variant: "warning" as const,
         barColor: "bg-amber-500",
       };
     } else {
       return {
         label: "Poor",
-        badgeClass: "bg-red-100 text-red-800 border border-red-200",
+        variant: "error" as const,
         barColor: "bg-red-500",
       };
     }
@@ -56,9 +57,10 @@ export function DocumentAuthenticityBadge({
         percent={score}
         barColorClass={config.barColor}
         badge={
-          <span className={`text-xs font-semibold px-2 py-0.5 rounded ${config.badgeClass}`}>
-            {score}/100 • {config.label}
-          </span>
+          <AnalysisBadge
+            variant={config.variant}
+            text={`${score}/100 • ${config.label}`}
+          />
         }
       />
 
