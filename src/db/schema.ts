@@ -18,7 +18,6 @@ export const applicationStatusEnum = pgEnum("application_status", [
   "UNQUALIFIED", 
   "WAITLISTED", 
   "INTERVIEW",
-  "FAILED", // Auto-assigned when job is closed and applicant was still PENDING
 ]);
 // Note: batchStatusEnum removed - batches are only created when job is closed (purely archival)
 
