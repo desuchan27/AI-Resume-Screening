@@ -12,6 +12,7 @@ import {
   ArrowUpDown,
   ArrowUp,
   ArrowDown,
+  HistoryIcon,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -19,6 +20,7 @@ import {
   JOB_FILTER_TABS,
   JobSortOption,
 } from "@/lib/job-utils";
+import { getHistoryLink } from "@/lib/batch-utils";
 import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
@@ -177,41 +179,60 @@ export function JobListTable({ jobs }: JobListTableProps) {
               </tr>
             </thead>
             <tbody>
-              {currentJobs.map((job) => (
-                <tr
-                  key={job.id}
-                  className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem]"
-                >
-                  <td>
-                    <Link
-                      href={`/recruitment/${job.slug}`}
-                      className="font-semibold text-black hover:text-slate-700 hover:underline transition-colors cursor-pointer"
-                    >
-                      {job.title}
-                    </Link>
-                  </td>
-                  <td>{job.applicationCount}</td>
-                  <td>
-                    <StatusBadge status={getEffectiveJobStatus(job)} />
-                  </td>
-                  <td>{job.updatedBy}</td>
-                  <td className="!text-slate-500 !font-light">
-                    {formatDate(job.updatedAt)}
-                  </td>
-                  <td className="!text-slate-500 !font-light">
-                    {formatDate(job.deadline)}
-                  </td>
-                  <td>
-                    <Link
-                      href={`/recruitment/${job.slug}/details`}
-                      className="inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-slate-100 transition-colors text-slate-600 hover:text-slate-900"
-                      title="Edit job details"
-                    >
-                      <Edit2Icon className="w-4 h-4" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
+              {currentJobs.map((job) => {
+                const effectiveStatus = getEffectiveJobStatus(job);
+                // Only gray out if actually CLOSED or ARCHIVED (not DEADLINE)
+                const isClosed = effectiveStatus === "CLOSED" || effectiveStatus === "ARCHIVED";
+                
+                return (
+                  <tr
+                    key={job.id}
+                    className={`border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem] ${
+                      isClosed ? "bg-slate-100 text-slate-500" : ""
+                    }`}
+                  >
+                    <td>
+                      <Link
+                        href={`/recruitment/${job.slug}`}
+                        className={`font-semibold hover:underline transition-colors cursor-pointer ${
+                          isClosed ? "text-slate-500 hover:text-slate-700" : "text-black hover:text-slate-700"
+                        }`}
+                      >
+                        {job.title}
+                      </Link>
+                    </td>
+                    <td>{isClosed ? "-" : job.applicationCount}</td>
+                    <td>
+                      <StatusBadge status={effectiveStatus} />
+                    </td>
+                    <td>{job.updatedBy}</td>
+                    <td className="!text-slate-500 !font-light">
+                      {formatDate(job.updatedAt)}
+                    </td>
+                    <td className="!text-slate-500 !font-light">
+                      {formatDate(job.deadline)}
+                    </td>
+                    <td>
+                      <div className="flex items-center gap-1">
+                        <Link
+                          href={`/recruitment/${job.slug}/details`}
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-slate-100 transition-colors text-slate-600 hover:text-slate-900"
+                          title="Edit job details"
+                        >
+                          <Edit2Icon className="w-4 h-4" />
+                        </Link>
+                        <Link
+                          href={getHistoryLink(job.slug)}
+                          className="inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-slate-100 transition-colors text-slate-600 hover:text-slate-900"
+                          title="View history"
+                        >
+                          <HistoryIcon className="w-4 h-4" />
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
