@@ -42,6 +42,7 @@ export default async function RecruitmentLayout({
       <div className="flex flex-col gap-[3rem]">
         <JobHeaderWrapper
           jobTitle={jobTitle}
+          jobSlug={slug}
           deadlineText={deadlineText}
           pageTabs={pageTabs}
         />
