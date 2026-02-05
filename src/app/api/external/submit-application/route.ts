@@ -13,7 +13,7 @@ import {
   aiAnalysis,
   hiringBatch
 } from "@/db/schema";
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, isNull, desc } from "drizzle-orm";
 import { 
   analyzeApplication, 
   extractTextFromPDF, 
