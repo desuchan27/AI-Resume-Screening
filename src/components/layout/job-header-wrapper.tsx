@@ -10,12 +10,14 @@ type PageTab = {
 
 type JobHeaderWrapperProps = {
   jobTitle: string;
+  jobSlug: string;
   deadlineText: string;
   pageTabs: PageTab[];
 };
 
 export function JobHeaderWrapper({
   jobTitle,
+  jobSlug,
   deadlineText,
   pageTabs,
 }: JobHeaderWrapperProps) {
@@ -25,8 +27,10 @@ export function JobHeaderWrapper({
     <JobHeader
       breadcrumbItems={items}
       jobTitle={jobTitle}
+      jobSlug={jobSlug}
       deadlineText={deadlineText}
       pageTabs={pageTabs}
     />
   );
 }
+
