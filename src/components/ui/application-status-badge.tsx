@@ -14,6 +14,20 @@ export function ApplicationStatusBadge({
 }: ApplicationStatusBadgeProps) {
   const config = APPLICATION_STATUS_CONFIG[status];
 
+  const renderIcon = () => {
+    if (status === "WAITLISTED") {
+      return (
+        <div
+          className="w-2.5 h-2.5 rounded-full"
+          style={{
+            background: "linear-gradient(90deg, #22C55E 50%, #e2e8f0 50%)",
+          }}
+        />
+      );
+    }
+    return <div className={`w-2.5 h-2.5 rounded-full ${config.bgColor}`} />;
+  };
+
   if (variant === "profile") {
     const borderClass =
       "borderColor" in config ? config.borderColor : "border-slate-200";
@@ -21,7 +35,7 @@ export function ApplicationStatusBadge({
       <div
         className={`inline-flex items-center gap-2 px-3 py-1.5 bg-white border ${borderClass} rounded-lg`}
       >
-        <div className={`w-2.5 h-2.5 rounded-full ${config.bgColor}`} />
+        {renderIcon()}
         <span className="text-sm font-medium text-slate-900">
           {config.label.toUpperCase()}
         </span>
@@ -32,7 +46,7 @@ export function ApplicationStatusBadge({
   if (variant === "dot") {
     return (
       <div className="flex items-center gap-2">
-        <div className={`w-2.5 h-2.5 rounded-full ${config.bgColor}`} />
+        {renderIcon()}
         <span className="font-medium">{config.label}</span>
       </div>
     );

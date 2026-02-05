@@ -16,6 +16,10 @@ export type BatchWithCount = {
   createdAt: Date;
   applicationCount: number;
   firstApplicationDate: Date | null; // Earliest application date in batch
+  interviewCount: number;
+  qualifiedCount: number;
+  waitlistedCount: number;
+  unqualifiedCount: number;
 };
 
 /**
@@ -35,6 +39,10 @@ export async function getAllBatches(): Promise<{ success: boolean; batches?: Bat
         createdAt: hiringBatch.createdAt,
         applicationCount: sql<number>`count(${jobApplication.id})::int`,
         firstApplicationDate: min(jobApplication.createdAt),
+        interviewCount: sql<number>`count(case when ${jobApplication.status} = 'INTERVIEW' then 1 end)::int`,
+        qualifiedCount: sql<number>`count(case when ${jobApplication.status} = 'QUALIFIED' then 1 end)::int`,
+        waitlistedCount: sql<number>`count(case when ${jobApplication.status} = 'WAITLISTED' then 1 end)::int`,
+        unqualifiedCount: sql<number>`count(case when ${jobApplication.status} = 'UNQUALIFIED' then 1 end)::int`,
       })
       .from(hiringBatch)
       .leftJoin(jobApplication, eq(hiringBatch.id, jobApplication.batchId))
@@ -110,6 +118,10 @@ export async function getBatchesBySlug(slug: string): Promise<{ success: boolean
         createdAt: hiringBatch.createdAt,
         applicationCount: sql<number>`count(${jobApplication.id})::int`,
         firstApplicationDate: min(jobApplication.createdAt),
+        interviewCount: sql<number>`count(case when ${jobApplication.status} = 'INTERVIEW' then 1 end)::int`,
+        qualifiedCount: sql<number>`count(case when ${jobApplication.status} = 'QUALIFIED' then 1 end)::int`,
+        waitlistedCount: sql<number>`count(case when ${jobApplication.status} = 'WAITLISTED' then 1 end)::int`,
+        unqualifiedCount: sql<number>`count(case when ${jobApplication.status} = 'UNQUALIFIED' then 1 end)::int`,
       })
       .from(hiringBatch)
       .leftJoin(jobApplication, eq(hiringBatch.id, jobApplication.batchId))

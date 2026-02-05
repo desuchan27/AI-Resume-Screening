@@ -15,8 +15,9 @@ import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import Link from "next/link";
-import { ApplicationStatus, getStatusConfig } from "@/lib/application-status-config";
+import { ApplicationStatus } from "@/lib/application-status-config";
 import { ScoreCircle } from "@/components/ui/score-circle";
+import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
 
 // Application status options based on applicationStatusEnum
 const APPLICATION_STATUS_OPTIONS = [
@@ -142,22 +143,7 @@ export function HistoryRankingTable({
     });
   };
 
-  // Get status badge
-  const renderStatusBadge = (status: ApplicationStatus) => {
-    const config = getStatusConfig(status);
-    return (
-      <span
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-sm font-medium"
-        style={{ backgroundColor: `${config.color}15`, color: config.color }}
-      >
-        <span
-          className="w-2 h-2 rounded-full"
-          style={{ backgroundColor: config.color }}
-        />
-        {config.label}
-      </span>
-    );
-  };
+
 
   return (
     <div className="flex flex-col gap-[1.5rem]">
@@ -324,7 +310,11 @@ export function HistoryRankingTable({
                     </Link>
                   </td>
                   <td>
-                    {renderStatusBadge(app.status)}
+                    <ApplicationStatusDropdown
+                      value={app.status}
+                      onChange={() => {}}
+                      disabled={true}
+                    />
                   </td>
                 </tr>
               ))}

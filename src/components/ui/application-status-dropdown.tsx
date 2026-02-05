@@ -28,7 +28,18 @@ const statusOptions: StatusOption[] = Object.entries(
   value: key as ApplicationStatus,
   label: config.label,
   color: config.color,
-  icon: <div className={`w-2.5 h-2.5 rounded-full ${config.bgColor}`} />,
+  icon:
+    key === "WAITLISTED" ? (
+      <div
+        className="w-2.5 h-2.5 rounded-full"
+        style={{
+          background: "linear-gradient(90deg, #22C55E 50%, #e2e8f0 50%)",
+        }}
+        title="Waitlisted (Half Circle)"
+      />
+    ) : (
+      <div className={`w-2.5 h-2.5 rounded-full ${config.bgColor}`} />
+    ),
 }));
 
 export function ApplicationStatusDropdown({

@@ -374,6 +374,14 @@ export const getJobs = async () => {
             batchId: true,
           },
         },
+        batches: {
+          orderBy: (batch, { desc }) => [desc(batch.closedAt)],
+          limit: 1,
+          columns: {
+            closedAt: true,
+            jobSlugSnapshot: true,
+          }
+        },
       },
       orderBy: (jobPosting, { desc }) => [desc(jobPosting.updatedAt)],
     });
@@ -393,6 +401,8 @@ export const getJobs = async () => {
       updatedBy: job.creator
         ? `${job.creator.firstName} ${job.creator.lastName}`
         : "Unknown",
+      latestBatchClosedAt: job.batches[0]?.closedAt || null,
+      latestBatchSlug: job.batches[0]?.jobSlugSnapshot || null,
     }));
 
     return { success: true, jobs: jobsWithCount };

@@ -11,6 +11,7 @@ import { Title } from "@/components/typography/title";
 import Link from "next/link";
 import { Archive, Users } from "lucide-react";
 import { ApplicationStatus } from "@/lib/application-status-config";
+import { TableBody, TableContainer, TableHeader, TableSection } from "@/components/container/table-container";
 
 export default function BatchHistoryPage() {
   const params = useParams();
@@ -143,47 +144,47 @@ export default function BatchHistoryPage() {
 
         {/* Right: Batch List Sidebar */}
         <div className="w-80 flex-shrink-0">
-          <div className="bg-white border border-slate-200 rounded-xl p-4 sticky top-4">
-            <h3 className="font-semibold text-lg mb-4 flex items-center gap-2">
-              <Archive className="w-5 h-5 text-slate-500" />
-              Archived Batches
-            </h3>
-            <div className="flex flex-col gap-2 max-h-[600px] overflow-y-auto">
+          <TableContainer className="sticky top-4">
+            <TableHeader>
+              <h3 className="font-semibold text-[0.875rem] flex items-center gap-2">
+                Archived {batches[0]?.jobTitleSnapshot}s
+              </h3>
+            </TableHeader>
+            <TableBody className="flex-col gap-0 !p-0 max-h-[600px] overflow-y-auto">
               {batches.length === 0 ? (
-                <p className="text-sm text-slate-500 py-4 text-center">No batches found</p>
+                <TableSection className="text-sm text-slate-500 py-4 text-center">No batches found</TableSection>
               ) : (
                 batches.map((batch) => {
                   const batchClosedAtUrl = formatClosedAtForUrl(new Date(batch.closedAt));
                   return (
-                    <Link
-                      key={batch.id}
-                      href={`/history/${batch.jobSlugSnapshot}/${batchClosedAtUrl}`}
-                      className={`block p-3 rounded-lg border transition-all ${
-                        isBatchSelected(batch)
-                          ? "border-blue-500 bg-blue-50"
-                          : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="font-medium text-sm text-slate-900 truncate">
-                        {batch.jobTitleSnapshot}
-                      </div>
-                      <div className="text-xs text-slate-500 mt-1">
-                        {batch.firstApplicationDate 
-                          ? `${formatDate(new Date(batch.firstApplicationDate))} - ${formatDate(new Date(batch.closedAt))}`
-                          : formatDate(new Date(batch.closedAt))}
-                      </div>
-                      <div className="flex items-center gap-3 mt-2 text-xs text-slate-400">
-                        <span className="flex items-center gap-1">
-                          <Users className="w-3 h-3" />
-                          {batch.applicationCount} applicants
-                        </span>
-                      </div>
-                    </Link>
+                    <TableSection className={`block transition-all ${
+                          isBatchSelected(batch)
+                            ? "bg-slate-100"
+                            : "hover:bg-slate-50"
+                        }`}>
+                      <Link
+                        key={batch.id}
+                        href={`/history/${batch.jobSlugSnapshot}/${batchClosedAtUrl}`}
+                        
+                      >
+                        <div className="font-semibold text-[0.875rem] text-slate-900">
+                          {batch.firstApplicationDate
+                            ? `${formatDate(new Date(batch.firstApplicationDate))} - ${formatDate(new Date(batch.closedAt))}`
+                            : formatDate(new Date(batch.closedAt))}
+                        </div>
+                        <div className="flex items-center gap-3 mt-2 text-xs text-slate-400">
+                          <span className="flex items-center gap-1">
+                            <Users className="w-3 h-3" />
+                            {batch.applicationCount} applicants
+                          </span>
+                        </div>
+                      </Link>
+                    </TableSection>
                   );
                 })
               )}
-            </div>
-          </div>
+            </TableBody>
+          </TableContainer>
         </div>
       </div>
     </div>

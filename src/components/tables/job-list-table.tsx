@@ -30,6 +30,8 @@ type JobListTableProps = {
     Job & {
       applicationCount: number;
       updatedBy: string;
+      latestBatchClosedAt?: Date | string | null;
+      latestBatchSlug?: string | null;
     }
   >;
 };
@@ -222,7 +224,10 @@ export function JobListTable({ jobs }: JobListTableProps) {
                           <Edit2Icon className="w-4 h-4" />
                         </Link>
                         <Link
-                          href={getHistoryLink(job.slug)}
+                          href={getHistoryLink(
+                            job.latestBatchSlug || job.slug,
+                            job.latestBatchClosedAt ? new Date(job.latestBatchClosedAt) : undefined
+                          )}
                           className="inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-slate-100 transition-colors text-slate-600 hover:text-slate-900"
                           title="View history"
                         >
