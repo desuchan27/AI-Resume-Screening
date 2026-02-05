@@ -10,9 +10,10 @@ import {
   redFlagTraits,
   jobRequirementPreference,
   jobRequirementPreferenceFile,
-  aiAnalysis
+  aiAnalysis,
+  hiringBatch
 } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import { 
   analyzeApplication, 
   extractTextFromPDF, 
@@ -72,27 +73,32 @@ export async function POST(req: NextRequest) {
 
     // --- 2. DB INSERTION ---
     await db.transaction(async (tx) => {
-      // Check for existing application with same email for this job
+      // Check for existing application with same email for this job IN THE CURRENT BATCH
+      // (batchId is null = not yet archived, meaning it's part of the current open cycle)
       const [existingApplication] = await tx
         .select({ id: jobApplication.id })
         .from(jobApplication)
         .where(
           and(
             eq(jobApplication.jobPostingId, jobId),
-            eq(jobApplication.email, step2.email)
+            eq(jobApplication.email, step2.email),
+            // Only consider applications that haven't been batched yet (current cycle)
+            // This allows reapplication when job is reopened after closing
+            isNull(jobApplication.batchId)
           )
         )
         .limit(1);
 
-      // If exists, delete it (cascade will handle attachments and analysis)
+      // If exists in current batch, delete it (cascade will handle attachments and analysis)
       if (existingApplication) {
         await tx.delete(jobApplication).where(eq(jobApplication.id, existingApplication.id));
       }
 
-      // Insert Job Application
+      // Insert Job Application (batchId is null - will be assigned when job is closed)
       await tx.insert(jobApplication).values({
         id: applicationId,
         jobPostingId: jobId,
+        batchId: null, // Assigned when job is CLOSED
         status: "PENDING",
         firstName: step2.firstName,
         middleInitial: step2.middleName ? step2.middleName.charAt(0).toUpperCase() : null,
