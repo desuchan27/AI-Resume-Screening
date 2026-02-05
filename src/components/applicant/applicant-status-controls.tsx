@@ -17,17 +17,31 @@ type ApplicationStatus =
 type ApplicantStatusControlsProps = {
   applicationId: string;
   initialStatus: ApplicationStatus;
+  isArchived?: boolean;
 };
 
 export function ApplicantStatusControls({
   applicationId,
   initialStatus,
+  isArchived = false,
 }: ApplicantStatusControlsProps) {
   const router = useRouter();
   const [status, setStatus] = useState<ApplicationStatus>(initialStatus);
   const [isSaving, setIsSaving] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const hasChanges = status !== initialStatus;
+
+  // For archived applicants, restrict allowed statuses
+  // Only allow "QUALIFIED", "WAITLISTED", and their current status
+  const allowedStatuses: ApplicationStatus[] | undefined = isArchived
+    ? (["QUALIFIED", "WAITLISTED", initialStatus] as ApplicationStatus[]).filter(
+        (value, index, self) => self.indexOf(value) === index
+      )
+    : undefined;
+
+  // Rule: If archived, ONLY allow editing if the applicant is currently QUALIFIED or WAITLISTED.
+  // Unqualified (or others) should be locked in history.
+  const isLocked = isArchived && !["QUALIFIED", "WAITLISTED"].includes(initialStatus);
 
   const handleStatusChange = (newStatus: string) => {
     setStatus(newStatus as ApplicationStatus);
@@ -82,7 +96,7 @@ export function ApplicantStatusControls({
           type="button"
           variant="outlined" 
           onClick={handleReAnalyze}
-          disabled={isSaving || isAnalyzing}
+          disabled={isSaving || isAnalyzing || isArchived}
           leftIcon={<RefreshCcw className={`w-4 h-4 ${isAnalyzing ? "animate-spin" : ""}`} />}
         >
           {isAnalyzing ? "Analyzing..." : "Re-Analyze with AI"}
@@ -97,7 +111,8 @@ export function ApplicantStatusControls({
           <ApplicationStatusDropdown
             value={status}
             onChange={handleStatusChange}
-            disabled={isSaving || isAnalyzing}
+            disabled={isSaving || isAnalyzing || isLocked}
+            allowedStatuses={allowedStatuses}
           />
         </div>
 
@@ -107,7 +122,7 @@ export function ApplicantStatusControls({
             type="button"
             variant="outlined"
             onClick={handleCancel}
-            disabled={!hasChanges || isSaving || isAnalyzing}
+            disabled={!hasChanges || isSaving || isAnalyzing || isLocked}
           >
             Cancel
           </Button>
@@ -115,7 +130,7 @@ export function ApplicantStatusControls({
             type="button"
             variant="accent"
             onClick={handleSave}
-            disabled={!hasChanges || isSaving || isAnalyzing}
+            disabled={!hasChanges || isSaving || isAnalyzing || isLocked}
             isLoading={isSaving}
             rightIcon={!isSaving && <Check className="w-5 h-5" />}
           >
