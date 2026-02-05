@@ -17,8 +17,10 @@ export const applicationStatusEnum = pgEnum("application_status", [
   "QUALIFIED", 
   "UNQUALIFIED", 
   "WAITLISTED", 
-  "INTERVIEW", 
+  "INTERVIEW",
+  "FAILED", // Auto-assigned when job is closed and applicant was still PENDING
 ]);
+// Note: batchStatusEnum removed - batches are only created when job is closed (purely archival)
 
 // --- EMAIL TEMPLATES ---
 export const emailTemplate = pgTable("email_template", {
@@ -106,6 +108,22 @@ export const jobPosting = pgTable("job_posting", {
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
+export const hiringBatch = pgTable("hiring_batch", {
+  id: text("id").primaryKey(),
+  
+  // Reference to job posting (set null on delete so batch survives)
+  jobPostingId: text("job_posting_id").references(() => jobPosting.id, { onDelete: "set null" }),
+  
+  // Snapshotted fields - preserved even if job is deleted
+  jobSlugSnapshot: text("job_slug_snapshot").notNull(), // For URL routing
+  jobTitleSnapshot: text("job_title_snapshot").notNull(), 
+  jobDescriptionSnapshot: text("job_description_snapshot").notNull(),
+  
+  name: text("name").notNull(), 
+  closedAt: timestamp("closed_at").notNull(), // When the batch was created (job closed date)
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // QUALIFICATIONS: The bullet points for human-readable job qualifications
 export const jobQualifications = pgTable("job_qualifications", {
   id: text("id").primaryKey(),
@@ -185,7 +203,9 @@ export const jobRequirementPreferenceFile = pgTable("job_requirement_preference_
 // --- APPLICATION TABLES ---
 export const jobApplication = pgTable("job_application", {
   id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  batchId: text("batch_id")
+    .references(() => hiringBatch.id, { onDelete: "cascade" }),
+  jobPostingId: text("job_posting_id").references(() => jobPosting.id, { onDelete: "set null" }),
   status: applicationStatusEnum("status").default("PENDING").notNull(),
   
   // Basic Info
@@ -233,6 +253,14 @@ export const aiAnalysis = pgTable("ai_analysis", {
 
 // --- RELATIONS ---
 
+export const hiringBatchRelations = relations(hiringBatch, ({ one, many }) => ({
+  posting: one(jobPosting, {
+    fields: [hiringBatch.jobPostingId],
+    references: [jobPosting.id],
+  }),
+  applications: many(jobApplication),
+}));
+
 export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
   qualifications: many(jobQualifications),
   mandatoryCriteria: many(mandatoryCriteria),
@@ -240,6 +268,7 @@ export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
   redFlags: many(redFlagTraits),
   requirementPreferences: many(jobRequirementPreference),
   applications: many(jobApplication),
+  batches: many(hiringBatch),
   creator: one(user, {
     fields: [jobPosting.createdBy],
     references: [user.id],
@@ -295,6 +324,11 @@ export const jobRequirementPreferenceFileRelations = relations(jobRequirementPre
 
 
 export const jobApplicationRelations = relations(jobApplication, ({ one, many }) => ({
+  // This is the ONLY link you need for identity
+  batch: one(hiringBatch, {
+    fields: [jobApplication.batchId],
+    references: [hiringBatch.id],
+  }),
   posting: one(jobPosting, {
     fields: [jobApplication.jobPostingId],
     references: [jobPosting.id],
@@ -330,6 +364,7 @@ export const schema = {
   verification,
   
   jobPosting,
+  hiringBatch,
   jobQualifications,
   mandatoryCriteria,
   softSkills,
@@ -344,6 +379,7 @@ export const schema = {
   emailLogs,
 
   jobPostingRelations,
+  hiringBatchRelations,
   jobQualificationsRelations,
   mandatoryCriteriaRelations,
   softSkillsRelations,
