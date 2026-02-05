@@ -60,7 +60,42 @@ export async function getAllBatches(): Promise<{ success: boolean; batches?: Bat
 }
 
 /**
+ * Get a single batch by ID (used for unique routing)
+ */
+export async function getBatchById(id: string) {
+  try {
+    const [batch] = await db
+      .select()
+      .from(hiringBatch)
+      .where(eq(hiringBatch.id, id))
+      .limit(1);
+
+    if (!batch) {
+      return { success: false, message: "Batch not found" };
+    }
+
+    // Get applications for this batch
+    const applications = await db.query.jobApplication.findMany({
+      where: eq(jobApplication.batchId, batch.id),
+      with: {
+        aiAnalysis: true,
+      },
+      orderBy: (app, { desc }) => [desc(app.createdAt)],
+    });
+
+    return { success: true, batch, applications };
+  } catch (error) {
+    console.error("Error fetching batch:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to fetch batch",
+    };
+  }
+}
+
+/**
  * Get a single batch by slug and closedAt date
+ * @deprecated Use getBatchById instead
  */
 export async function getBatchBySlugAndDate(slug: string, closedAtStr: string) {
   try {

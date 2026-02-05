@@ -54,7 +54,6 @@ function StatusCountBadges({ batch }: { batch: BatchWithCount }) {
 
 // Separate Card Component
 function BatchHistoryCard({ batch }: { batch: BatchWithCount }) {
-  const closedAtUrl = formatClosedAtForUrl(new Date(batch.closedAt));
   
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
@@ -66,7 +65,7 @@ function BatchHistoryCard({ batch }: { batch: BatchWithCount }) {
 
   return (
     <Link
-      href={`/history/${batch.jobSlugSnapshot}/${closedAtUrl}`}
+      href={`/history/${batch.jobSlugSnapshot}/${batch.id}`}
       className="block p-5 bg-white border border-slate-200 rounded-xl hover:border-black transition-all group"
     >
       {/* Date Range & Status Tag */}

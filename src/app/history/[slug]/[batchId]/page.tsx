@@ -2,21 +2,19 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { getBatchesBySlug, getBatchBySlugAndDate, BatchWithCount } from "@/server/batch";
-import { formatClosedAtForUrl } from "@/lib/batch-utils";
+import { getBatchesBySlug, getBatchById, BatchWithCount } from "@/server/batch";
 import { HistoryRankingTable } from "@/components/tables/history-ranking-table";
-import Separator from "@/components/layout/separator";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Title } from "@/components/typography/title";
 import Link from "next/link";
-import { Archive, Users } from "lucide-react";
+import { Users } from "lucide-react";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { TableBody, TableContainer, TableHeader, TableSection } from "@/components/container/table-container";
 
 export default function BatchHistoryPage() {
   const params = useParams();
   const slug = params.slug as string;
-  const closedAt = params.closedAt as string;
+  const batchId = params.batchId as string;
 
   const [batches, setBatches] = useState<BatchWithCount[]>([]);
   const [currentBatch, setCurrentBatch] = useState<any>(null);
@@ -33,8 +31,8 @@ export default function BatchHistoryPage() {
         setBatches(batchesResult.batches);
       }
 
-      // Fetch current batch details using slug and closedAt
-      const batchResult = await getBatchBySlugAndDate(slug, closedAt);
+      // Fetch current batch details using batchId
+      const batchResult = await getBatchById(batchId);
       if (batchResult.success) {
         setCurrentBatch(batchResult.batch);
         setApplications(batchResult.applications || []);
@@ -43,7 +41,7 @@ export default function BatchHistoryPage() {
       setLoading(false);
     }
     fetchData();
-  }, [slug, closedAt]);
+  }, [slug, batchId]);
 
   // Transform applications for the table
   const tableApplications = applications.map((app, index) => ({
@@ -84,8 +82,7 @@ export default function BatchHistoryPage() {
 
   // Check if a batch is currently selected
   const isBatchSelected = (batch: BatchWithCount) => {
-    const batchClosedAtUrl = formatClosedAtForUrl(new Date(batch.closedAt));
-    return batch.jobSlugSnapshot === slug && batchClosedAtUrl === closedAt;
+    return batch.id === batchId;
   };
 
   // Get date range for subtitle
@@ -98,12 +95,12 @@ export default function BatchHistoryPage() {
       const firstDate = formatDate(sortedByDate[0].submittedAt);
       const closedDate = currentBatch?.closedAt 
         ? formatDate(new Date(currentBatch.closedAt)) 
-        : closedAt;
+        : "";
       return `${firstDate} - ${closedDate}`;
     }
     return currentBatch?.closedAt 
       ? `Closed ${formatDate(new Date(currentBatch.closedAt))}` 
-      : closedAt;
+      : "";
   };
 
   const breadcrumbItems = [
@@ -155,18 +152,18 @@ export default function BatchHistoryPage() {
                 <TableSection className="text-sm text-slate-500 py-4 text-center">No batches found</TableSection>
               ) : (
                 batches.map((batch) => {
-                  const batchClosedAtUrl = formatClosedAtForUrl(new Date(batch.closedAt));
                   return (
-                    <TableSection className={`block transition-all ${
+                    <Link
+                        key={batch.id}
+                        href={`/history/${batch.jobSlugSnapshot}/${batch.id}`}
+                        className="block"
+                      >
+                    <TableSection className={`transition-all ${
                           isBatchSelected(batch)
                             ? "bg-slate-100"
                             : "hover:bg-slate-50"
                         }`}>
-                      <Link
-                        key={batch.id}
-                        href={`/history/${batch.jobSlugSnapshot}/${batchClosedAtUrl}`}
-                        
-                      >
+                      
                         <div className="font-semibold text-[0.875rem] text-slate-900">
                           {batch.firstApplicationDate
                             ? `${formatDate(new Date(batch.firstApplicationDate))} - ${formatDate(new Date(batch.closedAt))}`
@@ -178,8 +175,8 @@ export default function BatchHistoryPage() {
                             {batch.applicationCount} applicants
                           </span>
                         </div>
-                      </Link>
                     </TableSection>
+                    </Link>
                   );
                 })
               )}

@@ -17,8 +17,7 @@ export default function JobHistoryRedirect() {
       if (result.success && result.batches && result.batches.length > 0) {
         // Batches are already sorted by closedAt desc, so first is latest
         const latestBatch = result.batches[0];
-        const closedAtUrl = formatClosedAtForUrl(new Date(latestBatch.closedAt));
-        router.replace(`/history/${slug}/${closedAtUrl}`);
+        router.replace(`/history/${slug}/${latestBatch.id}`);
       } else {
         // No batches found, redirect to main history page
         router.replace("/history");
