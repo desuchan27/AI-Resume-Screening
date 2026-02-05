@@ -16,3 +16,15 @@ export function parseClosedAtFromUrl(dateStr: string): { start: Date; end: Date 
   end.setHours(23, 59, 59, 999);
   return { start, end };
 }
+
+/**
+ * Generate history link for a job.
+ * Links to /history/[slug] which redirects to the latest batch.
+ * Optionally, provide a specific closedAt date for a direct link.
+ */
+export function getHistoryLink(slug: string, closedAt?: Date): string {
+  if (closedAt) {
+    return `/history/${slug}/${formatClosedAtForUrl(closedAt)}`;
+  }
+  return `/history/${slug}`;
+}
