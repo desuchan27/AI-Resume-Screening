@@ -14,11 +14,13 @@ import {
   jobRequirementPreference,
   jobRequirementPreferenceFile
 } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
   try {
-    // Fetch applications with left join to aiAnalysis
+    const { isNull } = await import("drizzle-orm");
+    
+    // Fetch CURRENT applications only (batchId is null = not archived)
     // Explicitly select columns to avoid issues with schema mismatches
     const results = await db
       .select({
@@ -35,7 +37,12 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
       })
       .from(jobApplication)
       .leftJoin(aiAnalysis, eq(aiAnalysis.jobApplicationId, jobApplication.id))
-      .where(eq(jobApplication.jobPostingId, jobPostingId))
+      .where(
+        and(
+          eq(jobApplication.jobPostingId, jobPostingId),
+          isNull(jobApplication.batchId) // Only current applicants (not archived)
+        )
+      )
       .orderBy(desc(jobApplication.createdAt));
 
     // Transform applications to include ranking and formatted data
@@ -133,12 +140,16 @@ export const updateApplicationStatus = async (
 
 export const getApplicationById = async (applicationId: string) => {
   try {
-    // Fetch single application with AI analysis
+    // Import hiringBatch for joining
+    const { hiringBatch } = await import("@/db/schema");
+    
+    // Fetch single application with AI analysis and batch info
     const result = await db
       .select({
         // Application fields
         id: jobApplication.id,
         jobPostingId: jobApplication.jobPostingId,
+        batchId: jobApplication.batchId,
         status: jobApplication.status,
         firstName: jobApplication.firstName,
         middleInitial: jobApplication.middleInitial,
@@ -157,9 +168,13 @@ export const getApplicationById = async (applicationId: string) => {
         analysisScore: aiAnalysis.score,
         analysisText: aiAnalysis.analysis,
         analysisResultJson: aiAnalysis.resultJson,
+        // Batch fields for history navigation
+        batchClosedAt: hiringBatch.closedAt,
+        batchJobSlugSnapshot: hiringBatch.jobSlugSnapshot,
       })
       .from(jobApplication)
       .leftJoin(aiAnalysis, eq(aiAnalysis.jobApplicationId, jobApplication.id))
+      .leftJoin(hiringBatch, eq(hiringBatch.id, jobApplication.batchId))
       .where(eq(jobApplication.id, applicationId))
       .limit(1);
 
@@ -204,6 +219,9 @@ export const getApplicationById = async (applicationId: string) => {
     const application = {
       id: app.id,
       jobPostingId: app.jobPostingId,
+      batchId: app.batchId,
+      batchClosedAt: app.batchClosedAt,
+      batchJobSlugSnapshot: app.batchJobSlugSnapshot,
       status: app.status,
       firstName: app.firstName,
       middleInitial: app.middleInitial,

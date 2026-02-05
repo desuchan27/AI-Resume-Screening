@@ -2,7 +2,7 @@
 
 import { db } from "@/db/drizzle";
 import { hiringBatch, jobApplication } from "@/db/schema";
-import { eq, desc, sql, and } from "drizzle-orm";
+import { eq, desc, sql, and, min } from "drizzle-orm";
 import { parseClosedAtFromUrl } from "@/lib/batch-utils";
 
 export type BatchWithCount = {
@@ -15,6 +15,7 @@ export type BatchWithCount = {
   closedAt: Date;
   createdAt: Date;
   applicationCount: number;
+  firstApplicationDate: Date | null; // Earliest application date in batch
 };
 
 /**
@@ -33,6 +34,7 @@ export async function getAllBatches(): Promise<{ success: boolean; batches?: Bat
         closedAt: hiringBatch.closedAt,
         createdAt: hiringBatch.createdAt,
         applicationCount: sql<number>`count(${jobApplication.id})::int`,
+        firstApplicationDate: min(jobApplication.createdAt),
       })
       .from(hiringBatch)
       .leftJoin(jobApplication, eq(hiringBatch.id, jobApplication.batchId))
@@ -107,6 +109,7 @@ export async function getBatchesBySlug(slug: string): Promise<{ success: boolean
         closedAt: hiringBatch.closedAt,
         createdAt: hiringBatch.createdAt,
         applicationCount: sql<number>`count(${jobApplication.id})::int`,
+        firstApplicationDate: min(jobApplication.createdAt),
       })
       .from(hiringBatch)
       .leftJoin(jobApplication, eq(hiringBatch.id, jobApplication.batchId))

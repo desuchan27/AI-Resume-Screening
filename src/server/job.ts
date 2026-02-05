@@ -2,9 +2,9 @@
 
 import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
-import { jobPosting, jobQualifications, mandatoryCriteria, softSkills, redFlagTraits, jobRequirementPreference, jobRequirementPreferenceFile } from "@/db/schema";
+import { jobPosting, jobQualifications, mandatoryCriteria, softSkills, redFlagTraits, jobRequirementPreference, jobRequirementPreferenceFile, hiringBatch, jobApplication } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { eq, like } from "drizzle-orm";
+import { eq, like, and, isNull } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
 
 export const createJob = async (
@@ -102,6 +102,7 @@ export const createJob = async (
         );
       }
       
+
       // 6. Insert posting requirements (preferences)
       if (postingRequirements.length > 0) {
         for (const req of postingRequirements) {
@@ -128,6 +129,9 @@ export const createJob = async (
           }
         }
       }
+
+      // Note: Batches are created when the job is CLOSED, not when ACTIVE
+      // Applications submitted while job is ACTIVE have null batchId
 
       return newJob;
     });
@@ -174,6 +178,17 @@ export const updateJob = async (
 
     // Use transaction to ensure all-or-nothing operation
     const updatedJob = await db.transaction(async (tx) => {
+      // 0. Get current job to check status change
+      const [currentJob] = await tx
+        .select()
+        .from(jobPosting)
+        .where(eq(jobPosting.id, jobId))
+        .limit(1);
+
+      if (!currentJob) {
+        throw new Error("Job posting not found");
+      }
+
       // 1. Update job posting
       const [job] = await tx
         .update(jobPosting)
@@ -184,8 +199,57 @@ export const updateJob = async (
         .where(eq(jobPosting.id, jobId))
         .returning();
 
-      if (!job) {
-        throw new Error("Job posting not found");
+      // Handle Batch Logic on Status Change
+      if (data.status && data.status !== currentJob.status) {
+        // Closing: Create batch, assign all unbatched applications, mark PENDING as FAILED
+        if (data.status === "CLOSED") {
+          const closedAt = new Date();
+          
+          // Auto-update deadline to today if deadline is in the future
+          const currentDeadline = data.deadline || currentJob.deadline;
+          if (currentDeadline && new Date(currentDeadline) > closedAt) {
+            await tx
+              .update(jobPosting)
+              .set({ deadline: closedAt })
+              .where(eq(jobPosting.id, jobId));
+          }
+
+          // 1. Create a new batch for this closing
+          const newBatchId = crypto.randomUUID();
+          await tx.insert(hiringBatch).values({
+            id: newBatchId,
+            jobPostingId: jobId,
+            jobSlugSnapshot: currentJob.slug, // For URL routing even if job is deleted
+            name: `Batch - ${closedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
+            jobTitleSnapshot: data.title || currentJob.title,
+            jobDescriptionSnapshot: data.description || currentJob.description,
+            closedAt: closedAt,
+          });
+
+          // 2. Assign all applications with null batchId to this new batch
+          await tx
+            .update(jobApplication)
+            .set({ batchId: newBatchId })
+            .where(
+              and(
+                eq(jobApplication.jobPostingId, jobId),
+                isNull(jobApplication.batchId)
+              )
+            );
+
+          // 3. Mark all PENDING applications as UNQUALIFIED
+          await tx
+            .update(jobApplication)
+            .set({ status: "UNQUALIFIED" })
+            .where(
+              and(
+                eq(jobApplication.jobPostingId, jobId),
+                eq(jobApplication.status, "PENDING")
+              )
+            );
+        }
+        // Archiving: No special batch handling needed (batches are created on CLOSED)
+        // Activating: No batch creation needed - applications start unbatched
       }
 
       // 2. Update qualifications
@@ -307,6 +371,7 @@ export const getJobs = async () => {
         applications: {
           columns: {
             id: true,
+            batchId: true,
           },
         },
       },
@@ -323,7 +388,8 @@ export const getJobs = async () => {
       createdBy: job.createdBy,
       createdAt: job.createdAt,
       updatedAt: job.updatedAt,
-      applicationCount: job.applications.length,
+      // Only count current applicants (batchId is null)
+      applicationCount: job.applications.filter(app => app.batchId === null).length,
       updatedBy: job.creator
         ? `${job.creator.firstName} ${job.creator.lastName}`
         : "Unknown",
