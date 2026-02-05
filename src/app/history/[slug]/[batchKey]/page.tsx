@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { getBatchesBySlug, getBatchById, BatchWithCount } from "@/server/batch";
+import { getBatchesBySlug, getBatchByUrl, BatchWithCount } from "@/server/batch";
+import { formatBatchUrl } from "@/lib/batch-utils";
 import { HistoryRankingTable } from "@/components/tables/history-ranking-table";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Title } from "@/components/typography/title";
@@ -14,7 +15,7 @@ import { TableBody, TableContainer, TableHeader, TableSection } from "@/componen
 export default function BatchHistoryPage() {
   const params = useParams();
   const slug = params.slug as string;
-  const batchId = params.batchId as string;
+  const batchKey = params.batchKey as string;
 
   const [batches, setBatches] = useState<BatchWithCount[]>([]);
   const [currentBatch, setCurrentBatch] = useState<any>(null);
@@ -31,8 +32,8 @@ export default function BatchHistoryPage() {
         setBatches(batchesResult.batches);
       }
 
-      // Fetch current batch details using batchId
-      const batchResult = await getBatchById(batchId);
+      // Fetch current batch details using composite key
+      const batchResult = await getBatchByUrl(slug, batchKey);
       if (batchResult.success) {
         setCurrentBatch(batchResult.batch);
         setApplications(batchResult.applications || []);
@@ -41,7 +42,7 @@ export default function BatchHistoryPage() {
       setLoading(false);
     }
     fetchData();
-  }, [slug, batchId]);
+  }, [slug, batchKey]);
 
   // Transform applications for the table
   const tableApplications = applications.map((app, index) => ({
@@ -82,7 +83,7 @@ export default function BatchHistoryPage() {
 
   // Check if a batch is currently selected
   const isBatchSelected = (batch: BatchWithCount) => {
-    return batch.id === batchId;
+    return formatBatchUrl(batch) === batchKey;
   };
 
   // Get date range for subtitle
@@ -152,10 +153,11 @@ export default function BatchHistoryPage() {
                 <TableSection className="text-sm text-slate-500 py-4 text-center">No batches found</TableSection>
               ) : (
                 batches.map((batch) => {
+                  const url = formatBatchUrl(batch);
                   return (
                     <Link
                         key={batch.id}
-                        href={`/history/${batch.jobSlugSnapshot}/${batch.id}`}
+                        href={`/history/${batch.jobSlugSnapshot}/${url}`}
                         className="block"
                       >
                     <TableSection className={`transition-all ${

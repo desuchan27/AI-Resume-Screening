@@ -2,8 +2,8 @@
 
 import { db } from "@/db/drizzle";
 import { hiringBatch, jobApplication } from "@/db/schema";
-import { eq, desc, sql, and, min } from "drizzle-orm";
-import { parseClosedAtFromUrl } from "@/lib/batch-utils";
+import { eq, desc, sql, and, min, like } from "drizzle-orm";
+import { parseClosedAtFromUrl, parseBatchUrl } from "@/lib/batch-utils";
 
 export type BatchWithCount = {
   id: string;
@@ -60,10 +60,11 @@ export async function getAllBatches(): Promise<{ success: boolean; batches?: Bat
 }
 
 /**
- * Get a single batch by ID (used for unique routing)
+ * Get a single batch by ID
  */
 export async function getBatchById(id: string) {
-  try {
+    // ... existing implementation ...
+     try {
     const [batch] = await db
       .select()
       .from(hiringBatch)
@@ -71,10 +72,9 @@ export async function getBatchById(id: string) {
       .limit(1);
 
     if (!batch) {
-      return { success: false, message: "Batch not found" };
+        return { success: false, message: "Batch not found" };
     }
-
-    // Get applications for this batch
+     // Get applications for this batch
     const applications = await db.query.jobApplication.findMany({
       where: eq(jobApplication.batchId, batch.id),
       with: {
@@ -84,34 +84,35 @@ export async function getBatchById(id: string) {
     });
 
     return { success: true, batch, applications };
-  } catch (error) {
-    console.error("Error fetching batch:", error);
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Failed to fetch batch",
-    };
-  }
+     } catch (error) {
+         return { success: false, message: String(error) };
+     }
 }
 
 /**
- * Get a single batch by slug and closedAt date
- * @deprecated Use getBatchById instead
+ * Get a single batch by Composite URL (Date + Suffix)
  */
-export async function getBatchBySlugAndDate(slug: string, closedAtStr: string) {
+export async function getBatchByUrl(slug: string, urlParam: string) {
   try {
-    const { start, end } = parseClosedAtFromUrl(closedAtStr);
+    const { dateStr, suffix } = parseBatchUrl(urlParam);
+    const { start, end } = parseClosedAtFromUrl(dateStr);
     
-    // Find batch with matching slug and closedAt date
-    const [batch] = await db
+    // Find batch with matching slug and closedAt date, AND id ending with suffix
+    const batches = await db
       .select()
       .from(hiringBatch)
       .where(
         and(
           eq(hiringBatch.jobSlugSnapshot, slug),
-          sql`${hiringBatch.closedAt} >= ${start} AND ${hiringBatch.closedAt} <= ${end}`
+          sql`${hiringBatch.closedAt} >= ${start} AND ${hiringBatch.closedAt} <= ${end}`,
+          like(hiringBatch.id, `%${suffix}`) // Check suffix
         )
-      )
-      .limit(1);
+      );
+      
+    // There might be collision on suffix (1/16^3 chance), strictly we should rely on suffix being unique enough contextually
+    // With Date + Suffix, collision is near impossible.
+    
+    const batch = batches[0];
 
     if (!batch) {
       return { success: false, message: "Batch not found" };

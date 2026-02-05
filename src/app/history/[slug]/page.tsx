@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getBatchesBySlug } from "@/server/batch";
-import { formatClosedAtForUrl } from "@/lib/batch-utils";
+import { formatBatchUrl } from "@/lib/batch-utils";
 
 export default function JobHistoryRedirect() {
   const params = useParams();
@@ -17,7 +17,7 @@ export default function JobHistoryRedirect() {
       if (result.success && result.batches && result.batches.length > 0) {
         // Batches are already sorted by closedAt desc, so first is latest
         const latestBatch = result.batches[0];
-        router.replace(`/history/${slug}/${latestBatch.id}`);
+        router.replace(`/history/${slug}/${formatBatchUrl(latestBatch)}`);
       } else {
         // No batches found, redirect to main history page
         router.replace("/history");

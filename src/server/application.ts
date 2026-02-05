@@ -280,6 +280,11 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
     }
 
     const jobId = app.jobPostingId;
+
+    if (!jobId) {
+      throw new Error("Job ID missing from application");
+    }
+
     const [job] = await db
       .select()
       .from(jobPosting)

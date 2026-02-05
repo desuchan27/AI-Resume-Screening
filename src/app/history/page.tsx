@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getAllBatches, BatchWithCount } from "@/server/batch";
-import { formatClosedAtForUrl } from "@/lib/batch-utils";
+import { formatBatchUrl } from "@/lib/batch-utils";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Title } from "@/components/typography/title";
 import Link from "next/link";
@@ -65,7 +65,7 @@ function BatchHistoryCard({ batch }: { batch: BatchWithCount }) {
 
   return (
     <Link
-      href={`/history/${batch.jobSlugSnapshot}/${batch.id}`}
+      href={`/history/${batch.jobSlugSnapshot}/${formatBatchUrl(batch)}`}
       className="block p-5 bg-white border border-slate-200 rounded-xl hover:border-black transition-all group"
     >
       {/* Date Range & Status Tag */}

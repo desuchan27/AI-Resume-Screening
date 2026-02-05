@@ -23,7 +23,7 @@ import { RedFlagCard } from "@/components/applicant/red-flag-card";
 import { AnalysisBadge } from "@/components/ui/analysis-badge";
 import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
 import { ScoreBar } from "@/components/ui/score-bar";
-import { formatClosedAtForUrl } from "@/lib/batch-utils";
+import { formatBatchUrl } from "@/lib/batch-utils";
 
 export default async function ApplicantDetailPage({
   params,
@@ -149,7 +149,7 @@ export default async function ApplicantDetailPage({
                 <Link
                   href={
                     app.batchId && app.batchClosedAt && app.batchJobSlugSnapshot
-                      ? `/history/${app.batchJobSlugSnapshot}/${formatClosedAtForUrl(new Date(app.batchClosedAt))}`
+                      ? `/history/${app.batchJobSlugSnapshot}/${formatBatchUrl({ closedAt: new Date(app.batchClosedAt), id: app.batchId })}`
                       : `/recruitment/${slug}`
                   }
                   className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 transition-colors w-fit hover:border-b"

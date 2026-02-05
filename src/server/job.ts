@@ -380,6 +380,7 @@ export const getJobs = async () => {
           columns: {
             closedAt: true,
             jobSlugSnapshot: true,
+            id: true,
           }
         },
       },
@@ -403,6 +404,7 @@ export const getJobs = async () => {
         : "Unknown",
       latestBatchClosedAt: job.batches[0]?.closedAt || null,
       latestBatchSlug: job.batches[0]?.jobSlugSnapshot || null,
+      latestBatchId: job.batches[0]?.id || null,
     }));
 
     return { success: true, jobs: jobsWithCount };
