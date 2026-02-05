@@ -60,7 +60,7 @@ function SidebarLink({
   const pathname = usePathname();
   const isActive = href === "/"
     ? pathname === "/"
-    : pathname === href || pathname.startsWith(`${href}/`);
+    : (pathname === href || pathname.startsWith(`${href}/`) || (href === "/recruitment" && pathname.startsWith("/history")));
 
   return (
     <li>
