@@ -6,8 +6,10 @@ import { getBatchesBySlug, getBatchBySlugAndDate, BatchWithCount } from "@/serve
 import { formatClosedAtForUrl } from "@/lib/batch-utils";
 import { HistoryRankingTable } from "@/components/tables/history-ranking-table";
 import Separator from "@/components/layout/separator";
+import { Breadcrumb } from "@/components/ui/breadcrumb";
+import { Title } from "@/components/typography/title";
 import Link from "next/link";
-import { Archive, Calendar, ChevronRight, Users } from "lucide-react";
+import { Archive, Users } from "lucide-react";
 import { ApplicationStatus } from "@/lib/application-status-config";
 
 export default function BatchHistoryPage() {
@@ -85,6 +87,30 @@ export default function BatchHistoryPage() {
     return batch.jobSlugSnapshot === slug && batchClosedAtUrl === closedAt;
   };
 
+  // Get date range for subtitle
+  const getDateRangeText = () => {
+    if (tableApplications.length > 0) {
+      // Sort by submittedAt to get the earliest
+      const sortedByDate = [...tableApplications].sort(
+        (a, b) => a.submittedAt.getTime() - b.submittedAt.getTime()
+      );
+      const firstDate = formatDate(sortedByDate[0].submittedAt);
+      const closedDate = currentBatch?.closedAt 
+        ? formatDate(new Date(currentBatch.closedAt)) 
+        : closedAt;
+      return `${firstDate} - ${closedDate}`;
+    }
+    return currentBatch?.closedAt 
+      ? `Closed ${formatDate(new Date(currentBatch.closedAt))}` 
+      : closedAt;
+  };
+
+  const breadcrumbItems = [
+    { label: "Recruitment", href: "/recruitment" },
+    { label: "History", href: "/history" },
+    { label: currentBatch?.jobTitleSnapshot || "Batch" },
+  ];
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
@@ -96,38 +122,23 @@ export default function BatchHistoryPage() {
   return (
     <div className="flex flex-col gap-[3rem]">
       {/* Header */}
-      <div className="flex flex-col gap-[1.5rem]">
-        <div className="flex flex-row justify-between items-start">
-          <div className="flex flex-col gap-[0.5rem]">
-            <div className="flex items-center gap-2 text-sm text-slate-500">
-              <Link href="/recruitment" className="hover:text-blue-600 transition-colors">
-                Recruitment
-              </Link>
-              <ChevronRight className="w-4 h-4" />
-              <Link href="/history" className="hover:text-blue-600 transition-colors">
-                History
-              </Link>
-              <ChevronRight className="w-4 h-4" />
-              <span className="text-slate-700">{currentBatch?.jobTitleSnapshot || "Batch"}</span>
-              <ChevronRight className="w-4 h-4" />
-              <span className="text-slate-700">{closedAt}</span>
-            </div>
-            <h1 className="text-[2rem] font-bold">
-              {currentBatch?.jobTitleSnapshot || "Batch History"}
-            </h1>
-            <p className="text-[1rem] text-slate-600">
-              {currentBatch?.name} • Closed {currentBatch?.closedAt ? formatDate(new Date(currentBatch.closedAt)) : closedAt}
-            </p>
-          </div>
+      <div className="flex flex-col gap-[1rem]">
+        <Breadcrumb items={breadcrumbItems} />
+        <div className="flex flex-row justify-between items-start border-b border-slate-200 pb-[1rem]">
+          <Title
+            title={currentBatch?.jobTitleSnapshot || "Batch History"}
+            subtitle={getDateRangeText()}
+            textAlign="left"
+            className="!py-0"
+          />
         </div>
       </div>
-      <Separator />
 
       {/* Main Content */}
       <div className="flex gap-8">
         {/* Left: Table */}
         <div className="flex-1 min-w-0">
-          <HistoryRankingTable applications={tableApplications} />
+          <HistoryRankingTable applications={tableApplications} jobSlug={slug} />
         </div>
 
         {/* Right: Batch List Sidebar */}
@@ -156,15 +167,15 @@ export default function BatchHistoryPage() {
                       <div className="font-medium text-sm text-slate-900 truncate">
                         {batch.jobTitleSnapshot}
                       </div>
-                      <div className="text-xs text-slate-500 mt-1">{batch.name}</div>
+                      <div className="text-xs text-slate-500 mt-1">
+                        {batch.firstApplicationDate 
+                          ? `${formatDate(new Date(batch.firstApplicationDate))} - ${formatDate(new Date(batch.closedAt))}`
+                          : formatDate(new Date(batch.closedAt))}
+                      </div>
                       <div className="flex items-center gap-3 mt-2 text-xs text-slate-400">
                         <span className="flex items-center gap-1">
                           <Users className="w-3 h-3" />
                           {batch.applicationCount} applicants
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          {formatDate(new Date(batch.closedAt))}
                         </span>
                       </div>
                     </Link>
