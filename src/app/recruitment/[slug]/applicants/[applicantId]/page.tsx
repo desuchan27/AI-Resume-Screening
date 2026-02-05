@@ -146,11 +146,15 @@ export default async function ApplicantDetailPage({
             <div className="lg:col-span-1">
               <div className="sticky top-8 flex flex-col gap-[2rem] max-h-[calc(100vh-4rem)] overflow-y-auto bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <Link
-                  href={`/recruitment/${slug}`}
+                  href={
+                    app.batchId && app.batchClosedAt && app.batchJobSlugSnapshot
+                      ? `/history/${app.batchJobSlugSnapshot}/${new Date(app.batchClosedAt).toISOString().split('T')[0]}`
+                      : `/recruitment/${slug}`
+                  }
                   className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 transition-colors w-fit hover:border-b"
                 >
                   <ChevronLeft className="w-4 h-4" />
-                  Back to Applicants
+                  {app.batchId ? "Back to History" : "Back to Applicants"}
                 </Link>
                 <div className="flex flex-col gap-[0.5rem]">
                   {/* Avatar */}
