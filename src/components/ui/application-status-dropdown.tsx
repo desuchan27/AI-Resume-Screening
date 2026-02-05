@@ -19,6 +19,7 @@ type ApplicationStatusDropdownProps = {
   value: ApplicationStatus;
   onChange: (value: ApplicationStatus) => void;
   disabled?: boolean;
+  allowedStatuses?: ApplicationStatus[];
 };
 
 const statusOptions: StatusOption[] = Object.entries(
@@ -34,12 +35,17 @@ export function ApplicationStatusDropdown({
   value,
   onChange,
   disabled = false,
+  allowedStatuses,
 }: ApplicationStatusDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
   const [mounted, setMounted] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const filteredOptions = allowedStatuses
+    ? statusOptions.filter((opt) => allowedStatuses.includes(opt.value))
+    : statusOptions;
 
   const selectedOption = statusOptions.find((opt) => opt.value === value);
 
@@ -120,7 +126,7 @@ export function ApplicationStatusDropdown({
           left: `${dropdownPosition.left}px`,
         }}
       >
-        {statusOptions.map((option, index) => (
+        {filteredOptions.map((option, index) => (
           <button
             key={option.value}
             type="button"
@@ -133,7 +139,7 @@ export function ApplicationStatusDropdown({
             } ${
               index === 0
                 ? "rounded-t-lg"
-                : index === statusOptions.length - 1
+                : index === filteredOptions.length - 1
                 ? "rounded-b-lg"
                 : ""
             }`}

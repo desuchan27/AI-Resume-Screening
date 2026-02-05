@@ -654,6 +654,7 @@ export default async function ApplicantDetailPage({
           <ApplicantStatusControls
             applicationId={applicantId}
             initialStatus={app.status}
+            isArchived={!!app.batchId}
           />
         </div>
       </div>
