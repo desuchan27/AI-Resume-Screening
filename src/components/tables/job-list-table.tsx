@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Job } from "@/types/job";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/buttons/button";
@@ -13,6 +13,7 @@ import {
   ArrowUp,
   ArrowDown,
   HistoryIcon,
+  PinIcon,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -24,6 +25,8 @@ import { getHistoryLink } from "@/lib/batch-utils";
 import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
+import { getPinnedJobs } from "@/server/dashboard";
+import { pinJob, unpinJob } from "@/server/job";
 
 type JobListTableProps = {
   jobs: Array<
@@ -43,6 +46,37 @@ export function JobListTable({ jobs }: JobListTableProps) {
   const [sortBy, setSortBy] = useState<JobSortOption>("title");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [searchTerm, setSearchTerm] = useState("");
+  const [pinnedJobIds, setPinnedJobIds] = useState<Set<string>>(new Set());
+
+  // Fetch pinned jobs on mount
+  useEffect(() => {
+    async function fetchPinned() {
+      const result = await getPinnedJobs();
+      if (result.success && result.pinnedJobs) {
+        setPinnedJobIds(new Set(result.pinnedJobs.map((p) => p.jobId)));
+      }
+    }
+    fetchPinned();
+  }, []);
+
+  const handleTogglePin = async (jobId: string) => {
+    const isPinned = pinnedJobIds.has(jobId);
+    if (isPinned) {
+      const result = await unpinJob(jobId);
+      if (result.success) {
+        setPinnedJobIds((prev) => {
+          const next = new Set(prev);
+          next.delete(jobId);
+          return next;
+        });
+      }
+    } else {
+      const result = await pinJob(jobId);
+      if (result.success) {
+        setPinnedJobIds((prev) => new Set([...prev, jobId]));
+      }
+    }
+  };
   const itemsPerPage = 8;
 
   // Handle column header click for sorting
@@ -236,6 +270,17 @@ export function JobListTable({ jobs }: JobListTableProps) {
                         >
                           <HistoryIcon className="w-4 h-4" />
                         </Link>
+                        <button
+                          onClick={() => handleTogglePin(job.id)}
+                          className={`inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors ${
+                            pinnedJobIds.has(job.id)
+                              ? "bg-amber-100 text-amber-600 hover:bg-amber-200"
+                              : "hover:bg-slate-100 text-slate-400 hover:text-amber-600"
+                          }`}
+                          title={pinnedJobIds.has(job.id) ? "Unpin from dashboard" : "Pin to dashboard"}
+                        >
+                          <PinIcon className="w-4 h-4" />
+                        </button>
                       </div>
                     </td>
                   </tr>
