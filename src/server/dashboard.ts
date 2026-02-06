@@ -99,6 +99,53 @@ export async function getActiveJobsForDashboard(): Promise<{
   }
 }
 
+export type DraftJob = {
+  id: string;
+  title: string;
+  slug: string;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+export async function getDraftJobsForDashboard(): Promise<{
+  success: boolean;
+  jobs?: DraftJob[];
+  message?: string;
+}> {
+  try {
+    const jobs = await db.query.jobPosting.findMany({
+      where: eq(jobPosting.status, "DRAFT"),
+      columns: {
+        id: true,
+        title: true,
+        slug: true,
+        updatedAt: true,
+        createdAt: true,
+      },
+      orderBy: [desc(jobPosting.updatedAt)],
+    });
+
+    const draftJobs: DraftJob[] = jobs.map((job) => ({
+      id: job.id,
+      title: job.title,
+      slug: job.slug,
+      updatedAt: job.updatedAt,
+      createdAt: job.createdAt,
+    }));
+
+    return { success: true, jobs: draftJobs };
+  } catch (error) {
+    console.error("Error fetching draft jobs:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to fetch draft jobs.",
+    };
+  }
+}
+
 // Interview Applicants for Dashboard
 export type InterviewApplicant = {
   id: string;

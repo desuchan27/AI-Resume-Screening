@@ -8,7 +8,9 @@ import {
   getInterviewApplicants,
   getRecentApplications,
   getPinnedJobs,
+  getDraftJobsForDashboard,
   DashboardJob,
+  DraftJob,
   InterviewApplicant,
   RecentApplication,
   PinnedJobItem,
@@ -24,12 +26,14 @@ import {
   CalendarCheckIcon,
   ClockIcon,
   PinIcon,
+  FileEditIcon,
 } from "lucide-react";
 import {
   TableBody,
   TableContainer,
   TableHeader,
 } from "@/components/container/table-container";
+import Link from "next/link";
 
 // Local component: Pinned Jobs Table
 function PinnedJobsTable({
@@ -150,6 +154,80 @@ function ActiveJobsTable({
   );
 }
 
+// Local component: Draft Jobs Table
+function DraftJobsTable({
+  jobs,
+  loading,
+}: {
+  jobs: DraftJob[];
+  loading: boolean;
+}) {
+  const formatDate = (date: Date) => {
+    return new Date(date).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+  };
+
+  if (loading) {
+    return (
+      <TableContainer className="w-full flex flex-col">
+        <TableHeader className="flex items-center gap-2">
+          <FileEditIcon className="w-4 h-4 text-slate-500" />
+          <h2 className="text-[1rem] font-semibold">Draft Jobs</h2>
+        </TableHeader>
+        <TableBody className="flex flex-row gap-[0.5rem] overflow-x-auto">
+          {[1, 2].map((i) => (
+            <div
+              key={i}
+              className="h-24 w-[200px] shrink-0 bg-slate-100 rounded-xl animate-pulse"
+            />
+          ))}
+        </TableBody>
+      </TableContainer>
+    );
+  }
+
+  if (jobs.length === 0) {
+    return (
+      <TableContainer className="w-full flex flex-col">
+        <TableHeader className="flex items-center gap-2">
+          <FileEditIcon className="w-4 h-4 text-slate-500" />
+          <h2 className="text-[1rem] font-semibold">Draft Jobs</h2>
+        </TableHeader>
+        <TableBody className="py-6 text-center">
+          <p className="text-sm text-slate-500">No draft jobs</p>
+        </TableBody>
+      </TableContainer>
+    );
+  }
+
+  return (
+    <TableContainer className="w-full flex flex-col">
+      <TableHeader className="flex items-center gap-2">
+        <FileEditIcon className="w-4 h-4 text-slate-500" />
+        <h2 className="text-[1rem] font-semibold">Draft Jobs</h2>
+      </TableHeader>
+      <TableBody className="flex flex-row gap-[0.5rem] overflow-x-auto">
+        {jobs.map((job) => (
+          <Link
+            key={job.id}
+            href={`/recruitment/${job.slug}/details`}
+            className="shrink-0 flex flex-col w-[200px] p-4 bg-slate-50 border border-slate-200 border-dashed rounded-xl hover:border-slate-400 hover:bg-white transition-all"
+          >
+            <h3 className="font-medium text-slate-700 truncate mb-2">
+              {job.title}
+            </h3>
+            <p className="text-xs text-slate-500">
+              Updated {formatDate(job.updatedAt)}
+            </p>
+          </Link>
+        ))}
+      </TableBody>
+    </TableContainer>
+  );
+}
+
 // Local component: Interview Table
 function InterviewTable({
   applicants,
@@ -203,6 +281,8 @@ export default function Home() {
   const [recentApps, setRecentApps] = useState<RecentApplication[]>([]);
   const [loading, setLoading] = useState(true);
   const [pinnedLoading, setPinnedLoading] = useState(true);
+  const [draftJobs, setDraftJobs] = useState<DraftJob[]>([]);
+  const [draftLoading, setDraftLoading] = useState(true);
   const [interviewsLoading, setInterviewsLoading] = useState(true);
   const [timelineLoading, setTimelineLoading] = useState(true);
 
@@ -210,12 +290,14 @@ export default function Home() {
     async function fetchData() {
       setLoading(true);
       setPinnedLoading(true);
+      setDraftLoading(true);
       setInterviewsLoading(true);
       setTimelineLoading(true);
 
-      const [jobsResult, pinnedResult, interviewsResult, recentResult] = await Promise.all([
+      const [jobsResult, pinnedResult, draftResult, interviewsResult, recentResult] = await Promise.all([
         getActiveJobsForDashboard(),
         getPinnedJobs(),
+        getDraftJobsForDashboard(),
         getInterviewApplicants(),
         getRecentApplications(),
       ]);
@@ -226,6 +308,9 @@ export default function Home() {
       if (pinnedResult.success && pinnedResult.pinnedJobs) {
         setPinnedJobs(pinnedResult.pinnedJobs);
       }
+      if (draftResult.success && draftResult.jobs) {
+        setDraftJobs(draftResult.jobs);
+      }
       if (interviewsResult.success && interviewsResult.applicants) {
         setInterviews(interviewsResult.applicants);
       }
@@ -235,6 +320,7 @@ export default function Home() {
 
       setLoading(false);
       setPinnedLoading(false);
+      setDraftLoading(false);
       setInterviewsLoading(false);
       setTimelineLoading(false);
     }
@@ -265,6 +351,7 @@ export default function Home() {
             onUnpin={handleUnpin}
           />
           <ActiveJobsTable jobs={jobs} loading={loading} />
+          <DraftJobsTable jobs={draftJobs} loading={draftLoading} />
         </div>
 
         {/* Right Column - Sidebar */}
