@@ -250,6 +250,14 @@ export const aiAnalysis = pgTable("ai_analysis", {
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
+// PINNED JOBS: User-specific pinned jobs for quick dashboard access
+export const pinnedJob = pgTable("pinned_job", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  pinnedAt: timestamp("pinned_at").defaultNow().notNull(),
+});
+
 // --- RELATIONS ---
 
 export const hiringBatchRelations = relations(hiringBatch, ({ one, many }) => ({
@@ -354,6 +362,17 @@ export const applicationAttachmentRelations = relations(applicationAttachment, (
   }),
 }));
 
+export const pinnedJobRelations = relations(pinnedJob, ({ one }) => ({
+  user: one(user, {
+    fields: [pinnedJob.userId],
+    references: [user.id],
+  }),
+  posting: one(jobPosting, {
+    fields: [pinnedJob.jobPostingId],
+    references: [jobPosting.id],
+  }),
+}));
+
 // --- EXPORT ---
 
 export const schema = {
@@ -374,6 +393,7 @@ export const schema = {
   jobApplication,
   applicationAttachment,
   aiAnalysis,
+  pinnedJob,
   emailTemplate,
   emailLogs,
 
@@ -388,4 +408,5 @@ export const schema = {
   jobApplicationRelations,
   applicationAttachmentRelations,
   aiAnalysisRelations,
+  pinnedJobRelations,
 };
