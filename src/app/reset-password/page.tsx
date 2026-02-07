@@ -12,14 +12,21 @@ export default function ResetPassword() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
 
   // Check if there's a token in the URL - if so, redirect to the token page
   useEffect(() => {
     const token = searchParams.get("token");
     if (token) {
+      setIsRedirecting(true);
       router.replace(`/reset-password/${token}`);
     }
   }, [searchParams, router]);
+
+  // Don't render the form if we're redirecting
+  if (isRedirecting) {
+    return null;
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
