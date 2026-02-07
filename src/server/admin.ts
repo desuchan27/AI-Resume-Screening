@@ -183,7 +183,72 @@ export const acceptInvitation = async (token: string, password: string) => {
   }
 };
 
+// Get all pending invitations (SUPERADMIN only)
+export const getPendingInvitations = async () => {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    
+    // Only SUPERADMIN can view pending invitations
+    if (!session || session.user.role !== "SUPERADMIN") {
+      return { success: false, message: "Unauthorized" };
+    }
+
+    const invitations = await db
+      .select({
+        id: adminInvitation.id,
+        email: adminInvitation.email,
+        firstName: adminInvitation.firstName,
+        middleInitial: adminInvitation.middleInitial,
+        lastName: adminInvitation.lastName,
+        role: adminInvitation.role,
+        expiresAt: adminInvitation.expiresAt,
+        createdAt: adminInvitation.createdAt,
+      })
+      .from(adminInvitation)
+      .orderBy(adminInvitation.createdAt);
+
+    // Filter out expired invitations and clean them up
+    const now = new Date();
+    const validInvitations = [];
+    
+    for (const inv of invitations) {
+      if (now > inv.expiresAt) {
+        // Delete expired invitation
+        await db.delete(adminInvitation).where(eq(adminInvitation.id, inv.id));
+      } else {
+        validInvitations.push(inv);
+      }
+    }
+
+    return { success: true, invitations: validInvitations };
+  } catch (error) {
+    console.error("Error getting pending invitations:", error);
+    return { success: false, message: "Failed to retrieve invitations" };
+  }
+};
+
+// Cancel/delete an invitation (SUPERADMIN only)
+export const cancelInvitation = async (invitationId: string) => {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    
+    // Only SUPERADMIN can cancel invitations
+    if (!session || session.user.role !== "SUPERADMIN") {
+      return { success: false, message: "Unauthorized" };
+    }
+
+    // Delete the invitation
+    await db.delete(adminInvitation).where(eq(adminInvitation.id, invitationId));
+
+    return { success: true, message: "Invitation cancelled successfully" };
+  } catch (error) {
+    console.error("Error cancelling invitation:", error);
+    return { success: false, message: "Failed to cancel invitation" };
+  }
+};
+
 export const createAdmin = async (
+
 
   email: string,
   password: string,
