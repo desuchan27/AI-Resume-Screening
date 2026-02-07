@@ -90,6 +90,20 @@ export const verification = pgTable("verification", {
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
+export const adminInvitation = pgTable("admin_invitation", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  token: text("token").notNull().unique(),
+  role: userRoleEnum("role").notNull(),
+  invitedBy: text("invited_by").notNull().references(() => user.id, { onDelete: "cascade" }),
+  firstName: text("first_name").notNull(),
+  middleInitial: text("middle_initial"),
+  lastName: text("last_name").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+
 // --- JOB MANAGEMENT TABLES ---
 
 // MERGED: This now represents both the Position Details AND the Active Opening status
@@ -380,6 +394,7 @@ export const schema = {
   account,
   session,
   verification,
+  adminInvitation,
   
   jobPosting,
   hiringBatch,
