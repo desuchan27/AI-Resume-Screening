@@ -13,6 +13,11 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: false,
     autoSignIn: false,
+    resetPasswordTokenExpiresIn: 300, // 5 minutes in seconds
+    sendResetPassword: async ({ user, url, token }, request) => {
+      const { sendPasswordResetEmail } = await import("@/server/actions/password-reset");
+      await sendPasswordResetEmail(user.email, url);
+    },
   },
   user: {
     additionalFields: {
