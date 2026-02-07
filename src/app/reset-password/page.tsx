@@ -3,9 +3,9 @@
 import { requestPasswordReset } from "@/server/actions/password-reset";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 
-export default function ResetPassword() {
+function ResetPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
@@ -133,5 +133,13 @@ export default function ResetPassword() {
         )}
       </form>
     </div>
+  );
+}
+
+export default function ResetPassword() {
+  return (
+    <Suspense fallback={<div className="w-full text-center py-8">Loading...</div>}>
+      <ResetPasswordContent />
+    </Suspense>
   );
 }
