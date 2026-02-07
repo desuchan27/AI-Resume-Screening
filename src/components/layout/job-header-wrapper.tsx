@@ -13,6 +13,7 @@ type JobHeaderWrapperProps = {
   jobSlug: string;
   deadlineText: string;
   pageTabs: PageTab[];
+  showHistoryButton?: boolean;
 };
 
 export function JobHeaderWrapper({
@@ -20,6 +21,7 @@ export function JobHeaderWrapper({
   jobSlug,
   deadlineText,
   pageTabs,
+  showHistoryButton = true,
 }: JobHeaderWrapperProps) {
   const { items } = useBreadcrumb();
 
@@ -30,6 +32,7 @@ export function JobHeaderWrapper({
       jobSlug={jobSlug}
       deadlineText={deadlineText}
       pageTabs={pageTabs}
+      showHistoryButton={showHistoryButton}
     />
   );
 }

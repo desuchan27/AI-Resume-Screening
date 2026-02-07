@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
 import { X } from "lucide-react";
-import { createAdmin, updateAdmin } from "@/server/admin";
+import { inviteAdmin, updateAdmin } from "@/server/admin";
 import { useRouter } from "next/navigation";
 
 type AdminFormProps = {
@@ -100,26 +100,22 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
           setError(result.message || "Failed to update admin");
         }
       } else {
-        // Create new admin
-        if (!formData.password) {
-          setError("Password is required for new admins");
-          setIsSubmitting(false);
-          return;
-        }
-
-        const result = await createAdmin(
+        // Invite new admin (no password needed)
+        const result = await inviteAdmin(
           formData.email,
-          formData.password,
           formData.firstName,
           formData.middleInitial,
-          formData.lastName
+          formData.lastName,
+          formData.role
         );
 
         if (result?.success) {
           router.refresh();
           onClose();
+          // Show success message
+          alert(result.message || "Invitation sent successfully!");
         } else {
-          setError(result?.message || "Failed to create admin");
+          setError(result?.message || "Failed to send invitation");
         }
       }
     } catch (err) {
@@ -135,7 +131,7 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-slate-200 sticky top-0 bg-white">
           <h2 className="text-xl font-semibold">
-            {admin ? "Edit Admin" : "Add New Admin"}
+            {admin ? "Edit Admin" : "Invite Admin"}
           </h2>
           <button
             onClick={onClose}
@@ -193,15 +189,16 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
             isMandatory
           />
 
-          <Input
-            type="password"
-            label={admin ? "New Password (leave blank to keep current)" : "Password"}
-            value={formData.password}
-            onChange={(e) =>
-              setFormData({ ...formData, password: e.target.value })
-            }
-            isMandatory={!admin}
-          />
+          {admin && (
+            <Input
+              type="password"
+              label="New Password (leave blank to keep current)"
+              value={formData.password}
+              onChange={(e) =>
+                setFormData({ ...formData, password: e.target.value })
+              }
+            />
+          )}
 
           <div className="flex flex-col gap-2">
             <label className="text-sm font-medium text-gray-700">
@@ -241,10 +238,10 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
               {isSubmitting
                 ? admin
                   ? "Updating..."
-                  : "Creating..."
+                  : "Sending Invitation..."
                 : admin
                 ? "Update Admin"
-                : "Create Admin"}
+                : "Send Invitation"}
             </Button>
           </div>
         </form>

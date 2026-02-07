@@ -14,7 +14,7 @@ export default async function GettingStartedPage() {
   });
 
   if (session) {
-    redirect("/admin");
+    redirect("/");
   }
 
   const superAdmins = await db

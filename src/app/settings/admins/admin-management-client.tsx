@@ -1,8 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/buttons/button";
-import { Plus } from "lucide-react";
 import { AdminTable } from "@/components/tables/admin-table";
 import { AdminForm } from "@/components/forms/admin-form";
 
@@ -36,17 +34,7 @@ export function AdminManagementClient({ admins }: AdminManagementClientProps) {
   };
 
   return (
-    <div className="flex flex-col gap-[3rem]">
-      <div className="flex justify-end">
-        <Button
-          variant="primary"
-          onClick={() => setShowForm(true)}
-          rightIcon={<Plus className="w-4 h-4" />}
-        >
-          Add New Admin
-        </Button>
-      </div>
-
+    <>
       <AdminTable admins={admins} onEdit={handleEdit} />
 
       {showForm && (
@@ -55,6 +43,6 @@ export function AdminManagementClient({ admins }: AdminManagementClientProps) {
           onClose={handleCloseForm}
         />
       )}
-    </div>
+    </>
   );
 }

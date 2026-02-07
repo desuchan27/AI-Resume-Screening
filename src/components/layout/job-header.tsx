@@ -20,6 +20,7 @@ type JobHeaderProps = {
   jobSlug: string;
   deadlineText: string;
   pageTabs: PageTab[];
+  showHistoryButton?: boolean;
 };
 
 export function JobHeader({
@@ -28,6 +29,7 @@ export function JobHeader({
   jobSlug,
   deadlineText,
   pageTabs,
+  showHistoryButton = true,
 }: JobHeaderProps) {
   const jobSlugHistoryLink = `/history/${jobSlug}`;
   return (
@@ -41,14 +43,16 @@ export function JobHeader({
             textAlign="left"
             className="!pt-0 !pb-[1rem]"
           />
-          <LinkButton
-            href={jobSlugHistoryLink}
-            variant="outlined"
-            size="sm"
-            leftIcon={<Archive className="w-4 h-4" />}
-          >
-            History
-          </LinkButton>
+          {showHistoryButton && (
+            <LinkButton
+              href={jobSlugHistoryLink}
+              variant="outlined"
+              size="sm"
+              leftIcon={<Archive className="w-4 h-4" />}
+            >
+              History
+            </LinkButton>
+          )}
         </div>
         <PageTabs tabs={pageTabs} />
       </div>

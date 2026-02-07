@@ -1,13 +1,255 @@
 "use server";
 import { headers } from "next/headers";
+import crypto from "crypto";
 
 import { db } from "@/db/drizzle";
-import { user, account } from "@/db/schema";
+import { user, account, adminInvitation } from "@/db/schema";
 import { auth } from "@/lib/auth";
+import { sendAdminInvitationEmail } from "@/server/actions/email";
 
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
+import { v4 as uuidv4 } from "uuid";
+
+
+// Invite admin (SUPERADMIN only)
+export const inviteAdmin = async (
+  email: string,
+  firstName: string,
+  middleInitial: string,
+  lastName: string,
+  role: "ADMIN" | "SUPERADMIN"
+) => {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    
+    // Only SUPERADMIN can invite
+    if (!session || session.user.role !== "SUPERADMIN") {
+      return { success: false, message: "Unauthorized. Only SUPERADMIN can invite admins." };
+    }
+
+    // Check if email already exists in user table
+    const existingUser = await db
+      .select()
+      .from(user)
+      .where(eq(user.email, email))
+      .limit(1);
+
+    if (existingUser.length > 0) {
+      return { success: false, message: "Email already exists" };
+    }
+
+    // Check if there's already a pending invitation for this email
+    const existingInvitation = await db
+      .select()
+      .from(adminInvitation)
+      .where(eq(adminInvitation.email, email))
+      .limit(1);
+
+    if (existingInvitation.length > 0) {
+      return { success: false, message: "An invitation has already been sent to this email" };
+    }
+
+    // Generate secure token
+    const token = crypto.randomBytes(32).toString("hex");
+    
+    // Set expiration to 24 hours from now
+    const expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + 24);
+
+    // Create invitation record
+    await db.insert(adminInvitation).values({
+      id: uuidv4(),
+      email,
+      token,
+      role,
+      invitedBy: session.user.id,
+      firstName,
+      middleInitial: middleInitial || null,
+      lastName,
+      expiresAt,
+    });
+
+    // Send invitation email
+    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/setup-password/${token}`;
+    const emailResult = await sendAdminInvitationEmail(
+      email,
+      firstName,
+      lastName,
+      inviteLink
+    );
+
+    if (!emailResult.success) {
+      // If email fails, delete the invitation
+      await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
+      return { success: false, message: "Failed to send invitation email" };
+    }
+
+    return { success: true, message: `Invitation sent to ${email}` };
+  } catch (error) {
+    console.error("Error inviting admin:", error);
+    return { success: false, message: "Something went wrong." };
+  }
+};
+
+// Get invitation by token
+export const getInvitation = async (token: string) => {
+  try {
+    const invitation = await db
+      .select()
+      .from(adminInvitation)
+      .where(eq(adminInvitation.token, token))
+      .limit(1);
+
+    if (invitation.length === 0) {
+      return { success: false, message: "Invalid invitation token" };
+    }
+
+    const inv = invitation[0];
+
+    // Check if expired
+    if (new Date() > inv.expiresAt) {
+      // Clean up expired invitation
+      await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
+      return { success: false, message: "This invitation has expired" };
+    }
+
+    return {
+      success: true,
+      invitation: inv,
+    };
+  } catch (error) {
+    console.error("Error getting invitation:", error);
+    return { success: false, message: "Failed to retrieve invitation" };
+  }
+};
+
+// Accept invitation and create admin account
+export const acceptInvitation = async (token: string, password: string) => {
+  try {
+    // Get and validate invitation
+    const invitationResult = await getInvitation(token);
+    
+    if (!invitationResult.success || !invitationResult.invitation) {
+      return { success: false, message: invitationResult.message };
+    }
+
+    const invitation = invitationResult.invitation;
+
+    // Check if email already exists (in case user was created between invitation and acceptance)
+    const existingUser = await db
+      .select()
+      .from(user)
+      .where(eq(user.email, invitation.email))
+      .limit(1);
+
+    if (existingUser.length > 0) {
+      // Clean up invitation
+      await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
+      return { success: false, message: "An account with this email already exists" };
+    }
+
+    const name = `${invitation.firstName} ${
+      invitation.middleInitial ? invitation.middleInitial + "." : ""
+    } ${invitation.lastName}`;
+
+    // Create user account using better-auth
+    await auth.api.signUpEmail({
+      body: {
+        email: invitation.email,
+        password,
+        firstName: invitation.firstName,
+        middleInitial: invitation.middleInitial || "",
+        lastName: invitation.lastName,
+        name,
+      },
+    });
+
+    // Update the user with role and mark email as verified
+    await db
+      .update(user)
+      .set({ 
+        role: invitation.role,
+        emailVerified: true,
+      })
+      .where(eq(user.email, invitation.email));
+
+    // Delete the invitation
+    await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
+
+    return { success: true, message: "Account created successfully" };
+  } catch (error) {
+    console.error("Error accepting invitation:", error);
+    return { success: false, message: "Failed to create account" };
+  }
+};
+
+// Get all pending invitations (SUPERADMIN only)
+export const getPendingInvitations = async () => {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    
+    // Only SUPERADMIN can view pending invitations
+    if (!session || session.user.role !== "SUPERADMIN") {
+      return { success: false, message: "Unauthorized" };
+    }
+
+    const invitations = await db
+      .select({
+        id: adminInvitation.id,
+        email: adminInvitation.email,
+        firstName: adminInvitation.firstName,
+        middleInitial: adminInvitation.middleInitial,
+        lastName: adminInvitation.lastName,
+        role: adminInvitation.role,
+        expiresAt: adminInvitation.expiresAt,
+        createdAt: adminInvitation.createdAt,
+      })
+      .from(adminInvitation)
+      .orderBy(adminInvitation.createdAt);
+
+    // Filter out expired invitations and clean them up
+    const now = new Date();
+    const validInvitations = [];
+    
+    for (const inv of invitations) {
+      if (now > inv.expiresAt) {
+        // Delete expired invitation
+        await db.delete(adminInvitation).where(eq(adminInvitation.id, inv.id));
+      } else {
+        validInvitations.push(inv);
+      }
+    }
+
+    return { success: true, invitations: validInvitations };
+  } catch (error) {
+    console.error("Error getting pending invitations:", error);
+    return { success: false, message: "Failed to retrieve invitations" };
+  }
+};
+
+// Cancel/delete an invitation (SUPERADMIN only)
+export const cancelInvitation = async (invitationId: string) => {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    
+    // Only SUPERADMIN can cancel invitations
+    if (!session || session.user.role !== "SUPERADMIN") {
+      return { success: false, message: "Unauthorized" };
+    }
+
+    // Delete the invitation
+    await db.delete(adminInvitation).where(eq(adminInvitation.id, invitationId));
+
+    return { success: true, message: "Invitation cancelled successfully" };
+  } catch (error) {
+    console.error("Error cancelling invitation:", error);
+    return { success: false, message: "Failed to cancel invitation" };
+  }
+};
 
 export const createAdmin = async (
+
+
   email: string,
   password: string,
   firstName: string,
