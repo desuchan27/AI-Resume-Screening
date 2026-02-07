@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAllAdmins } from "@/server/admin";
 import { AdminManagementClient } from "./admin-management-client";
-import Separator from "@/components/layout/separator";
+
 
 export default async function AdminManagementPage() {
   // Check if user is SUPERADMIN
@@ -23,9 +23,6 @@ export default async function AdminManagementPage() {
   }
 
   return (
-    <>
-      <Separator />
-      <AdminManagementClient admins={result.admins} />
-    </>
+    <AdminManagementClient admins={result.admins} />
   );
 }
