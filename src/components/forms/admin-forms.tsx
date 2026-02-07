@@ -88,7 +88,7 @@ export function NewAdminForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col bg-slate-100 py-[1.5rem] px-[2rem] w-full max-w-2xl mx-auto rounded-[1.5rem] gap-[1.5rem]"
+      className="flex flex-col bg-white border border-slate-200 py-[1.5rem] px-[2rem] w-full max-w-2xl mx-auto rounded-[1.5rem] gap-[1.5rem]"
     >
       <h2 className="text-[1.185rem] md:text-[1.5rem] font-semibold text-center pb-[0.5rem]">
         {formTitle}
@@ -186,7 +186,7 @@ export function NewAdminForm() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-[1rem] group relative w-full flex justify-center px-[1.5rem] py-[0.5rem] text-slate-50 font-semibold rounded-full bg-green-600 hover:bg-green-600/75 focus:ring-2 focus:ring-offset-2 focus:ring-slate-950 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
+          className="mt-[1rem] group relative w-full flex justify-center px-[1.5rem] py-[0.5rem] text-slate-50 font-semibold rounded-full bg-accent hover:bg-accent/75 focus:ring-2 focus:ring-offset-2 focus:ring-slate-950 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
         >
           Create Admin
         </button>
@@ -231,7 +231,7 @@ export function LoginForm() {
       const result = await signIn(formData.email, formData.password);
 
       if (result.success) {
-        router.push("/admin");
+        router.push("/");
         router.refresh();
       } else {
         setError((result.error as string) || "Invalid email or password!");
@@ -246,7 +246,7 @@ export function LoginForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col bg-slate-100 py-[1.5rem] px-[2rem] w-full max-w-2xl mx-auto rounded-[1.5rem] gap-[1.5rem]"
+      className="flex flex-col bg-white border border-slate-200 py-[1.5rem] px-[2rem] w-full max-w-2xl mx-auto rounded-[1.5rem] gap-[1.5rem]"
     >
       <h2 className="text-[1.185rem] md:text-[1.5rem] font-semibold text-center pb-[0.5rem]">
         Login Form
@@ -286,7 +286,7 @@ export function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-[1rem] group relative w-full flex justify-center px-[1.5rem] py-[0.5rem] text-slate-50 font-semibold rounded-full bg-green-600 hover:bg-green-600/75 focus:ring-2 focus:ring-offset-2 focus:ring-slate-950 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
+          className="mt-[1rem] group relative w-full flex justify-center px-[1.5rem] py-[0.5rem] text-slate-50 font-semibold rounded-full bg-accent hover:bg-accent/75 focus:ring-2 focus:ring-offset-2 focus:ring-slate-950 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
         >
           Login
         </button>
