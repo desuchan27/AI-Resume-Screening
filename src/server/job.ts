@@ -541,3 +541,74 @@ export const deleteJob = async (jobId: string) => {
     };
   }
 };
+
+// ========== PIN/UNPIN JOBS ==========
+
+import { pinnedJob } from "@/db/schema";
+
+export async function pinJob(jobId: string): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session) {
+      return { success: false, message: "Unauthorized" };
+    }
+
+    // Check if already pinned
+    const existing = await db.query.pinnedJob.findFirst({
+      where: and(
+        eq(pinnedJob.userId, session.user.id),
+        eq(pinnedJob.jobPostingId, jobId)
+      ),
+    });
+
+    if (existing) {
+      return { success: true, message: "Job already pinned" };
+    }
+
+    await db.insert(pinnedJob).values({
+      id: crypto.randomUUID(),
+      userId: session.user.id,
+      jobPostingId: jobId,
+    });
+
+    return { success: true, message: "Job pinned successfully" };
+  } catch (error) {
+    console.error("Error pinning job:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to pin job.",
+    };
+  }
+}
+
+export async function unpinJob(jobId: string): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  try {
+    const session = await auth.api.getSession({ headers: await headers() });
+    if (!session) {
+      return { success: false, message: "Unauthorized" };
+    }
+
+    await db
+      .delete(pinnedJob)
+      .where(
+        and(
+          eq(pinnedJob.userId, session.user.id),
+          eq(pinnedJob.jobPostingId, jobId)
+        )
+      );
+
+    return { success: true, message: "Job unpinned successfully" };
+  } catch (error) {
+    console.error("Error unpinning job:", error);
+    return {
+      success: false,
+      message: error instanceof Error ? error.message : "Failed to unpin job.",
+    };
+  }
+}

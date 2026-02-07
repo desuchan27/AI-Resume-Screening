@@ -81,7 +81,7 @@ function SidebarLink({
 export function Sidebar() {
   return (
     <nav className="w-48 xl:w-64 bg-white border-r border-slate-200 sticky top-0 left-0 h-screen px-[1rem] py-[1.5rem] flex flex-col gap-8">
-      <h2 className="text-2xl font-bold">Dashboard</h2>
+      <h2 className="text-2xl font-bold">AI Job Screening</h2>
 
       <div className="flex flex-col gap-6">
         {/* Recruitment Section */}
