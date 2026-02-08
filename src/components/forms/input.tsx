@@ -5,7 +5,7 @@ import { forwardRef } from "react";
 type InputProps = {
   label?: string;
   isMandatory?: boolean;
-  type?: "text" | "email" | "password" | "date";
+  type?: "text" | "email" | "password" | "date" | "time";
   variant?: "default" | "textarea";
   size?: "sm" | "md" | "lg";
   placeholder?: string;
@@ -13,6 +13,7 @@ type InputProps = {
   onChange?: (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => void;
+  required?: boolean;
   onKeyDown?: (
     e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => void;
@@ -51,6 +52,7 @@ export const Input = forwardRef<
       leftIcon,
       autoFocus = false,
       disabled = false,
+      required = false,
     },
     ref
   ) => {
@@ -94,10 +96,10 @@ export const Input = forwardRef<
             disabled={disabled}
             className={baseClasses}
           />
-        ) : type === "date" ? (
+        ) : type === "date" || type === "time" ? (
           <input
             ref={ref as React.Ref<HTMLInputElement>}
-            type="date"
+            type={type}
             id={inputId}
             name={name}
             placeholder={placeholder}
@@ -107,6 +109,7 @@ export const Input = forwardRef<
             onBlur={onBlur}
             autoFocus={autoFocus}
             disabled={disabled}
+            required={required}
             className={baseClasses}
           />
         ) : leftIcon ? (
@@ -126,6 +129,7 @@ export const Input = forwardRef<
               onBlur={onBlur}
               autoFocus={autoFocus}
               disabled={disabled}
+              required={required}
               className={`${baseClasses} pl-10`}
             />
           </div>
@@ -142,6 +146,7 @@ export const Input = forwardRef<
             onBlur={onBlur}
             autoFocus={autoFocus}
             disabled={disabled}
+            required={required}
             className={baseClasses}
           />
         )}

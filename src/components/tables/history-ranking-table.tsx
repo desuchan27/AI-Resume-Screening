@@ -40,6 +40,7 @@ type Application = {
   remarks: string;
   status: ApplicationStatus;
   submittedAt: Date;
+  interviewDate?: Date;
 };
 
 type HistoryRankingTableProps = {
@@ -118,8 +119,9 @@ export function HistoryRankingTable({
         comparison = a.name.localeCompare(b.name);
         break;
       case "submission":
-        comparison =
-          new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime();
+        const dateA = statusFilter === "INTERVIEW" && a.interviewDate ? a.interviewDate : a.submittedAt;
+        const dateB = statusFilter === "INTERVIEW" && b.interviewDate ? b.interviewDate : b.submittedAt;
+        comparison = new Date(dateB).getTime() - new Date(dateA).getTime();
         break;
       default:
         return 0;
@@ -224,7 +226,8 @@ export function HistoryRankingTable({
                   }`}
                   onClick={() => handleColumnSort("submission")}
                 >
-                  Date{renderSortIcon("submission")}
+                  {statusFilter === "INTERVIEW" ? "Interview Date" : "Date"}
+                  {renderSortIcon("submission")}
                 </th>
                 <th className="font-medium text-slate-600">Grade</th>
                 <th className="font-medium text-slate-600">Remarks</th>
@@ -273,7 +276,14 @@ export function HistoryRankingTable({
                     </Link>
                   </td>
                   <td className="!text-slate-500 !font-light">
-                    {formatDate(app.submittedAt)}
+                    {statusFilter === "INTERVIEW" && app.interviewDate ? (
+                        <div className="flex flex-col">
+                            <span className="font-medium text-slate-700">{formatDate(app.interviewDate)}</span>
+                            <span className="text-xs text-slate-400">Scheduled</span>
+                        </div>
+                    ) : (
+                        formatDate(app.submittedAt)
+                    )}
                   </td>
                   <td>
                     <div className="flex flex-col items-start justify-start">

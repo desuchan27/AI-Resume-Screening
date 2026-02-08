@@ -22,6 +22,9 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
     
     // Fetch CURRENT applications only (batchId is null = not archived)
     // Explicitly select columns to avoid issues with schema mismatches
+    const interviewsImport = await import("@/db/schema");
+    const interviewsTable = interviewsImport.interviews;
+
     const results = await db
       .select({
         id: jobApplication.id,
@@ -34,9 +37,11 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
         createdAt: jobApplication.createdAt,
         analysisScore: aiAnalysis.score,
         analysisText: aiAnalysis.analysis,
+        interviewDate: interviewsTable.date,
       })
       .from(jobApplication)
       .leftJoin(aiAnalysis, eq(aiAnalysis.jobApplicationId, jobApplication.id))
+      .leftJoin(interviewsTable, eq(interviewsTable.jobApplicationId, jobApplication.id))
       .where(
         and(
           eq(jobApplication.jobPostingId, jobPostingId),
@@ -45,8 +50,25 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
       )
       .orderBy(desc(jobApplication.createdAt));
 
+    // Dedup results (in case of multiple interviews, take the latest one or just one)
+    const uniqueApps = new Map();
+    results.forEach(row => {
+        if (!uniqueApps.has(row.id)) {
+            uniqueApps.set(row.id, row);
+        } else {
+            // If already exists, maybe check if this row has a newer interview? 
+            // For now, first one (ordered by createdAt descending) is fine, but we joined interviews...
+            // the order is by app.createdAt. Interviews order is undefined.
+            // Let's assume one interview for now or just take the first found.
+            const existing = uniqueApps.get(row.id);
+            if (!existing.interviewDate && row.interviewDate) {
+                uniqueApps.set(row.id, row);
+            }
+        }
+    });
+
     // Transform applications to include ranking and formatted data
-    const applicationsWithRanking = results
+    const applicationsWithRanking = Array.from(uniqueApps.values())
       .map((row, index) => {
         const score = row.analysisScore ?? null;
         
@@ -71,6 +93,7 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
           remarks: row.analysisText || "No AI analysis available yet",
           status: row.status,
           submittedAt: row.createdAt,
+          interviewDate: row.interviewDate ? new Date(row.interviewDate) : undefined,
         };
       })
       // Sort by score (highest first), then by submission date
@@ -109,6 +132,27 @@ export const updateApplicationStatus = async (
   "use server";
   
   try {
+    // Check current status before updating
+    const [currentApp] = await db
+      .select({ status: jobApplication.status })
+      .from(jobApplication)
+      .where(eq(jobApplication.id, applicationId))
+      .limit(1);
+
+    if (!currentApp) {
+      throw new Error("Application not found");
+    }
+
+    // If changing FROM Interview TO something else, delete the interview record
+    if (currentApp.status === "INTERVIEW" && status !== "INTERVIEW") {
+      const interviewsImport = await import("@/db/schema");
+      const interviewsTable = interviewsImport.interviews;
+      
+      await db
+        .delete(interviewsTable)
+        .where(eq(interviewsTable.jobApplicationId, applicationId));
+    }
+
     const [updatedApplication] = await db
       .update(jobApplication)
       .set({ status })
@@ -116,7 +160,7 @@ export const updateApplicationStatus = async (
       .returning();
 
     if (!updatedApplication) {
-      throw new Error("Application not found");
+      throw new Error("Application not found"); // Should not happen given check above
     }
 
     // Revalidate the path if provided

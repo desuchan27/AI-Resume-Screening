@@ -123,6 +123,7 @@ export async function getBatchByUrl(slug: string, urlParam: string) {
       where: eq(jobApplication.batchId, batch.id),
       with: {
         aiAnalysis: true,
+        interviews: true,
       },
       orderBy: (app, { desc }) => [desc(app.createdAt)],
     });

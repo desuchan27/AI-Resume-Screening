@@ -24,6 +24,7 @@ import { ApplicationStatus } from "@/lib/application-status-config";
 import { updateApplicationStatus } from "@/server/application";
 import { ScoreCircle } from "@/components/ui/score-circle";
 import { BatchEmailModal } from "@/components/modals/batch-email-modal";
+import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
 
 // Application status options based on applicationStatusEnum
 const APPLICATION_STATUS_OPTIONS = [
@@ -46,6 +47,7 @@ type Application = {
   remarks: string;
   status: ApplicationStatus;
   submittedAt: Date;
+  interviewDate?: Date;
 };
 
 type RankingTableProps = {
@@ -81,6 +83,13 @@ export function RankingTable({
     Record<string, ApplicationStatus>
   >({});
   const [isSaving, setIsSaving] = useState(false);
+  const [interviewModalState, setInterviewModalState] = useState<{
+    isOpen: boolean;
+    applicationId: string | null;
+  }>({
+    isOpen: false,
+    applicationId: null,
+  });
 
   const hasChanges = Object.keys(statusChanges).length > 0;
 
@@ -93,6 +102,14 @@ export function RankingTable({
       (app) => app.id === applicationId
     )?.status;
 
+    if (newStatus === "INTERVIEW") {
+      setInterviewModalState({
+        isOpen: true,
+        applicationId,
+      });
+      return;
+    }
+
     if (originalStatus === newStatus) {
       // Remove from changes if reverting to original
       const newChanges = { ...statusChanges };
@@ -103,6 +120,23 @@ export function RankingTable({
       setStatusChanges({
         ...statusChanges,
         [applicationId]: newStatus,
+      });
+    }
+  };
+
+  const handleInterviewScheduled = (status: ApplicationStatus) => {
+    if (interviewModalState.applicationId) {
+      // Logic for after modal success:
+      // The modal creates the interview AND updates status on server?
+      // Yes, createInterview updates status to INTERVIEW.
+      // But here we are in a "draft" mode until "Save Changes" is clicked?
+      // Actually, createInterview action is instant.
+      // So we should probably refresh data.
+      router.refresh(); 
+      // And we might want to update local state to reflect INTERVIEW status if router refresh is slow?
+      setStatusChanges({
+        ...statusChanges,
+        [interviewModalState.applicationId]: status,
       });
     }
   };
@@ -197,8 +231,10 @@ export function RankingTable({
         comparison = a.name.localeCompare(b.name);
         break;
       case "submission":
-        comparison =
-          new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime();
+
+        const dateA = statusFilter === "INTERVIEW" && a.interviewDate ? new Date(a.interviewDate).getTime() : new Date(a.submittedAt).getTime();
+        const dateB = statusFilter === "INTERVIEW" && b.interviewDate ? new Date(b.interviewDate).getTime() : new Date(b.submittedAt).getTime();
+        comparison = dateB - dateA;
         break;
       default:
         return 0;
@@ -364,7 +400,8 @@ export function RankingTable({
                   }`}
                   onClick={() => handleColumnSort("submission")}
                 >
-                  Date{renderSortIcon("submission")}
+                  {statusFilter === "INTERVIEW" ? "Interview Date" : "Date"}
+                  {renderSortIcon("submission")}
                 </th>
                 <th className="font-medium text-slate-600">Grade</th>
                 <th className="font-medium text-slate-600">Remarks</th>
@@ -421,7 +458,14 @@ export function RankingTable({
                     </Link>
                   </td>
                   <td className="!text-slate-500 !font-light">
-                    {formatDate(app.submittedAt)}
+                    {statusFilter === "INTERVIEW" && app.interviewDate ? (
+                        <div className="flex flex-col">
+                            <span className="font-medium text-slate-700">{formatDate(app.interviewDate)}</span>
+                            <span className="text-xs text-slate-400">Scheduled</span>
+                        </div>
+                    ) : (
+                        formatDate(app.submittedAt)
+                    )}
                   </td>
                   <td>
                     <div className="flex flex-col items-start justify-start">
@@ -604,7 +648,6 @@ export function RankingTable({
         </div>
       </div>
       
-      {/* Batch Email Modal */}
       <BatchEmailModal 
         isOpen={isBatchEmailOpen}
         onClose={() => setIsBatchEmailOpen(false)}
@@ -613,6 +656,13 @@ export function RankingTable({
             // Optional: Clear selection after sending?
             // setSelectedIds(new Set());
         }}
+      />
+      
+      <InterviewScheduleModal
+        isOpen={interviewModalState.isOpen}
+        onClose={() => setInterviewModalState({ ...interviewModalState, isOpen: false })}
+        applicationId={interviewModalState.applicationId || ""}
+        onSuccess={handleInterviewScheduled}
       />
     </div>
   );

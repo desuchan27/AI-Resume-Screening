@@ -64,6 +64,7 @@ export default function BatchHistoryPage() {
     remarks: app.aiAnalysis?.analysis?.substring(0, 200) || "No AI analysis available",
     status: app.status as ApplicationStatus,
     submittedAt: new Date(app.createdAt),
+    interviewDate: app.interviews?.[0]?.date ? new Date(app.interviews[0].date) : undefined,
   }));
 
   // Sort by AI score (descending)
