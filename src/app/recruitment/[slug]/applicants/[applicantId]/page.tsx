@@ -282,6 +282,53 @@ export default async function ApplicantDetailPage({
                     </label>
                     <p className="text-slate-900">{app.lastName}</p>
                   </div>
+                  {/* Suffix */}
+                  {app.suffix && (
+                    <div>
+                      <label className="text-sm font-medium text-slate-600">
+                        Suffix
+                      </label>
+                      <p className="text-slate-900">{app.suffix}</p>
+                    </div>
+                  )}
+                  {/* Address */}
+                  <div className="md:col-span-2">
+                    <label className="text-sm font-medium text-slate-600">
+                      Address
+                    </label>
+                    <p className="text-slate-900">{app.address || "N/A"}</p>
+                  </div>
+                  {/* Education */}
+                  <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-2 pt-4 border-t border-slate-100">
+                    <div>
+                        <label className="text-sm font-medium text-slate-600">
+                        Educational Attainment
+                        </label>
+                        <p className="text-slate-900">{app.educationalAttainment || "N/A"}</p>
+                    </div>
+                     <div>
+                        <label className="text-sm font-medium text-slate-600">
+                        Course/Degree
+                        </label>
+                        <p className="text-slate-900">{app.courseDegree || "N/A"}</p>
+                    </div>
+                     <div className="md:col-span-2">
+                        <label className="text-sm font-medium text-slate-600">
+                        School Graduated
+                        </label>
+                        <p className="text-slate-900">{app.schoolGraduated || "N/A"}</p>
+                    </div>
+                  </div>
+                   {/* Referral */}
+                  <div className="md:col-span-2 mt-2 pt-4 border-t border-slate-100">
+                    <label className="text-sm font-medium text-slate-600">
+                      How did you hear about us?
+                    </label>
+                    <p className="text-slate-900">
+                        {app.hearAboutUs}
+                        {app.hearAboutUsDetails ? ` - ${app.hearAboutUsDetails}` : ""}
+                    </p>
+                  </div>
                 </div>
               </div>
 

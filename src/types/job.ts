@@ -55,6 +55,13 @@ export interface Application {
   lastName: string;
   email: string;
   phone: string;
+  suffix?: string | null;
+  address?: string | null;
+  educationalAttainment?: string | null;
+  courseDegree?: string | null;
+  schoolGraduated?: string | null;
+  hearAboutUs?: string | null;
+  hearAboutUsDetails?: string | null;
   willingToBeAssignedInButuan: string;
   willingToStartASAP: string;
   whyShouldWeHireYou: string;

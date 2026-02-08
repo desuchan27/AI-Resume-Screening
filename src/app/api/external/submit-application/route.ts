@@ -105,6 +105,16 @@ export async function POST(req: NextRequest) {
         lastName: step2.lastName,
         email: step2.email,
         phone: step2.phone,
+        
+        // New fields
+        suffix: step2.suffix || null,
+        address: step2.address || null,
+        educationalAttainment: step2.educationalAttainment || null,
+        courseDegree: step2.courseDegree || null,
+        schoolGraduated: step2.schoolGraduated || null,
+        hearAboutUs: step2.hearAboutUs || null,
+        hearAboutUsDetails: step2.hearAboutUsDetails || null,
+
         applicantImage: step1.applicantImage || null,
         willingToBeAssignedInButuan,
         willingToStartASAP,
