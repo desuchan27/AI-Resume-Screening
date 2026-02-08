@@ -272,6 +272,18 @@ export const pinnedJob = pgTable("pinned_job", {
   pinnedAt: timestamp("pinned_at").defaultNow().notNull(),
 });
 
+// INTERVIEWS: Scheduled interviews for applicants
+export const interviews = pgTable("interviews", {
+  id: text("id").primaryKey(),
+  jobApplicationId: text("job_application_id").notNull().references(() => jobApplication.id, { onDelete: "cascade" }),
+  date: timestamp("date").notNull(),
+  location: text("location").notNull(),
+  notes: text("notes"),
+  allDay: boolean("all_day").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
 // --- RELATIONS ---
 
 export const hiringBatchRelations = relations(hiringBatch, ({ one, many }) => ({
@@ -356,6 +368,7 @@ export const jobApplicationRelations = relations(jobApplication, ({ one, many })
   }),
   aiAnalysis: one(aiAnalysis),
   attachments: many(applicationAttachment),
+  interviews: many(interviews),
 }));
 
 export const aiAnalysisRelations = relations(aiAnalysis, ({ one }) => ({
@@ -387,6 +400,13 @@ export const pinnedJobRelations = relations(pinnedJob, ({ one }) => ({
   }),
 }));
 
+export const interviewsRelations = relations(interviews, ({ one }) => ({
+  application: one(jobApplication, {
+    fields: [interviews.jobApplicationId],
+    references: [jobApplication.id],
+  }),
+}));
+
 // --- EXPORT ---
 
 export const schema = {
@@ -411,6 +431,7 @@ export const schema = {
   pinnedJob,
   emailTemplate,
   emailLogs,
+  interviews,
 
   jobPostingRelations,
   hiringBatchRelations,
@@ -424,4 +445,5 @@ export const schema = {
   applicationAttachmentRelations,
   aiAnalysisRelations,
   pinnedJobRelations,
+  interviewsRelations,
 };
