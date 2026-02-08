@@ -6,6 +6,7 @@ import { ApplicationStatusDropdown } from "@/components/ui/application-status-dr
 import { Check, RefreshCcw } from "lucide-react";
 import { updateApplicationStatus, reAnalyzeApplication } from "@/server/application";
 import { useRouter } from "next/navigation";
+import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
 
 type ApplicationStatus =
   | "PENDING"
@@ -29,6 +30,8 @@ export function ApplicantStatusControls({
   const [status, setStatus] = useState<ApplicationStatus>(initialStatus);
   const [isSaving, setIsSaving] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isInterviewModalOpen, setIsInterviewModalOpen] = useState(false);
+  
   const hasChanges = status !== initialStatus;
 
   // For archived applicants, restrict allowed statuses
@@ -44,6 +47,11 @@ export function ApplicantStatusControls({
   const isLocked = isArchived && !["QUALIFIED", "WAITLISTED"].includes(initialStatus);
 
   const handleStatusChange = (newStatus: string) => {
+    if (newStatus === "INTERVIEW") {
+      setIsInterviewModalOpen(true);
+      // We don't setStatus here immediately, we let the modal handle it
+      return;
+    }
     setStatus(newStatus as ApplicationStatus);
   };
 
@@ -88,8 +96,23 @@ export function ApplicantStatusControls({
     }
   };
 
+  const handleInterviewScheduled = (newStatus: ApplicationStatus) => {
+    // The modal already created the interview AND updated the status on the server.
+    // So we just update local state and refresh.
+    setStatus(newStatus);
+    router.refresh();
+  };
+
   return (
     <div className="flex justify-between items-center bg-white border-t border-slate-200 p-6">
+      {/* Interview Modal */}
+      <InterviewScheduleModal
+        isOpen={isInterviewModalOpen}
+        onClose={() => setIsInterviewModalOpen(false)}
+        applicationId={applicationId}
+        onSuccess={handleInterviewScheduled}
+      />
+
       {/* Left: Re-Analyze Button */}
       <div>
         <Button
