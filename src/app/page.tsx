@@ -228,6 +228,9 @@ function DraftJobsTable({
 }
 
 // Local component: Interview Table
+import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
+import { useRouter } from "next/navigation";
+
 function InterviewTable({
   applicants,
   loading,
@@ -235,6 +238,10 @@ function InterviewTable({
   applicants: InterviewApplicant[];
   loading: boolean;
 }) {
+  const router = useRouter();
+  const [selectedApplicant, setSelectedApplicant] = useState<InterviewApplicant | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -247,6 +254,20 @@ function InterviewTable({
       hour: "2-digit",
       minute: "2-digit",
     });
+  };
+
+  const handleCardClick = (applicant: InterviewApplicant) => {
+    setSelectedApplicant(applicant);
+    setIsModalOpen(true);
+  };
+
+  const handleModalClose = () => {
+    setIsModalOpen(false);
+    setSelectedApplicant(null);
+  };
+
+  const handleSuccess = () => {
+    router.refresh();
   };
 
   if (loading) {
@@ -283,56 +304,78 @@ function InterviewTable({
   }
 
   return (
-    <TableContainer className="w-full flex flex-col">
-      <TableHeader className="flex items-center gap-2">
-        <CalendarCheckIcon className="w-4 h-4 text-slate-600" />
-        <h2 className="text-[1rem] font-semibold">For Interview</h2>
-      </TableHeader>
-      <TableBody className="flex flex-row gap-[1rem] overflow-x-auto p-0">
-        {applicants.map((applicant) => (
-          <Link
-            key={applicant.id}
-            href={`/recruitment/${applicant.jobSlug}/applicants/${applicant.id}`}
-            className="shrink-0 flex flex-col items-center justify-center w-[160px] p-4 bg-white border border-slate-200 rounded-xl hover:border-slate-400 hover:shadow-sm transition-all gap-3"
-          >
-            {/* Avatar */}
-            <div className="shrink-0">
-              {applicant.applicantImage ? (
-                <img
-                  src={applicant.applicantImage}
-                  alt={`${applicant.firstName} ${applicant.lastName}`}
-                  className="w-12 h-12 rounded-full object-cover border border-slate-100"
-                />
-              ) : (
-                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center border border-slate-200">
-                  <span className="text-slate-400 font-semibold text-lg">
-                    {applicant.firstName[0]}
-                  </span>
+    <>
+      <TableContainer className="w-full flex flex-col">
+        <TableHeader className="flex items-center gap-2">
+          <CalendarCheckIcon className="w-4 h-4 text-slate-600" />
+          <h2 className="text-[1rem] font-semibold">For Interview</h2>
+        </TableHeader>
+        <TableBody className="flex flex-row gap-[1rem] overflow-x-auto p-0 pb-2">
+          {applicants.map((applicant) => (
+            <div
+              key={applicant.id}
+              onClick={() => handleCardClick(applicant)}
+              className="shrink-0 flex flex-col items-center justify-center w-[160px] p-4 bg-white border border-slate-200 rounded-xl hover:border-slate-400 hover:shadow-sm transition-all gap-3 cursor-pointer select-none"
+            >
+              {/* Avatar */}
+              <div className="shrink-0">
+                {applicant.applicantImage ? (
+                  <img
+                    src={applicant.applicantImage}
+                    alt={`${applicant.firstName} ${applicant.lastName}`}
+                    className="w-12 h-12 rounded-full object-cover border border-slate-100"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center border border-slate-200">
+                    <span className="text-slate-400 font-semibold text-lg">
+                      {applicant.firstName[0]}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="text-center">
+                {/* Big bold date */}
+                <div className="text-lg font-bold text-slate-900 leading-tight">
+                  {applicant.interviewDate ? formatDate(applicant.interviewDate) : "TBD"}
                 </div>
-              )}
-            </div>
-
-            <div className="text-center">
-              {/* Big bold date */}
-              <div className="text-lg font-bold text-slate-900 leading-tight">
-                {applicant.interviewDate ? formatDate(applicant.interviewDate) : "TBD"}
+                {/* Small thin time */}
+                <div className="text-xs font-light text-slate-500 mt-1">
+                  {applicant.interviewDate ? formatTime(applicant.interviewDate) : "Time not set"}
+                </div>
               </div>
-              {/* Small thin time */}
-              <div className="text-xs font-light text-slate-500 mt-1">
-                {applicant.interviewDate ? formatTime(applicant.interviewDate) : "Time not set"}
+
+              {/* Applicant Name */}
+              <div className="text-center w-full">
+                <p className="text-sm font-medium text-slate-700 w-full">
+                  {applicant.firstName} {applicant.lastName}
+                </p>
               </div>
             </div>
+          ))}
+        </TableBody>
+      </TableContainer>
 
-            {/* Applicant Name */}
-            <div className="text-center w-full">
-              <p className="text-sm font-medium text-slate-700 w-full">
-                {applicant.firstName} {applicant.lastName}
-              </p>
-            </div>
-          </Link>
-        ))}
-      </TableBody>
-    </TableContainer>
+      {selectedApplicant && (
+        <InterviewScheduleModal
+          isOpen={isModalOpen}
+          onClose={handleModalClose}
+          applicationId={selectedApplicant.id}
+          onSuccess={handleSuccess}
+          existingInterview={
+            selectedApplicant.interviewId && selectedApplicant.interviewDate
+              ? {
+                  id: selectedApplicant.interviewId,
+                  date: selectedApplicant.interviewDate,
+                  location: selectedApplicant.location || "",
+                  notes: selectedApplicant.notes,
+                }
+              : null
+          }
+          applicantLink={`/recruitment/${selectedApplicant.jobSlug}/applicants/${selectedApplicant.id}`}
+        />
+      )}
+    </>
   );
 }
 

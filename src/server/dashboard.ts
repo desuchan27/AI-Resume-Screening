@@ -157,6 +157,9 @@ export type InterviewApplicant = {
   jobSlug: string;
   updatedAt: Date;
   interviewDate: Date | null;
+  interviewId: string | null;
+  location: string | null;
+  notes: string | null;
 };
 
 export async function getInterviewApplicants(): Promise<{
@@ -197,17 +200,23 @@ export async function getInterviewApplicants(): Promise<{
 
     const interviewApplicants: InterviewApplicant[] = applications
       .filter((app) => app.posting) // Only include if job still exists
-      .map((app) => ({
-        id: app.id,
-        firstName: app.firstName,
-        lastName: app.lastName,
-        email: app.email,
-        applicantImage: app.applicantImage,
-        jobTitle: app.posting!.title,
-        jobSlug: app.posting!.slug,
-        updatedAt: app.updatedAt,
-        interviewDate: app.interviews.length > 0 ? new Date(app.interviews[0].date) : null,
-      }))
+      .map((app) => {
+        const interview = app.interviews.length > 0 ? app.interviews[0] : null;
+        return {
+          id: app.id,
+          firstName: app.firstName,
+          lastName: app.lastName,
+          email: app.email,
+          applicantImage: app.applicantImage,
+          jobTitle: app.posting!.title,
+          jobSlug: app.posting!.slug,
+          updatedAt: app.updatedAt,
+          interviewDate: interview ? new Date(interview.date) : null,
+          interviewId: interview ? interview.id : null,
+          location: interview ? interview.location : null,
+          notes: interview ? interview.notes : null,
+        };
+      })
       .sort((a, b) => {
         // Sort explicitly by date:
         // 1. If both have dates, earlier date comes first (ascending).

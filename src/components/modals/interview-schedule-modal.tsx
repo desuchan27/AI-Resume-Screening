@@ -19,6 +19,7 @@ type InterviewScheduleModalProps = {
     location: string;
     notes?: string | null;
   } | null;
+  applicantLink?: string;
 };
 
 export function InterviewScheduleModal({
@@ -27,6 +28,7 @@ export function InterviewScheduleModal({
   applicationId,
   onSuccess,
   existingInterview,
+  applicantLink,
 }: InterviewScheduleModalProps) {
   // Initialize state from existingInterview if available
   const [date, setDate] = useState(
@@ -162,24 +164,36 @@ export function InterviewScheduleModal({
             </div>
           )}
 
-          <div className="pt-4 flex gap-3">
-            <Button
-              type="button"
-              variant="outlined"
-              onClick={onClose}
-              className="flex-1"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              isLoading={loading}
-              className="flex-1"
-              rightIcon={!loading && <Check className="w-4 h-4" />}
-            >
-              {existingInterview ? "Save Changes" : "Schedule Interview"}
-            </Button>
+          <div className="pt-4 flex flex-col gap-3">
+            <div className="flex gap-3">
+              <Button
+                type="button"
+                variant="outlined"
+                onClick={onClose}
+                className="flex-1"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                isLoading={loading}
+                className="flex-1"
+                rightIcon={!loading && <Check className="w-4 h-4" />}
+              >
+                {existingInterview ? "Save Changes" : "Schedule Interview"}
+              </Button>
+            </div>
+
+            {applicantLink && (
+              <a
+                href={applicantLink}
+                className="w-full text-center py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-lg transition-colors flex items-center justify-center gap-2 text-sm"
+              >
+                View Full Application
+                <AlignLeft className="w-4 h-4" />
+              </a>
+            )}
           </div>
           
           {!existingInterview && (
