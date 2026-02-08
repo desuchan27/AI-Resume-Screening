@@ -53,6 +53,7 @@ type Application = {
 type RankingTableProps = {
   applications: Application[];
   jobSlug: string;
+  jobTitle?: string;
   onStatusChange?: (
     applicationId: string,
     newStatus: ApplicationStatus
@@ -64,6 +65,7 @@ type SortOption = "ranking" | "name" | "submission";
 export function RankingTable({
   applications,
   jobSlug,
+  jobTitle,
 }: RankingTableProps) {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
@@ -652,6 +654,7 @@ export function RankingTable({
         isOpen={isBatchEmailOpen}
         onClose={() => setIsBatchEmailOpen(false)}
         selectedApplicants={selectedApplicantsData}
+        jobTitle={jobTitle}
         onSuccess={() => {
             // Optional: Clear selection after sending?
             // setSelectedIds(new Set());

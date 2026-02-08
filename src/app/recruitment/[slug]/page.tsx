@@ -72,6 +72,7 @@ export default async function JobPage({
           <RankingTable
             applications={applications}
             jobSlug={slug}
+            jobTitle={job.title}
           />
         )}
       </div>

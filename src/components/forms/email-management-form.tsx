@@ -24,72 +24,7 @@ const STATUS_LABELS: Record<string, string> = {
   INTERVIEW: "Interview Invitation",
 };
 
-// Local component to render the preview safely
-function EmailPreview({ subject, message }: { subject: string; message: string }) {
-  // We need to import the generator logic or duplicate it slightly for client-side preview.
-  // Since the template generator is pure string manipulation, we can replicate specific parts or 
-  // ideally imports should be shared. However, importing server actions/lib in client component might be tricky if they have node dependencies.
-  // Let's implement a client-safe version of the layout here for preview purposes to ensure instant feedback.
-  
-  const formattedMessage = message.includes("<")
-    ? message
-    : message
-        .split("\n")
-        .map((line) => `<p style="margin: 0 0 16px; font-size: 16px; line-height: 24px; color: #3f3f46;">${line}</p>`)
-        .join("");
-
-  const html = `
-    <div style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #ffffff; height: 100%; border-radius: 8px;">
-      <table role="presentation" style="width: 100%; height: 100%; border-collapse: collapse;">
-        <tr>
-          <td align="center" valign="top" style="padding: 0;">
-            <table role="presentation" style="width: 100%; height: 100%; max-width: 100%; background-color: #ffffff; border-radius: 8px; overflow: hidden;">
-              <!-- Header -->
-              <tr>
-                <td style="padding: 30px 30px 20px; text-align: center; background: linear-gradient(135deg, #8fa31e 0%, #6d7d17 100%); height: 80px;">
-                  <h1 style="margin: 0; color: #ffffff; font-size: 20px; font-weight: 600; line-height: 1.2;">
-                    ${subject || "No Subject"}
-                  </h1>
-                </td>
-              </tr>
-              
-              <!-- Body -->
-              <tr>
-                <td style="padding: 30px; vertical-align: top;">
-                  <div style="font-size: 14px; line-height: 22px; color: #3f3f46;">
-                    ${formattedMessage || "<span style='color: #9ca3af; font-style: italic;'>Your message will appear here...</span>"}
-                  </div>
-                  
-                  <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #e4e4e7;">
-                    <p style="margin: 0; font-size: 11px; line-height: 16px; color: #a1a1aa;">
-                      You received this email because you applied for a position at MJHS.
-                    </p>
-                  </div>
-                </td>
-              </tr>
-              
-              <!-- Footer -->
-              <tr>
-                <td style="padding: 16px 30px; background-color: #f4f4f5; height: 50px;">
-                  <p style="margin: 0; font-size: 11px; line-height: 16px; color: #71717a; text-align: center;">
-                    © ${new Date().getFullYear()} MJHS Recruitment Team. All rights reserved.
-                  </p>
-                </td>
-              </tr>
-            </table>
-          </td>
-        </tr>
-      </table>
-    </div>
-  `;
-
-  return (
-    <div 
-        className="w-full h-full rounded-lg overflow-hidden"
-        dangerouslySetInnerHTML={{ __html: html }} 
-    />
-  );
-}
+import { EmailPreview } from "@/components/email/email-preview";
 
 export function EmailManagementForm({
   initialTemplates,
@@ -193,7 +128,13 @@ export function EmailManagementForm({
                 placeholder="Type your email message here..."
               />
               <p className="text-xs text-slate-500 mt-1">
-                Variable: <strong>{`{name}`}</strong> will be replaced with the applicant's name.
+                Variables: <strong>{`{name}`}</strong> (Applicant Name), <strong>{`{jobTitle}`}</strong> (Job Position).
+                {selectedStatus === "INTERVIEW" && (
+                  <>
+                    <br />
+                    Additional variables: <strong>{`{date}, {time}, {location}, {notes}`}</strong>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -223,7 +164,13 @@ export function EmailManagementForm({
          <div className="h-full rounded-xl overflow-hidden shadow-sm ring-1 ring-slate-200">
             <EmailPreview 
                 subject={formState.subject} 
-                message={formState.message.replace(/{name}/g, "John Doe")} 
+                message={formState.message
+                    .replace(/{name}/g, "John Doe")
+                    .replace(/{date}/g, "Monday, January 1st, 2026")
+                    .replace(/{time}/g, "10:00 AM")
+                    .replace(/{location}/g, "Online Meeting")
+                    .replace(/{notes}/g, "Note: Please bring your portfolio.")
+                } 
             />
          </div>
       </div>

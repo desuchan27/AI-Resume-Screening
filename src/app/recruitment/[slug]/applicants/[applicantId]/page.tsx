@@ -243,6 +243,7 @@ export default async function ApplicantDetailPage({
                   applicantEmail={app.email}
                   applicantName={app.name}
                   currentStatus={app.status}
+                  jobTitle={job.title}
                 />
               </div>
             </div>
