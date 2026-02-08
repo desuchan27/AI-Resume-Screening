@@ -1,7 +1,7 @@
 "use server";
 
 import { db } from "@/db/drizzle";
-import { jobPosting, jobApplication, pinnedJob } from "@/db/schema";
+import { jobPosting, jobApplication, pinnedJob, interviews } from "@/db/schema";
 import { eq, and, isNull, gte, desc } from "drizzle-orm";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
@@ -156,6 +156,7 @@ export type InterviewApplicant = {
   jobTitle: string;
   jobSlug: string;
   updatedAt: Date;
+  interviewDate: Date | null;
 };
 
 export async function getInterviewApplicants(): Promise<{
@@ -177,6 +178,10 @@ export async function getInterviewApplicants(): Promise<{
             slug: true,
           },
         },
+        interviews: {
+          orderBy: [desc(interviews.date)],
+          limit: 1,
+        },
       },
       columns: {
         id: true,
@@ -187,7 +192,7 @@ export async function getInterviewApplicants(): Promise<{
         updatedAt: true,
       },
       orderBy: [desc(jobApplication.updatedAt)],
-      limit: 10, // Limit for dashboard
+      limit: 50, // Increase limit to allow sorting by date in memory (most relevant first)
     });
 
     const interviewApplicants: InterviewApplicant[] = applications
@@ -201,7 +206,23 @@ export async function getInterviewApplicants(): Promise<{
         jobTitle: app.posting!.title,
         jobSlug: app.posting!.slug,
         updatedAt: app.updatedAt,
-      }));
+        interviewDate: app.interviews.length > 0 ? new Date(app.interviews[0].date) : null,
+      }))
+      .sort((a, b) => {
+        // Sort explicitly by date:
+        // 1. If both have dates, earlier date comes first (ascending).
+        // 2. If one has date and other doesn't, one with date comes first.
+        // 3. If neither has date, fallback to updatedAt (newest first).
+        
+        if (a.interviewDate && b.interviewDate) {
+          return a.interviewDate.getTime() - b.interviewDate.getTime();
+        }
+        if (a.interviewDate) return -1;
+        if (b.interviewDate) return 1;
+        
+        return b.updatedAt.getTime() - a.updatedAt.getTime();
+      })
+      .slice(0, 10); // Return top 10 soonest
 
     return { success: true, applicants: interviewApplicants };
   } catch (error) {

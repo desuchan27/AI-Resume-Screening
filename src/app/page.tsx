@@ -17,7 +17,6 @@ import {
 } from "@/server/dashboard";
 import { unpinJob } from "@/server/job";
 import { JobCard } from "@/components/cards/job-card";
-import { InterviewTable as InterviewTableComponent } from "@/components/tables/interview-table";
 import { ApplicationTimeline as ApplicationTimelineComponent } from "@/components/tables/application-timeline";
 import { LinkButton } from "@/components/buttons/link-button";
 import {
@@ -236,14 +235,102 @@ function InterviewTable({
   applicants: InterviewApplicant[];
   loading: boolean;
 }) {
+  const formatDate = (date: Date) => {
+    return new Date(date).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+    });
+  };
+
+  const formatTime = (date: Date) => {
+    return new Date(date).toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  if (loading) {
+    return (
+      <TableContainer className="w-full flex flex-col">
+        <TableHeader className="flex items-center gap-2">
+          <CalendarCheckIcon className="w-4 h-4 text-slate-600" />
+          <h2 className="text-[1rem] font-semibold">For Interview</h2>
+        </TableHeader>
+        <TableBody className="flex flex-row gap-[0.5rem] overflow-x-auto">
+          {[1, 2].map((i) => (
+            <div
+              key={i}
+              className="h-24 w-[140px] shrink-0 bg-slate-100 rounded-xl animate-pulse"
+            />
+          ))}
+        </TableBody>
+      </TableContainer>
+    );
+  }
+
+  if (applicants.length === 0) {
+    return (
+      <TableContainer className="w-full flex flex-col">
+        <TableHeader className="flex items-center gap-2">
+          <CalendarCheckIcon className="w-4 h-4 text-slate-600" />
+          <h2 className="text-[1rem] font-semibold">For Interview</h2>
+        </TableHeader>
+        <TableBody className="py-6 text-center">
+          <p className="text-sm text-slate-500">No interviews scheduled</p>
+        </TableBody>
+      </TableContainer>
+    );
+  }
+
   return (
     <TableContainer className="w-full flex flex-col">
       <TableHeader className="flex items-center gap-2">
         <CalendarCheckIcon className="w-4 h-4 text-slate-600" />
         <h2 className="text-[1rem] font-semibold">For Interview</h2>
       </TableHeader>
-      <TableBody>
-        <InterviewTableComponent applicants={applicants} loading={loading} />
+      <TableBody className="flex flex-row gap-[1rem] overflow-x-auto p-0">
+        {applicants.map((applicant) => (
+          <Link
+            key={applicant.id}
+            href={`/recruitment/${applicant.jobSlug}/applicants/${applicant.id}`}
+            className="shrink-0 flex flex-col items-center justify-center w-[160px] p-4 bg-white border border-slate-200 rounded-xl hover:border-slate-400 hover:shadow-sm transition-all gap-3"
+          >
+            {/* Avatar */}
+            <div className="shrink-0">
+              {applicant.applicantImage ? (
+                <img
+                  src={applicant.applicantImage}
+                  alt={`${applicant.firstName} ${applicant.lastName}`}
+                  className="w-12 h-12 rounded-full object-cover border border-slate-100"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center border border-slate-200">
+                  <span className="text-slate-400 font-semibold text-lg">
+                    {applicant.firstName[0]}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="text-center">
+              {/* Big bold date */}
+              <div className="text-lg font-bold text-slate-900 leading-tight">
+                {applicant.interviewDate ? formatDate(applicant.interviewDate) : "TBD"}
+              </div>
+              {/* Small thin time */}
+              <div className="text-xs font-light text-slate-500 mt-1">
+                {applicant.interviewDate ? formatTime(applicant.interviewDate) : "Time not set"}
+              </div>
+            </div>
+
+            {/* Applicant Name */}
+            <div className="text-center w-full">
+              <p className="text-sm font-medium text-slate-700 w-full">
+                {applicant.firstName} {applicant.lastName}
+              </p>
+            </div>
+          </Link>
+        ))}
       </TableBody>
     </TableContainer>
   );
