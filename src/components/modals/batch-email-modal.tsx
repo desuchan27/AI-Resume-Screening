@@ -45,6 +45,7 @@ interface BatchEmailModalProps {
   onClose: () => void;
   selectedApplicants: Applicant[];
   onSuccess?: () => void;
+  jobTitle?: string;
 }
 
 export function BatchEmailModal({
@@ -52,6 +53,7 @@ export function BatchEmailModal({
   onClose,
   selectedApplicants,
   onSuccess,
+  jobTitle = "Job",
 }: BatchEmailModalProps) {
   // State
   const [activeStatus, setActiveStatus] = useState<string>("");
@@ -112,6 +114,11 @@ export function BatchEmailModal({
                   message: "Dear {name},\n\n",
                 };
               }
+              
+              // NEW: Replace {jobTitle} immediately in the template draft
+              newTemplates[status].subject = newTemplates[status].subject.replace(/{jobTitle}/g, jobTitle);
+              newTemplates[status].message = newTemplates[status].message.replace(/{jobTitle}/g, jobTitle);
+
             } catch (e) {
               console.error(`Failed to fetch template for ${status}`, e);
               newTemplates[status] = { subject: "", message: "" };
@@ -198,8 +205,12 @@ export function BatchEmailModal({
         const template = templates[applicant.status];
         if (!template) continue;
 
-        const subject = template.subject.replace(/{name}/g, applicant.name);
-        const message = template.message.replace(/{name}/g, applicant.name);
+        // {jobTitle} should be already replaced in the draft, but we run it again just in case
+        let subject = template.subject.replace(/{name}/g, applicant.name);
+        subject = subject.replace(/{jobTitle}/g, jobTitle);
+
+        let message = template.message.replace(/{name}/g, applicant.name);
+        message = message.replace(/{jobTitle}/g, jobTitle);
 
         await sendApplicantEmail(applicant.email, subject, message);
 

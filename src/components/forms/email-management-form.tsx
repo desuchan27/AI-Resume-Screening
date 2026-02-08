@@ -24,6 +24,8 @@ const STATUS_LABELS: Record<string, string> = {
   INTERVIEW: "Interview Invitation",
 };
 
+import { EmailPreview } from "@/components/email/email-preview";
+
 export function EmailManagementForm({
   initialTemplates,
 }: {
@@ -94,40 +96,45 @@ export function EmailManagementForm({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      {/* Left Column: Editor (spans 7 cols) */}
-      <div className="lg:col-span-7 flex flex-col gap-6">
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-6 min-h-[600px]">
-          {/* Quasi-header for the email preview */}
-          <div className="flex flex-col gap-4">
+    <div className="flex flex-col xl:flex-row gap-8 items-start h-[calc(100vh-140px)]">
+
+       {/* Middle Column: Editor (spans 4 cols on XL) */}
+       <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-6 h-full">
+          <div className="flex flex-col gap-4 flex-1">
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-slate-500">To</label>
-              <div className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-400 text-sm font-mono select-none">
-                applicant@example.com
-              </div>
+              <label className="text-sm font-medium text-slate-500">Subject Line</label>
+              <Input
+                label="" // Hidden label
+                value={formState.subject}
+                onChange={(e) => handleInputChange("subject", e.target.value)}
+                isMandatory
+                placeholder="Enter email subject..."
+              />
             </div>
 
-            <Input
-              label="Subject"
-              value={formState.subject}
-              onChange={(e) => handleInputChange("subject", e.target.value)}
-              isMandatory
-              placeholder="Enter email subject..."
-            />
-
             <div className="flex flex-col gap-1.5 flex-1">
-              <label className="text-sm font-medium text-slate-700">
-                Message <span className="text-red-500">*</span>
-              </label>
+              <div className="flex items-center justify-between">
+                 <label className="text-sm font-medium text-slate-700">
+                    Message Body <span className="text-red-500">*</span>
+                 </label>
+                 <span className="text-xs text-slate-400">Supports simple text</span>
+              </div>
+              
               <textarea
-                className="w-full h-full min-h-[400px] p-4 text-base border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none"
+                className="w-full flex-1 p-4 text-sm font-mono leading-relaxed border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none bg-slate-50"
                 value={formState.message}
                 onChange={(e) => handleInputChange("message", e.target.value)}
                 placeholder="Type your email message here..."
               />
               <p className="text-xs text-slate-500 mt-1">
-                Use <strong>{`{name}`}</strong> to insert the applicant's name
-                automatically.
+                Variables: <strong>{`{name}`}</strong> (Applicant Name), <strong>{`{jobTitle}`}</strong> (Job Position).
+                {selectedStatus === "INTERVIEW" && (
+                  <>
+                    <br />
+                    Additional variables: <strong>{`{date}, {time}, {location}, {notes}`}</strong>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -138,38 +145,43 @@ export function EmailManagementForm({
               Cancel
             </Button>
             <Button
-              variant="accent" // Greenish usually defined as accent or success
+              variant="accent"
               onClick={handleSave}
               isLoading={savingStatus === selectedStatus}
               rightIcon={<Save className="w-4 h-4" />}
             >
-              Save Changes
+              Save Template
             </Button>
           </div>
         </div>
       </div>
 
-      {/* Right Column: Status List (spans 5 cols) */}
-      <div className="lg:col-span-5 flex flex-col gap-4">
-        <div className="border border-slate-200 rounded-xl p-4">
-          <div className="flex items-start gap-3">
-            <div className="p-2 bg-slate-100 rounded-lg text-gray-500">
-              <Check className="w-5 h-5" />
+      {/* Right Column: Live Preview (spans 4 cols on XL) */}
+      <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
+         <div className="flex items-center gap-2 mb-[-1rem]">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Live Preview</span>
+         </div>
+         <div className="h-full rounded-xl overflow-hidden shadow-sm ring-1 ring-slate-200">
+            <EmailPreview 
+                subject={formState.subject} 
+                message={formState.message
+                    .replace(/{name}/g, "John Doe")
+                    .replace(/{date}/g, "Monday, January 1st, 2026")
+                    .replace(/{time}/g, "10:00 AM")
+                    .replace(/{location}/g, "Online Meeting")
+                    .replace(/{notes}/g, "Note: Please bring your portfolio.")
+                } 
+            />
+         </div>
+      </div>
+
+            {/* Left Column: Editor (spans 4 cols on XL) */}
+      <div className="xl:col-span-4 flex flex-col gap-6 h-full">
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col h-full">
+            <div className="p-4 border-b border-slate-200 bg-slate-50">
+                <h3 className="font-semibold text-slate-900">Select Template</h3>
             </div>
-            <div>
-              <h4 className="text-sm font-semibold">Pro Tip</h4>
-              <p className="text-sm mt-1 leading-relaxed">
-                Customize these templates to match your brand's voice. Ensuring
-                a personal touch can significantly improve candidate experience.
-              </p>
-            </div>
-          </div>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-slate-200 bg-slate-50">
-            <h3 className="font-semibold text-slate-900">Status</h3>
-          </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 overflow-y-auto flex-1">
             {templates.map((template) => {
               const isSelected = selectedStatus === template.status;
               const label = STATUS_LABELS[template.status] || template.status;

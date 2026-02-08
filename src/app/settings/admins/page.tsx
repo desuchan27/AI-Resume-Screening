@@ -5,6 +5,8 @@ import { getAllAdmins } from "@/server/admin";
 import { AdminManagementClient } from "./admin-management-client";
 
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminManagementPage() {
   // Check if user is SUPERADMIN
   const session = await auth.api.getSession({ headers: await headers() });
