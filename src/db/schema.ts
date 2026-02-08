@@ -227,6 +227,19 @@ export const jobApplication = pgTable("job_application", {
   lastName: text("last_name").notNull(),
   email: text("email").notNull(),
   phone: text("phone").notNull(), 
+  
+  // Additional Personal Info
+  suffix: text("suffix"),
+  address: text("address"),
+  
+  // Education
+  educationalAttainment: text("educational_attainment"),
+  courseDegree: text("course_degree"),
+  schoolGraduated: text("school_graduated"),
+  
+  // Referral
+  hearAboutUs: text("hear_about_us"),
+  hearAboutUsDetails: text("hear_about_us_details"), 
 
   // Applicant Image
   applicantImage: text("applicant_image"), // URL to applicant's photo/profile picture
