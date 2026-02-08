@@ -26,16 +26,23 @@ export async function sendApplicantEmail(
       return { success: false, error: "Missing Resend API Key" };
     }
 
+    // Dynamic import to avoid circular dependencies if any (keeping pattern consistent)
+    const { getApplicantEmailHTML } = await import("@/lib/email-templates/applicant-layout");
+
+    // Construct the HTML email
+    // Note: We don't have a specific CTA for generic applicant emails yet, 
+    // but if we did (e.g. "View Application"), we could pass it here.
+    const htmlContent = getApplicantEmailHTML(
+      "", // Recipient name is embedded in the message usually, or we could extract it if we changed the potential caller signature
+      subject,
+      message
+    );
+
     const { data, error } = await resend.emails.send({
       from: "MJHS Recruitment <recruitment@ai-resume-screening-project.me>",
       to: [email],
       subject: subject,
-      // Convert newlines to breaks for simple formatting
-      html: `
-        <div style="font-family: sans-serif; font-size: 16px; line-height: 1.5; color: #333;">
-          ${message.split('\n').map(line => `<p style="margin: 0 0 1em;">${line}</p>`).join('')}
-        </div>
-      `,
+      html: htmlContent,
     });
 
     if (error) {
