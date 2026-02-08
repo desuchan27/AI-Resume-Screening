@@ -150,6 +150,49 @@ export async function POST(req: NextRequest) {
         const [job] = await db.select().from(jobPosting).where(eq(jobPosting.id, jobId)).limit(1);
         
         if (job) {
+             // 1. Fetch requirements to get proper names for the email
+             const reqIds = step1.requirements ? Object.keys(step1.requirements) : [];
+             const reqMap = new Map<string, string>();
+             
+             if (reqIds.length > 0) {
+                 // Use db.select to avoid query builder issues if needed, or just use findMany with inArray
+                 // check if reqIds has items to avoid empty array error in inArray
+                 const requirements = await db.query.jobRequirement.findMany({
+                     where: (jr, { inArray }) => inArray(jr.id, reqIds),
+                 });
+                 requirements.forEach(r => reqMap.set(r.id, r.name));
+             }
+
+             const emailDocuments: { name: string; url: string }[] = [];
+             
+             if (step1.requirements) {
+                 for (const [reqId, value] of Object.entries(step1.requirements)) {
+                     if (!value) continue;
+                     const urls = Array.isArray(value) ? value : [value];
+                     const reqName = reqMap.get(reqId) || "Document";
+                     
+                     urls.forEach((url, idx) => {
+                         if (typeof url === 'string' && url) {
+                             // If multiple files for same requirement, append number
+                             const label = urls.length > 1 ? `${reqName} ${idx + 1}` : reqName;
+                             emailDocuments.push({ name: label, url });
+                         }
+                     });
+                 }
+             }
+
+             // --- SEND CONFIRMATION EMAIL ---
+             try {
+                const { sendApplicationConfirmationEmail } = await import("@/server/actions/email");
+                await sendApplicationConfirmationEmail(step2.email, job.title, {
+                    documents: emailDocuments,
+                    step2,
+                    step3
+                });
+             } catch (emailErr) {
+                 console.error("Failed to send confirmation email:", emailErr);
+             }
+
              const [qualifications, criteria, skills, redFlags, preferences] = await Promise.all([
                 db.select().from(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId)),
                 db.select().from(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId)),

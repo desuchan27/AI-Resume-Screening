@@ -137,3 +137,49 @@ export async function getApplicantEmails(email: string) {
         return { success: false, logs: [] };
     }
 }
+
+export async function sendApplicationConfirmationEmail(
+  email: string,
+  jobTitle: string,
+  applicantData: any // Using any to avoid complex type imports here, or we can import ApplicantData if needed
+): Promise<SendEmailResponse> {
+    try {
+        if (!process.env.RESEND_API_KEY) {
+            return { success: false, error: "Missing Resend API Key" };
+        }
+
+        const { getApplicationConfirmationEmailHTML } = await import("@/lib/email-templates/application-confirmation");
+        const htmlContent = getApplicationConfirmationEmailHTML(jobTitle, applicantData);
+        const subject = `Application Received - ${jobTitle}`;
+
+        const { data, error } = await resend.emails.send({
+            from: "MJHS Recruitment <recruitment@ai-resume-screening-project.me>",
+            to: [email],
+            subject: subject,
+            html: htmlContent,
+        });
+
+        if (error) {
+            console.error("Resend error:", error);
+            return { success: false, error: error.message };
+        }
+
+        // Log
+        try {
+            await db.insert(emailLogs).values({
+                id: uuidv4(),
+                recipientEmail: email,
+                subject: subject,
+                message: "Application Confirmation Email",
+                status: "SENT",
+            });
+        } catch (logError) {
+             console.error("Failed to log email:", logError);
+        }
+
+        return { success: true, data };
+    } catch (error) {
+        console.error("Failed to send confirmation email:", error);
+        return { success: false, error: "Failed to send confirmation email" };
+    }
+}
