@@ -9,6 +9,7 @@ import {
   enhanceItem,
   analyzeReferenceFile,
   checkBiasInText,
+  generateQualifications,
 } from "@/server/ai";
 import { useState, useEffect, useRef } from "react";
 import { Input } from "./input";
@@ -119,6 +120,7 @@ export function JobForm({ type, slug }: JobFormProps) {
   // AI States
   const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
   const [isPolishingDescription, setIsPolishingDescription] = useState(false);
+  const [isGeneratingQualifications, setIsGeneratingQualifications] = useState(false);
   const [isSyncingCriteria, setIsSyncingCriteria] = useState(false);
   const [isGeneratingRedFlags, setIsGeneratingRedFlags] = useState(false);
   const [enhancingQualificationIndex, setEnhancingQualificationIndex] =
@@ -447,6 +449,41 @@ export function JobForm({ type, slug }: JobFormProps) {
   const handleApplyAIDescription = (desc: string) => {
     setFormData((prev) => ({ ...prev, description: desc }));
     setShowAIModal(false);
+  };
+
+  const handleGenerateQualificationsAI = async () => {
+    if (!formData.title.trim()) {
+      setError("Please enter a job title first.");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
+    setIsGeneratingQualifications(true);
+    try {
+      const result = await generateQualifications(
+        formData.title,
+        formData.description || undefined,
+      );
+      if (result.success && result.qualifications) {
+        // AI-generated content bypasses bias detection
+        setFormData((prev) => ({
+          ...prev,
+          qualifications: [
+            ...new Set([...prev.qualifications, ...result.qualifications!]),
+          ],
+        }));
+        setSuccessMessage("Qualifications generated successfully!");
+        setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to generate qualifications");
+        setTimeout(() => setError(""), 3000);
+      }
+    } catch (error) {
+      console.error("Error generating qualifications:", error);
+      setError("An error occurred while generating qualifications");
+      setTimeout(() => setError(""), 3000);
+    } finally {
+      setIsGeneratingQualifications(false);
+    }
   };
 
   const handleSyncCriteriaAI = async () => {
@@ -946,22 +983,20 @@ export function JobForm({ type, slug }: JobFormProps) {
               )}
               <TableSection>
                 <Button
-                  variant="primary"
                   type="button"
-                  onClick={handleSyncCriteriaAI}
-                  disabled={
-                    isSyncingCriteria || formData.qualifications.length === 0
-                  }
-                  className="w-full mt-2"
+                  variant="primary"
+                  onClick={handleGenerateQualificationsAI}
+                  disabled={isGeneratingQualifications || !formData.title.trim()}
+                  className="w-full"
                   rightIcon={
-                    isSyncingCriteria ? (
+                    isGeneratingQualifications ? (
                       <Loader2 className="w-4 h-4 animate-spin text-white" />
                     ) : (
-                      <Sparkles className="w-4 h-4 text-white" />
+                      <Wand2 className="w-4 h-4 text-white" />
                     )
                   }
                 >
-                  {isSyncingCriteria ? "Syncing..." : "Sync With AI"}
+                  {isGeneratingQualifications ? "Generating..." : "Generate with AI"}
                 </Button>
               </TableSection>
             </TableBody>
@@ -971,13 +1006,35 @@ export function JobForm({ type, slug }: JobFormProps) {
         {/* Right: AI Criteria (RESTORED UI) */}
         <div className="w-full xl:w-1/2 flex flex-col gap-[1rem]">
           <div className="flex flex-col gap-[0.5rem]">
-            <h3 className="text-[1.125rem] font-semibold">
-              AI Screening Criteria
-            </h3>
-            <p className="text-[0.875rem] text-gray-600">
-              Help your AI assistant find the right fit! Define the 'must-have'
-              qualifications here.
-            </p>
+            <div className="flex items-start justify-between gap-[0.5rem]">
+              <div className="flex flex-col gap-[0.5rem]">
+                <h3 className="text-[1.125rem] font-semibold">
+                  AI Screening Criteria
+                </h3>
+                <p className="text-[0.875rem] text-gray-600">
+                  Help your AI assistant find the right fit! Define the 'must-have'
+                  qualifications here.
+                </p>
+              </div>
+              <Button
+                variant="primary"
+                type="button"
+                onClick={handleSyncCriteriaAI}
+                disabled={
+                  isSyncingCriteria || formData.qualifications.length === 0
+                }
+                className="flex-shrink-0"
+                rightIcon={
+                  isSyncingCriteria ? (
+                    <Loader2 className="w-4 h-4 animate-spin text-white" />
+                  ) : (
+                    <Sparkles className="w-4 h-4 text-white" />
+                  )
+                }
+              >
+                {isSyncingCriteria ? "Syncing..." : "Sync With AI"}
+              </Button>
+            </div>
           </div>
           {/* Mandatory Criteria */}
           <TableContainer>

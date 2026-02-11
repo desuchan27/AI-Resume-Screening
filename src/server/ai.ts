@@ -498,3 +498,98 @@ export async function checkBiasInText(
     };
   }
 }
+
+/**
+ * Generate qualifications based on job title and description
+ */
+export async function generateQualifications(
+  jobTitle: string,
+  jobDescription?: string
+): Promise<{
+  success: boolean;
+  qualifications?: string[];
+  message?: string;
+}> {
+  try {
+    if (!jobTitle || jobTitle.trim() === "") {
+      return {
+        success: false,
+        message: "Job title is required to generate qualifications",
+      };
+    }
+
+    const genAI = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
+
+    const descriptionContext = jobDescription
+      ? `\n\nJob Description:\n"${jobDescription}"`
+      : "";
+
+    const prompt = `You are a professional HR specialist. Generate a list of specific, measurable qualifications for the position: "${jobTitle}".${descriptionContext}
+
+Generate 3-5 key qualifications that include:
+- Educational requirements (e.g., "Bachelor's degree in Computer Science")
+- Years of experience (e.g., "At least 3 years of experience in...")
+- Technical skills or certifications (e.g., "Proficiency in...")
+- Essential competencies (e.g., "Strong communication skills")
+
+IMPORTANT RULES:
+1. Each qualification should be clear, specific, and actionable
+2. Focus on objective, measurable criteria
+3. Avoid biased language (no age, gender, race, or other discriminatory terms)
+4. Each qualification should be 1-2 sentences maximum
+5. Return ONLY a JSON array of strings, NO other text
+
+Example output format:
+["Bachelor's degree in Computer Science or related field", "At least 3 years of experience in software development", "Proficiency in JavaScript, Python, and SQL", "Strong problem-solving and analytical skills", "Excellent written and verbal communication skills"]
+
+Return format: Pure JSON array only, no markdown, no explanations.`;
+
+    const result = await genAI.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: prompt,
+    });
+
+    const text = result.text?.trim();
+    
+    if (!text) {
+      return {
+        success: false,
+        message: "Failed to generate qualifications. Please try again.",
+      };
+    }
+    
+    // Try to extract JSON from the response
+    let qualifications: string[];
+    
+    // Remove markdown code blocks if present
+    const jsonMatch = text.match(/```(?:json)?\s*(\[[\s\S]*?\])\s*```/) || 
+                      text.match(/(\[[\s\S]*?\])/);
+    
+    if (jsonMatch) {
+      qualifications = JSON.parse(jsonMatch[1]);
+    } else {
+      qualifications = JSON.parse(text);
+    }
+
+    if (!Array.isArray(qualifications) || qualifications.length === 0) {
+      return {
+        success: false,
+        message: "Failed to generate valid qualifications. Please try again.",
+      };
+    }
+
+    return {
+      success: true,
+      qualifications: qualifications.map(q => q.trim()),
+    };
+  } catch (error) {
+    console.error("Error generating qualifications:", error);
+    return {
+      success: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : "Failed to generate qualifications. Please try again.",
+    };
+  }
+}
