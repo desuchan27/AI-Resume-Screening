@@ -459,3 +459,42 @@ Guidelines:
     };
   }
 }
+/**
+ * Check if a job requirement text contains bias
+ */
+export async function checkBiasInText(
+  text: string,
+  jobTitle?: string
+): Promise<{
+  success: boolean;
+  hasBias: boolean;
+  biasType?: string;
+  explanation?: string;
+  severity?: "LOW" | "MEDIUM" | "HIGH";
+  suggestion?: string;
+  message?: string;
+}> {
+  try {
+    if (!text || text.trim() === "") {
+      return {
+        success: true,
+        hasBias: false,
+      };
+    }
+
+    const { detectBiasInText } = await import("@/lib/gemini");
+    const result = await detectBiasInText(text, jobTitle);
+
+    return {
+      success: true,
+      ...result,
+    };
+  } catch (error) {
+    console.error("Error checking bias:", error);
+    return {
+      success: false,
+      hasBias: false,
+      message: "Failed to check for bias. Please try again.",
+    };
+  }
+}
