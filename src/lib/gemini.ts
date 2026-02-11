@@ -553,3 +553,81 @@ export async function extractTextFromURL(fileUrl: string): Promise<string> {
 export const extractTextFromPDF = extractTextFromURL;
 export const extractTextFromImage = extractTextFromURL;
 
+/**
+ * Detect bias in job requirement text
+ * Checks for discriminatory language related to physical appearance, gender, age, race, etc.
+ */
+export async function detectBiasInText(
+  text: string,
+  jobTitle?: string
+): Promise<{
+  hasBias: boolean;
+  biasType?: string;
+  explanation?: string;
+  severity?: "LOW" | "MEDIUM" | "HIGH";
+  suggestion?: string;
+}> {
+  if (!text.trim()) {
+    return { hasBias: false };
+  }
+
+  const prompt = `You are an expert HR bias detection system. Your role is to identify discriminatory or biased language in job requirements.
+
+JOB TITLE: ${jobTitle || "Not specified"}
+TEXT TO ANALYZE: "${text}"
+
+DETECT BIAS RELATED TO:
+1. Physical Appearance (beautiful, handsome, attractive, good-looking, etc.)
+2. Gender (male, female, man, woman) - UNLESS it's a legitimately gender-specific role (e.g., wet nurse, sperm donor)
+   - NOTE: Roles like nurse, teacher, engineer, etc. should NOT have gender requirements
+3. Age (young, old, under/over X years old)
+4. Race, Ethnicity, or Nationality
+5. Religion or Religious Beliefs
+6. Marital Status or Family Planning
+7. Disability or Health Status (unless it's a bona fide occupational requirement)
+8. Sexual Orientation
+
+IMPORTANT RULES:
+- Be sensitive: Even subtle biases should be flagged
+- Context matters: Consider if the requirement is truly necessary for the job
+- Gender requirements are almost never legitimate (except for very specific roles like wet nurse, sperm donor, or religious positions)
+- Nursing, teaching, engineering, and most professional roles should NEVER require specific gender
+
+Return ONLY a valid JSON object with this structure:
+{
+  "hasBias": true/false,
+  "biasType": "Physical Appearance" | "Gender" | "Age" | "Race/Ethnicity" | "Religion" | "Marital Status" | "Disability" | "Sexual Orientation" | null,
+  "explanation": "Clear explanation of why this is biased",
+  "severity": "LOW" | "MEDIUM" | "HIGH",
+  "suggestion": "Alternative non-biased phrasing"
+}
+
+If no bias is detected, return:
+{
+  "hasBias": false
+}`;
+
+  try {
+    const response = await ai.models.generateContent({
+      model: "gemini-2.5-flash",
+      contents: prompt,
+    });
+
+    const responseText = response.text || "";
+    
+    // Extract JSON from response
+    let jsonText = responseText.trim();
+    if (jsonText.startsWith("```json")) {
+      jsonText = jsonText.replace(/```json\n?/g, "").replace(/```\n?/g, "");
+    } else if (jsonText.startsWith("```")) {
+      jsonText = jsonText.replace(/```\n?/g, "");
+    }
+
+    const result = JSON.parse(jsonText);
+    return result;
+  } catch (error) {
+    console.error("Error detecting bias:", error);
+    return { hasBias: false };
+  }
+}
+
