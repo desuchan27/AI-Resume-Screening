@@ -8,6 +8,7 @@ import {
   generateRedFlags,
   enhanceItem,
   analyzeReferenceFile,
+  checkBiasInText,
 } from "@/server/ai";
 import { useState, useEffect, useRef } from "react";
 import { Input } from "./input";
@@ -126,6 +127,17 @@ export function JobForm({ type, slug }: JobFormProps) {
     number | null
   >(null);
 
+  // Bias Detection States
+  const [biasError, setBiasError] = useState<{
+    field: "qualification" | "criteria" | "softSkill" | "redFlag" | "mustHave" | "mustAvoid" | null;
+    message: string;
+    severity: "LOW" | "MEDIUM" | "HIGH";
+    suggestion?: string;
+  } | null>(null);
+  const [showBiasModal, setShowBiasModal] = useState(false);
+  const [checkingBiasField, setCheckingBiasField] = useState<"qualification" | "criteria" | "softSkill" | "redFlag" | "mustHave" | "mustAvoid" | null>(null);
+  const [shakeField, setShakeField] = useState<string | null>(null);
+
   // Modals
   const [showAIModal, setShowAIModal] = useState(false);
   const [aiModalMode, setAIModalMode] = useState<"generate" | "polish">(
@@ -203,6 +215,42 @@ export function JobForm({ type, slug }: JobFormProps) {
     fetchJob();
   }, [slug, isEditMode]);
 
+  // --- Bias Detection Helper ---
+  const checkForBias = async (
+    text: string,
+    fieldType: "qualification" | "criteria" | "softSkill" | "redFlag" | "mustHave" | "mustAvoid"
+  ): Promise<boolean> => {
+    setCheckingBiasField(fieldType);
+    setBiasError(null);
+
+    try {
+      const result = await checkBiasInText(text, formData.title);
+      
+      if (result.success && result.hasBias) {
+        setBiasError({
+          field: fieldType,
+          message: result.explanation || "This text contains potentially biased language.",
+          severity: result.severity || "MEDIUM",
+          suggestion: result.suggestion,
+        });
+        setShowBiasModal(true);
+        
+        // Trigger shake animation
+        setShakeField(fieldType);
+        setTimeout(() => setShakeField(null), 500);
+        
+        return true; // Has bias
+      }
+      
+      return false; // No bias
+    } catch (error) {
+      console.error("Error checking bias:", error);
+      return false; // Continue if check fails
+    } finally {
+      setCheckingBiasField(null);
+    }
+  };
+
   // --- Handlers (Restored to match original logic) ---
 
   const handleInputChange = (
@@ -213,8 +261,11 @@ export function JobForm({ type, slug }: JobFormProps) {
   };
 
   // Qualifications Handlers
-  const handleAddQualification = () => {
+  const handleAddQualification = async () => {
     if (qualificationInput.trim()) {
+      const hasBias = await checkForBias(qualificationInput.trim(), "qualification");
+      if (hasBias) return; // Don't add if biased
+      
       setFormData((prev) => ({
         ...prev,
         qualifications: [...prev.qualifications, qualificationInput.trim()],
@@ -246,8 +297,11 @@ export function JobForm({ type, slug }: JobFormProps) {
   };
 
   // Mandatory Criteria Handlers
-  const handleAddMandatoryCriteria = () => {
+  const handleAddMandatoryCriteria = async () => {
     if (mandatoryCriteriaInput.trim()) {
+      const hasBias = await checkForBias(mandatoryCriteriaInput.trim(), "criteria");
+      if (hasBias) return; // Don't add if biased
+      
       setFormData((prev) => ({
         ...prev,
         mandatoryCriteria: [
@@ -282,8 +336,11 @@ export function JobForm({ type, slug }: JobFormProps) {
   };
 
   // Soft Skills Handlers
-  const handleAddSoftSkill = () => {
+  const handleAddSoftSkill = async () => {
     if (softSkillInput.trim()) {
+      const hasBias = await checkForBias(softSkillInput.trim(), "softSkill");
+      if (hasBias) return; // Don't add if biased
+      
       setFormData((prev) => ({
         ...prev,
         softSkills: [...prev.softSkills, softSkillInput.trim()],
@@ -315,8 +372,11 @@ export function JobForm({ type, slug }: JobFormProps) {
   };
 
   // Red Flags Handlers
-  const handleAddRedFlag = () => {
+  const handleAddRedFlag = async () => {
     if (redFlagInput.trim()) {
+      const hasBias = await checkForBias(redFlagInput.trim(), "redFlag");
+      if (hasBias) return; // Don't add if biased
+      
       setFormData((prev) => ({
         ...prev,
         redFlagTraits: [...prev.redFlagTraits, redFlagInput.trim()],
@@ -390,7 +450,11 @@ export function JobForm({ type, slug }: JobFormProps) {
   };
 
   const handleSyncCriteriaAI = async () => {
-    if (formData.qualifications.length === 0) return;
+    if (formData.qualifications.length === 0) {
+      setError("Please add at least one qualification first.");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
     setIsSyncingCriteria(true);
     try {
       const result = await generateCriteriaFromQualifications(
@@ -398,6 +462,7 @@ export function JobForm({ type, slug }: JobFormProps) {
         formData.title,
       );
       if (result.success) {
+        // AI-generated content bypasses bias detection
         setFormData((prev) => ({
           ...prev,
           mandatoryCriteria: [
@@ -410,14 +475,25 @@ export function JobForm({ type, slug }: JobFormProps) {
         }));
         setSuccessMessage("Criteria and Soft Skills generated successfully!");
         setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to generate criteria");
+        setTimeout(() => setError(""), 3000);
       }
+    } catch (error) {
+      console.error("Error generating criteria:", error);
+      setError("An error occurred while generating criteria");
+      setTimeout(() => setError(""), 3000);
     } finally {
       setIsSyncingCriteria(false);
     }
   };
 
   const handleGenerateRedFlagsAI = async () => {
-    if (formData.qualifications.length === 0) return;
+    if (formData.qualifications.length === 0) {
+      setError("Please add at least one qualification first.");
+      setTimeout(() => setError(""), 3000);
+      return;
+    }
     setIsGeneratingRedFlags(true);
     try {
       const result = await generateRedFlags(
@@ -426,6 +502,7 @@ export function JobForm({ type, slug }: JobFormProps) {
         formData.title,
       );
       if (result.success && result.redFlags) {
+        // AI-generated content bypasses bias detection
         setFormData((prev) => ({
           ...prev,
           redFlagTraits: [
@@ -434,7 +511,14 @@ export function JobForm({ type, slug }: JobFormProps) {
         }));
         setSuccessMessage("Red flags generated successfully!");
         setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to generate red flags");
+        setTimeout(() => setError(""), 3000);
       }
+    } catch (error) {
+      console.error("Error generating red flags:", error);
+      setError("An error occurred while generating red flags");
+      setTimeout(() => setError(""), 3000);
     } finally {
       setIsGeneratingRedFlags(false);
     }
@@ -457,6 +541,7 @@ export function JobForm({ type, slug }: JobFormProps) {
     try {
       const result = await enhanceItem(array[index], type);
       if (result.success && result.text) {
+        // AI-generated content bypasses bias detection
         setFormData((prev) => {
           const newArray =
             type === "qualification"
@@ -471,7 +556,14 @@ export function JobForm({ type, slug }: JobFormProps) {
         });
         setSuccessMessage("Enhanced successfully!");
         setTimeout(() => setSuccessMessage(""), 2000);
+      } else {
+        setError(result.message || "Failed to enhance item");
+        setTimeout(() => setError(""), 3000);
       }
+    } catch (error) {
+      console.error("Error enhancing item:", error);
+      setError("An error occurred while enhancing");
+      setTimeout(() => setError(""), 3000);
     } finally {
       setIndex(null);
     }
@@ -745,15 +837,26 @@ export function JobForm({ type, slug }: JobFormProps) {
                     e.key === "Enter" &&
                     (e.preventDefault(), handleAddQualification())
                   }
-                  className="flex-1"
+                  className={`flex-1 ${
+                    biasError?.field === "qualification"
+                      ? "border-red-500 border-2"
+                      : ""
+                  } ${shakeField === "qualification" ? "animate-shake" : ""}`}
                 />
                 <Button
                   type="button"
                   variant="primary"
                   onClick={handleAddQualification}
                   rightIcon={<Plus className="w-4 h-4" />}
+                  disabled={checkingBiasField === "qualification"}
                 />
               </TableSection>
+              {checkingBiasField === "qualification" && (
+                <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-500">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>AI is analyzing for bias...</span>
+                </div>
+              )}
               {formData.qualifications.map((qual, index) => (
                 <TableSection
                   key={index}
@@ -894,15 +997,26 @@ export function JobForm({ type, slug }: JobFormProps) {
                     e.key === "Enter" &&
                     (e.preventDefault(), handleAddMandatoryCriteria())
                   }
-                  className="flex-1 text-sm"
+                  className={`flex-1 text-sm ${
+                    biasError?.field === "criteria"
+                      ? "border-red-500 border-2"
+                      : ""
+                  } ${shakeField === "criteria" ? "animate-shake" : ""}`}
                 />
                 <Button
                   type="button"
                   variant="outlined"
                   onClick={handleAddMandatoryCriteria}
                   rightIcon={<Plus className="w-4 h-4" />}
+                  disabled={checkingBiasField === "criteria"}
                 />
               </TableSection>
+              {checkingBiasField === "criteria" && (
+                <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-400">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>AI is analyzing for bias...</span>
+                </div>
+              )}
               <div className="flex flex-wrap gap-[0.5rem] p-[1rem]">
                 {formData.mandatoryCriteria.map((criteria, index) =>
                   editingCriteriaIndex === index ? (
@@ -960,15 +1074,26 @@ export function JobForm({ type, slug }: JobFormProps) {
                     e.key === "Enter" &&
                     (e.preventDefault(), handleAddSoftSkill())
                   }
-                  className="flex-1 text-sm"
+                  className={`flex-1 text-sm ${
+                    biasError?.field === "softSkill"
+                      ? "border-red-500 border-2"
+                      : ""
+                  } ${shakeField === "softSkill" ? "animate-shake" : ""}`}
                 />
                 <Button
                   type="button"
                   variant="outlined"
                   onClick={handleAddSoftSkill}
                   rightIcon={<Plus className="w-4 h-4" />}
+                  disabled={checkingBiasField === "softSkill"}
                 />
               </TableSection>
+              {checkingBiasField === "softSkill" && (
+                <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-400">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>AI is analyzing for bias...</span>
+                </div>
+              )}
               <div className="flex flex-wrap gap-[0.5rem] p-[1rem]">
                 {formData.softSkills.map((skill, index) =>
                   editingSkillIndex === index ? (
@@ -1032,15 +1157,26 @@ export function JobForm({ type, slug }: JobFormProps) {
                 onKeyDown={(e) =>
                   e.key === "Enter" && (e.preventDefault(), handleAddRedFlag())
                 }
-                className="flex-1"
+                className={`flex-1 ${
+                  biasError?.field === "redFlag"
+                    ? "border-red-500 border-2"
+                    : ""
+                } ${shakeField === "redFlag" ? "animate-shake" : ""}`}
               />
               <Button
                 type="button"
                 variant="primary"
                 onClick={handleAddRedFlag}
                 rightIcon={<Plus className="w-4 h-4" />}
+                disabled={checkingBiasField === "redFlag"}
               />
             </TableSection>
+            {checkingBiasField === "redFlag" && (
+              <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-400">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>AI is analyzing for bias...</span>
+              </div>
+            )}
             {formData.redFlagTraits.map((trait, index) => (
               <TableSection
                 key={index}
@@ -1172,6 +1308,10 @@ export function JobForm({ type, slug }: JobFormProps) {
               }
               jobTitle={formData.title}
               jobDescription={formData.description}
+              checkBias={checkForBias}
+              biasError={biasError}
+              shakeField={shakeField}
+              checkingBiasField={checkingBiasField}
             />
           ))}
           {availableRequirements.length === 0 && (
@@ -1312,6 +1452,69 @@ export function JobForm({ type, slug }: JobFormProps) {
         generatedDescription={aiGeneratedDescription}
       />
 
+      {/* Bias Warning Modal */}
+      {showBiasModal && biasError && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0 w-10 h-10 rounded-full bg-red-100 flex items-center justify-center">
+                <svg
+                  className="w-6 h-6 text-red-600"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                  />
+                </svg>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                  Bias Detected: Anti-Discrimination Warning
+                </h3>
+                <p className="text-sm text-gray-600 mb-3">
+                  {biasError.message}
+                </p>
+                {biasError.suggestion && (
+                  <div className="bg-blue-50 border border-blue-200 rounded p-3 mb-3">
+                    <p className="text-xs font-semibold text-blue-900 mb-1">
+                      Suggested Alternative:
+                    </p>
+                    <p className="text-sm text-blue-800">
+                      {biasError.suggestion}
+                    </p>
+                  </div>
+                )}
+                <div className="bg-yellow-50 border border-yellow-200 rounded p-3">
+                  <p className="text-xs text-yellow-800">
+                    <strong>Note:</strong> This system helps ensure fair and
+                    inclusive hiring practices. All job requirements should be
+                    based on legitimate job qualifications and skills, not
+                    personal attributes or protected characteristics.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="mt-6 flex justify-end">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  setShowBiasModal(false);
+                  setBiasError(null);
+                }}
+              >
+                I Understand
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isEditMode && (
         <>
           <ConfirmationModal
@@ -1371,6 +1574,10 @@ function RequirementPreferenceItem({
   onUpdate,
   jobTitle,
   jobDescription,
+  checkBias,
+  biasError,
+  shakeField,
+  checkingBiasField,
 }: {
   req: any;
   state: {
@@ -1386,6 +1593,18 @@ function RequirementPreferenceItem({
   onUpdate: (updates: any) => void;
   jobTitle: string;
   jobDescription: string;
+  checkBias: (
+    text: string,
+    fieldType: "qualification" | "criteria" | "softSkill" | "redFlag" | "mustHave" | "mustAvoid"
+  ) => Promise<boolean>;
+  biasError: {
+    field: "qualification" | "criteria" | "softSkill" | "redFlag" | "mustHave" | "mustAvoid" | null;
+    message: string;
+    severity: "LOW" | "MEDIUM" | "HIGH";
+    suggestion?: string;
+  } | null;
+  shakeField: string | null;
+  checkingBiasField: "qualification" | "criteria" | "softSkill" | "redFlag" | "mustHave" | "mustAvoid" | null;
 }) {
   const [isGeneratingMustHave, setIsGeneratingMustHave] = useState(false);
   const [isGeneratingMustAvoid, setIsGeneratingMustAvoid] = useState(false);
@@ -1422,8 +1641,11 @@ function RequirementPreferenceItem({
   >(null);
   const [editingMustAvoidValue, setEditingMustAvoidValue] = useState("");
 
-  const handleAddMustHave = () => {
+  const handleAddMustHave = async () => {
     if (!mustHaveInput.trim()) return;
+    const hasBias = await checkBias(mustHaveInput.trim(), "mustHave");
+    if (hasBias) return; // Don't add if biased
+    
     onUpdate({ mustHave: [...state.mustHave, mustHaveInput.trim()] });
     setMustHaveInput("");
   };
@@ -1438,8 +1660,11 @@ function RequirementPreferenceItem({
     setEditingMustHaveValue("");
   };
 
-  const handleAddMustAvoid = () => {
+  const handleAddMustAvoid = async () => {
     if (!mustAvoidInput.trim()) return;
+    const hasBias = await checkBias(mustAvoidInput.trim(), "mustAvoid");
+    if (hasBias) return; // Don't add if biased
+    
     onUpdate({ mustAvoid: [...state.mustAvoid, mustAvoidInput.trim()] });
     setMustAvoidInput("");
   };
@@ -1526,6 +1751,7 @@ function RequirementPreferenceItem({
       );
 
       if (result.success && result.mustHave) {
+        // AI-generated content bypasses bias detection
         onUpdate({
           mustHave: [...state.mustHave, ...result.mustHave],
         });
@@ -1533,7 +1759,7 @@ function RequirementPreferenceItem({
         alert(result.message || "Failed to generate suggestions.");
       }
     } catch (err) {
-      console.error(err);
+      console.error("Error generating must-have:", err);
       alert("An error occurred generating suggestions.");
     } finally {
       setIsGeneratingMustHave(false);
@@ -1559,6 +1785,7 @@ function RequirementPreferenceItem({
       );
 
       if (result.success && result.mustAvoid) {
+        // AI-generated content bypasses bias detection
         onUpdate({
           mustAvoid: [...state.mustAvoid, ...result.mustAvoid],
         });
@@ -1595,7 +1822,11 @@ function RequirementPreferenceItem({
               <TableSection className="flex flex-row gap-[0.5rem]">
                 <Input
                   type="text"
-                  className="flex-1"
+                  className={`flex-1 ${
+                    biasError?.field === "mustHave"
+                      ? "border-red-500 border-2"
+                      : ""
+                  } ${shakeField === "mustHave" ? "animate-shake" : ""}`}
                   placeholder="Add must have..."
                   value={mustHaveInput}
                   onChange={(e) => setMustHaveInput(e.target.value)}
@@ -1611,6 +1842,12 @@ function RequirementPreferenceItem({
                   rightIcon={<Plus className="w-4 h-4" />}
                 />
               </TableSection>
+              {checkingBiasField === "mustHave" && (
+                <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-400">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>AI is analyzing for bias...</span>
+                </div>
+              )}
               {state.mustHave.map((item, i) => (
                 <TableSection className="flex flex-row gap-[0.5rem]" key={i}>
                   {editingMustHaveIndex === i ? (
@@ -1725,7 +1962,11 @@ function RequirementPreferenceItem({
               <TableSection className="flex flex-row gap-[0.5rem]">
                 <Input
                   type="text"
-                  className="flex-1"
+                  className={`flex-1 ${
+                    biasError?.field === "mustAvoid"
+                      ? "border-red-500 border-2"
+                      : ""
+                  } ${shakeField === "mustAvoid" ? "animate-shake" : ""}`}
                   placeholder="Add must avoid..."
                   value={mustAvoidInput}
                   onChange={(e) => setMustAvoidInput(e.target.value)}
@@ -1741,6 +1982,12 @@ function RequirementPreferenceItem({
                   rightIcon={<Plus className="w-4 h-4" />}
                 />
               </TableSection>
+              {checkingBiasField === "mustAvoid" && (
+                <div className="flex items-center gap-2 px-3 py-2 text-sm text-gray-400">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>AI is analyzing for bias...</span>
+                </div>
+              )}
               {state.mustAvoid.map((item, i) => (
                 <TableSection className="flex flex-row gap-[0.5rem]" key={i}>
                   {editingMustAvoidIndex === i ? (
