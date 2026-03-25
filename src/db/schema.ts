@@ -121,6 +121,18 @@ export const jobPosting = pgTable("job_posting", {
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
+// QUALIFICATIONS: Weighted role traits/criteria for SAW scoring
+export const jobQualification = pgTable("job_qualification", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description"),
+  weight: real("weight").notNull().default(0),
+  order: real("order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
 export const hiringBatch = pgTable("hiring_batch", {
   id: text("id").primaryKey(),
   
@@ -137,74 +149,25 @@ export const hiringBatch = pgTable("hiring_batch", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// QUALIFICATIONS: The bullet points for human-readable job qualifications
-export const jobQualifications = pgTable("job_qualifications", {
-  id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  qualification: text("qualification").notNull(), // e.g., "Graduate of Bachelor of Science in Medical Technology"
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-// MANDATORY CRITERIA: AI screening mandatory tags
-export const mandatoryCriteria = pgTable("mandatory_criteria", {
-  id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  criteria: text("criteria").notNull(), // e.g., "[Education] B.S. Medical Technology"
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-
-// SOFT SKILLS: AI screening soft skill tags
-export const softSkills = pgTable("soft_skills", {
-  id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  skill: text("skill").notNull(), // e.g., "[Skill] Computer Literate"
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-// RED FLAG TRAITS: AI screening negative indicators
-export const redFlagTraits = pgTable("red_flag_traits", {
-  id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  trait: text("trait").notNull(), // e.g., "[Experience] Less than 1 year per job", "[Employment] Gaps longer than 6 months"
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-
-// REQUIREMENTS: Global document requirement templates
+// REQUIREMENTS: Job posting document requirements (MCDA/SAW criteria)
 export const jobRequirement = pgTable("job_requirement", {
   id: text("id").primaryKey(),
-  name: text("name").notNull(), // e.g. "Application Letter", "Resume", "Diploma"
-  isMandatory: boolean("is_mandatory").default(true),
-  acceptsMultiple: boolean("accepts_multiple").default(false), // Allow multiple file uploads
-  fileType: text("file_type").notNull().default("pdf").$type<"image" | "pdf">(), // File type accepted: image or pdf
-  order: real("order").notNull().default(0), // For drag-and-drop ordering
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-// JOB REQUIREMENT PREFERENCES: Modifiers and prompts for specific job requirements
-export const jobRequirementPreference = pgTable("job_requirement_preference", {
-  id: text("id").primaryKey(),
   jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  jobRequirementId: text("job_requirement_id").notNull().references(() => jobRequirement.id, { onDelete: "cascade" }),
-  
-  // AI Guidelines
-  mustHave: text("must_have").array(),
-  mustAvoid: text("must_avoid").array(), 
+  name: text("name").notNull(), // e.g. "Application Letter", "Resume", "Diploma"
+  description: text("description"),
+  isMandatory: boolean("is_mandatory").default(true),
+  acceptsMultiple: boolean("accepts_multiple").default(false),
+  fileType: text("file_type").notNull().default("pdf").$type<"image" | "pdf">(),
+  order: real("order").notNull().default(0),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
-// REFERENCE FILES: Files attached to a specific job requirement preference for AI context
-export const jobRequirementPreferenceFile = pgTable("job_requirement_preference_file", {
+// REFERENCE FILES: Files attached to a specific job requirement for AI context
+export const jobRequirementFile = pgTable("job_requirement_file", {
   id: text("id").primaryKey(),
-  jobRequirementPreferenceId: text("job_requirement_preference_id").notNull().references(() => jobRequirementPreference.id, { onDelete: "cascade" }),
+  jobRequirementId: text("job_requirement_id").notNull().references(() => jobRequirement.id, { onDelete: "cascade" }),
   fileUrl: text("file_url").notNull(),
   fileName: text("file_name"),
   fileType: text("file_type").notNull().$type<"image" | "pdf">(), 
@@ -308,11 +271,8 @@ export const hiringBatchRelations = relations(hiringBatch, ({ one, many }) => ({
 }));
 
 export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
-  qualifications: many(jobQualifications),
-  mandatoryCriteria: many(mandatoryCriteria),
-  softSkills: many(softSkills),
-  redFlags: many(redFlagTraits),
-  requirementPreferences: many(jobRequirementPreference),
+  qualifications: many(jobQualification),
+  requirements: many(jobRequirement),
   applications: many(jobApplication),
   batches: many(hiringBatch),
   creator: one(user, {
@@ -321,50 +281,25 @@ export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
   }),
 }));
 
-export const jobQualificationsRelations = relations(jobQualifications, ({ one }) => ({
+export const jobQualificationRelations = relations(jobQualification, ({ one }) => ({
   posting: one(jobPosting, {
-    fields: [jobQualifications.jobPostingId],
+    fields: [jobQualification.jobPostingId],
     references: [jobPosting.id],
   }),
 }));
 
-export const mandatoryCriteriaRelations = relations(mandatoryCriteria, ({ one }) => ({
+export const jobRequirementRelations = relations(jobRequirement, ({ one, many }) => ({
   posting: one(jobPosting, {
-    fields: [mandatoryCriteria.jobPostingId],
+    fields: [jobRequirement.jobPostingId],
     references: [jobPosting.id],
   }),
+  referenceFiles: many(jobRequirementFile),
 }));
 
-export const softSkillsRelations = relations(softSkills, ({ one }) => ({
-  posting: one(jobPosting, {
-    fields: [softSkills.jobPostingId],
-    references: [jobPosting.id],
-  }),
-}));
-
-export const redFlagTraitsRelations = relations(redFlagTraits, ({ one }) => ({
-  posting: one(jobPosting, {
-    fields: [redFlagTraits.jobPostingId],
-    references: [jobPosting.id],
-  }),
-}));
-
-export const jobRequirementPreferenceRelations = relations(jobRequirementPreference, ({ one, many }) => ({
-  posting: one(jobPosting, {
-    fields: [jobRequirementPreference.jobPostingId],
-    references: [jobPosting.id],
-  }),
+export const jobRequirementFileRelations = relations(jobRequirementFile, ({ one }) => ({
   requirement: one(jobRequirement, {
-    fields: [jobRequirementPreference.jobRequirementId],
+    fields: [jobRequirementFile.jobRequirementId],
     references: [jobRequirement.id],
-  }),
-  referenceFiles: many(jobRequirementPreferenceFile),
-}));
-
-export const jobRequirementPreferenceFileRelations = relations(jobRequirementPreferenceFile, ({ one }) => ({
-  preference: one(jobRequirementPreference, {
-    fields: [jobRequirementPreferenceFile.jobRequirementPreferenceId],
-    references: [jobRequirementPreference.id],
   }),
 }));
 
@@ -428,16 +363,12 @@ export const schema = {
   session,
   verification,
   adminInvitation,
-  
+
   jobPosting,
   hiringBatch,
-  jobQualifications,
-  mandatoryCriteria,
-  softSkills,
-  redFlagTraits,
+  jobQualification,
   jobRequirement,
-  jobRequirementPreference,
-  jobRequirementPreferenceFile,
+  jobRequirementFile,
   jobApplication,
   applicationAttachment,
   aiAnalysis,
@@ -448,12 +379,9 @@ export const schema = {
 
   jobPostingRelations,
   hiringBatchRelations,
-  jobQualificationsRelations,
-  mandatoryCriteriaRelations,
-  softSkillsRelations,
-  redFlagTraitsRelations,
-  jobRequirementPreferenceRelations,
-  jobRequirementPreferenceFileRelations,
+  jobQualificationRelations,
+  jobRequirementRelations,
+  jobRequirementFileRelations,
   jobApplicationRelations,
   applicationAttachmentRelations,
   aiAnalysisRelations,

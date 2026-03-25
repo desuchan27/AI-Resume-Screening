@@ -41,6 +41,7 @@ export interface JobRequirement {
   id: string;
   jobPostingId: string;
   name: string;
+  description?: string | null;
   isMandatory?: boolean | null;
   createdAt: Date;
   updatedAt: Date;
@@ -104,6 +105,12 @@ export interface RedFlagAnalysis {
   severity: "LOW" | "MEDIUM" | "HIGH";
 }
 
+export interface QualificationAnalysis {
+  qualification: string;
+  rawScore: number;
+  evidence: string;
+}
+
 export interface AIScreeningResult {
   score: number;
   status: "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED";
@@ -114,7 +121,16 @@ export interface AIScreeningResult {
     mandatoryCriteria: CriteriaAnalysis[];
     softSkills: SoftSkillAnalysis[];
   };
+  qualificationAnalysis?: QualificationAnalysis[];
   redFlagAnalysis: RedFlagAnalysis[]; // NEW: Analysis of red flag traits
   overallAnalysis: string;
   conclusion: string;
+  saw?: {
+    method: "SAW";
+    normalization: string;
+    rawScores: Record<string, number>;
+    normalizedScores: Record<string, number>;
+    weightedScores: Record<string, number>;
+    preferenceValue: number;
+  };
 }

@@ -83,16 +83,19 @@ ${documentText}`;
 }
 
 /**
- * Analyze a job application and provide screening results
+ * Analyze a job application using MCDA/SAW approach and provide screening results
  */
 export async function analyzeApplication(params: {
   jobDescription: string;
-  mandatoryCriteria: string[];
-  softSkills: string[];
-  redFlags?: string[]; // NEW: Red flag traits to detect
-  expectedDocuments: string[];
-  documentRequirements?: { // NEW: Document requirements with mandatory status
+  qualifications?: {
     name: string;
+    description?: string;
+    weight?: number;
+  }[];
+  expectedDocuments: string[];
+  documentRequirements?: {
+    name: string;
+    description?: string;
     isMandatory: boolean;
   }[];
   applicantData: {
@@ -100,24 +103,21 @@ export async function analyzeApplication(params: {
     documents: { text: string; fileName: string; fileUrl?: string }[];
     screeningAnswers: any;
   };
-  applicantPhotoUrl?: string; // NEW: Applicant's 1x1 photo for identity verification
+  applicantPhotoUrl?: string;
   jobRequirementPreferences?: {
     requirementName: string;
-    mustHave: string[];
-    mustAvoid: string[];
   }[];
   referenceFileContexts?: {
     requirementName: string;
     fileName: string;
-    content: string; // Extracted text or summary from the reference file
+    content: string;
   }[];
+  customPromptTemplate?: string;
 }): Promise<AIScreeningResult> {
   
   // Format preferences for prompt
   const preferencesText = params.jobRequirementPreferences?.map(p => 
-    `Requirement: "${p.requirementName}"
-    - Must Have: ${p.mustHave.join(", ") || "None"}
-    - Must Avoid: ${p.mustAvoid.join(", ") || "None"}`
+    `Requirement: "${p.requirementName}"`
   ).join("\n") || "No specific preferences.";
 
   // Format reference contexts for prompt
@@ -126,37 +126,34 @@ export async function analyzeApplication(params: {
     ${r.content}`
   ).join("\n\n") || "No reference files provided.";
 
-  // Format red flags for prompt
-  const redFlagsText = params.redFlags && params.redFlags.length > 0
-    ? params.redFlags.map((flag, i) => `${i + 1}. ${flag}`).join("\n")
-    : "No specific red flags defined.";
+  const qualificationsText = params.qualifications && params.qualifications.length > 0
+    ? params.qualifications
+        .map((q, i) => `${i + 1}. "${q.name}"${q.description ? ` - ${q.description}` : ""}${q.weight ? ` (Weight: ${q.weight}%)` : ""}`)
+        .join("\n")
+    : "No weighted qualifications provided.";
 
-  const prompt = `You are an expert HR recruiter with forensic document analysis capabilities, analyzing job applications with strict attention to document authenticity.
+  const defaultPrompt = `You are an expert HR recruiter with forensic document analysis capabilities, analyzing job applications using the Multi-Criteria Decision Analysis (MCDA) Weighted Sum Model (SAW/WSM).
 
 JOB DESCRIPTION:
 ${params.jobDescription}
 
-MANDATORY CRITERIA (All must be met for qualification):
-${params.mandatoryCriteria.map((c, i) => `${i + 1}. ${c}`).join("\n")}
-
-SOFT SKILLS TO EVALUATE:
-${params.softSkills.map((s, i) => `${i + 1}. ${s}`).join("\n")}
-
-RED FLAGS TO DETECT (Negative indicators that should disqualify or heavily penalize):
-${redFlagsText}
-
 EXPECTED DOCUMENTS FOR THIS JOB:
 ${params.documentRequirements && params.documentRequirements.length > 0
-  ? params.documentRequirements.map((doc, i) => `${i + 1}. "${doc.name}"${doc.isMandatory ? ' (MANDATORY)' : ' (OPTIONAL - Bonus points only)'}`).join("\n")
+  ? params.documentRequirements.map((doc, i) => `${i + 1}. "${doc.name}"${doc.isMandatory ? ' (MANDATORY)' : ' (OPTIONAL)'}${doc.description ? ` - Description: ${doc.description}` : ''}`).join("\n")
   : params.expectedDocuments.length > 0 
-    ? params.expectedDocuments.map((doc, i) => `${i + 1}. "${doc}" (Status unknown)`).join("\n")
+    ? params.expectedDocuments.map((doc, i) => `${i + 1}. "${doc}"`).join("\n")
     : "No specific document requirements defined."}
+
+SCORING INSTRUCTION: For each submitted document, provide a rawScore (0-100) and evidence. Final SAW ranking uses weighted qualifications in the backend.
 
 JOB REQUIREMENT PREFERENCES (Strict Guidelines - MUST BE ENFORCED):
 ${preferencesText}
 
 REFERENCE MATERIALS (Use these as QUALITY BENCHMARKS for what authentic, professional documents look like):
 ${referencesText}
+
+WEIGHTED QUALIFICATIONS FOR SAW SCORING (Trait criteria):
+${qualificationsText}
 
 APPLICANT INFORMATION:
 ${JSON.stringify(params.applicantData.personalInfo, null, 2)}
@@ -180,7 +177,7 @@ ANALYSIS INSTRUCTIONS FOR MULTIPLE DOCUMENTS:
 Analyze this application and return ONLY a valid JSON object with this exact structure:
 
 {
-  "score": 0-100 (overall score),
+  "score": 0-100 (provisional estimate only; backend computes final SAW score),
   "status": "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED",
   "title": "Brief title summarizing the assessment",
   "description": "A brief introduction acknowledging the applicant and the role, followed by a short summary (2-3 sentences) of your recommendation",
@@ -188,6 +185,7 @@ Analyze this application and return ONLY a valid JSON object with this exact str
     {
       "fileName": "Exact document label from input",
       "analysis": "Comprehensive analysis covering content, authenticity, and compliance",
+      "rawScore": 0-100 (score for this document before weighting),
       "authenticityScore": 0-100 (document authenticity rating),
       "authenticityIssues": ["List of specific authenticity concerns, if any"],
       "photoVerification": {
@@ -202,6 +200,7 @@ Analyze this application and return ONLY a valid JSON object with this exact str
     "mandatoryCriteria": [
       {
         "criteria": "exact criteria text",
+
         "matched": true/false,
         "evidence": "specific evidence from documents",
         "confidence": 0.0-1.0
@@ -215,6 +214,13 @@ Analyze this application and return ONLY a valid JSON object with this exact str
       }
     ]
   },
+  "qualificationAnalysis": [
+    {
+      "qualification": "exact qualification name",
+      "rawScore": 0-100,
+      "evidence": "specific supporting evidence from documents/answers"
+    }
+  ],
   "redFlagAnalysis": [
     {
       "trait": "exact red flag text from the list",
@@ -332,32 +338,26 @@ RED FLAG ANALYSIS:
 - Provide specific evidence from documents or answers
 - High severity red flags should heavily impact the score
 
-SCORING ALGORITHM (0-100):
-Calculate score as weighted average:
-- Mandatory Criteria Match: 35% (0 if any unmatched)
-- Document Authenticity: 25% (average of all document authenticityScores)
-- Soft Skills: 15%
-- Mandatory Document Completeness: 15% (only mandatory docs count, optional docs are bonus)
-- Preferences Compliance: 10% (Must Have present, Must Avoid absent)
-- Red Flags: -5 to -30 points depending on severity
-- Optional Document Bonus: +0 to +10 points for high-quality optional documents
-
-IMPORTANT DOCUMENT SCORING RULES:
-- Missing MANDATORY documents: Heavily penalize the score
-- Missing OPTIONAL documents: No penalty (they are bonus only)
-- High-quality OPTIONAL documents: Award bonus points (up to +10)
-- Only count mandatory documents for "Document Completeness" percentage
-
-Final Score Ranges:
-- 0-35: Poor Match - Critical failures in requirements or authenticity
-- 36-60: Partial Match - Some requirements met but significant concerns
-- 61-85: Good Fit - Meets requirements with authentic documentation
-- 86-100: Excellent Match - Exceptional candidate with verified credentials
+SCORING NOTE:
+- Your rawScore per document is required.
+- For each weighted qualification above, produce one qualificationAnalysis item with a rawScore (0-100) and evidence.
+- The backend computes final SAW ranking score using HR-defined weights and cross-applicant normalization.
 
 IMPORTANT: Your status is a RECOMMENDATION for HR review. The final hiring decision is made by HR personnel who will review your analysis, scores, and evidence. Be thorough, objective, and highlight both strengths and concerns to help HR make an informed decision.
 
 
 Return ONLY the JSON object, no additional text or markdown formatting.`;
+
+  const prompt = params.customPromptTemplate
+    ? params.customPromptTemplate
+        .replaceAll("{{JOB_DESCRIPTION}}", params.jobDescription)
+        .replaceAll("{{EXPECTED_DOCUMENTS}}", params.expectedDocuments.join("\n"))
+        .replaceAll("{{DOCUMENT_REQUIREMENTS}}", params.documentRequirements?.map((d) => `${d.name}${d.description ? ` - ${d.description}` : ""}`).join("\n") || "")
+        .replaceAll("{{QUALIFICATIONS}}", qualificationsText)
+        .replaceAll("{{APPLICANT_INFO}}", JSON.stringify(params.applicantData.personalInfo, null, 2))
+        .replaceAll("{{SCREENING_ANSWERS}}", JSON.stringify(params.applicantData.screeningAnswers, null, 2))
+        .replaceAll("{{SUBMITTED_DOCUMENTS}}", params.applicantData.documents.map((d) => `${d.fileName}: ${d.text}`).join("\n\n"))
+    : defaultPrompt;
 
   try {
     // Prepare multimodal content parts
@@ -469,6 +469,7 @@ Return ONLY the JSON object, no additional text or markdown formatting.`;
       title: analysis.title || "Analysis Complete",
       description: analysis.description || "",
       documentAnalysis: analysis.documentAnalysis || [],
+      qualificationAnalysis: analysis.qualificationAnalysis || [],
       overallAnalysis: analysis.overallAnalysis || "No overall analysis provided.",
       conclusion: analysis.conclusion || "Review completed.",
       criteriaAnalysis: analysis.criteriaAnalysis || {

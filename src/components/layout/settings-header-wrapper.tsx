@@ -18,10 +18,7 @@ const PAGE_CONFIG: Record<string, { title: string; description: string }> = {
     title: "My Account",
     description: "Manage your personal information and password.",
   },
-  "/settings/requirements": {
-    title: "Requirement Management",
-    description: "Manage document requirements for job applications.",
-  },
+
   "/settings/email-management": {
     title: "Email Management",
     description: "Manage email templates and settings.",

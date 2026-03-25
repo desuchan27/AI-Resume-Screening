@@ -4,22 +4,18 @@ import {
   jobApplication, 
   applicationAttachment, 
   jobPosting,
-  jobQualifications,
-  mandatoryCriteria,
-  softSkills,
-  redFlagTraits,
-  jobRequirementPreference,
-  jobRequirementPreferenceFile,
+  jobQualification,
+  jobRequirement,
+  jobRequirementFile,
   aiAnalysis,
   hiringBatch
 } from "@/db/schema";
 import { eq, and, isNull, desc } from "drizzle-orm";
 import { 
-  analyzeApplication, 
-  extractTextFromPDF, 
-  extractTextFromImage 
+  analyzeApplication
 } from "@/lib/gemini";
 import { AIScreeningResult } from "@/types/job";
+import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 
 // CORS Helper
 function corsHeaders() {
@@ -203,13 +199,10 @@ export async function POST(req: NextRequest) {
                  console.error("Failed to send confirmation email:", emailErr);
              }
 
-             const [qualifications, criteria, skills, redFlags, preferences] = await Promise.all([
-                db.select().from(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId)),
-                db.select().from(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId)),
-                db.select().from(softSkills).where(eq(softSkills.jobPostingId, jobId)),
-                db.select().from(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId)),
-                db.select().from(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId)),
-            ]);
+             const [qualifications, requirements] = await Promise.all([
+               db.select().from(jobQualification).where(eq(jobQualification.jobPostingId, jobId)),
+               db.select().from(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId)),
+             ]);
 
             // Construct Applicant Data for AI
             const documents = [];
@@ -263,28 +256,20 @@ export async function POST(req: NextRequest) {
             const processedPreferences = [];
             const processedReferences = [];
             const expectedDocuments = [];
-            const documentRequirements: { name: string; isMandatory: boolean }[] = []; // NEW: Track mandatory status
+            const documentRequirements: { name: string; description?: string; isMandatory: boolean }[] = [];
 
-            for (const pref of preferences) {
-                 const reqDef = await db.query.jobRequirement.findFirst({
-                    where: (jr, { eq }) => eq(jr.id, pref.jobRequirementId),
+            for (const req of requirements) {
+                 expectedDocuments.push(req.name);
+                 documentRequirements.push({
+                     name: req.name,
+                   description: req.description || undefined,
+                     isMandatory: req.isMandatory || false,
                  });
-                 if (reqDef) {
-                     expectedDocuments.push(reqDef.name);
-                     documentRequirements.push({
-                         name: reqDef.name,
-                         isMandatory: reqDef.isMandatory || false
-                     });
-                     if ((pref.mustHave && pref.mustHave.length > 0) || (pref.mustAvoid && pref.mustAvoid.length > 0)) {
-                        processedPreferences.push({
-                            requirementName: reqDef.name,
-                            mustHave: pref.mustHave || [],
-                            mustAvoid: pref.mustAvoid || [],
-                        });
-                     }
-                 }
+                 processedPreferences.push({
+                     requirementName: req.name,
+                 });
                  // Fetch Ref Files
-                 const refFiles = await db.select().from(jobRequirementPreferenceFile).where(eq(jobRequirementPreferenceFile.jobRequirementPreferenceId, pref.id));
+                 const refFiles = await db.select().from(jobRequirementFile).where(eq(jobRequirementFile.jobRequirementId, req.id));
                  for (const file of refFiles) {
                      let content = "";
                      if (file.aiAnalysis) {
@@ -293,7 +278,7 @@ export async function POST(req: NextRequest) {
                      }
                      // If no analysis, we skip extracting ref files here to save time/resources, usually they are pre-analyzed
                      processedReferences.push({
-                         requirementName: reqDef?.name || "Requirement",
+                         requirementName: req.name || "Requirement",
                          fileName: file.fileName || "Ref File",
                          content
                      });
@@ -303,11 +288,13 @@ export async function POST(req: NextRequest) {
             // Perform Analysis
             const analysisResult: AIScreeningResult = await analyzeApplication({
                 jobDescription: job.description,
-                mandatoryCriteria: criteria.map(c => c.criteria),
-                softSkills: skills.map(s => s.skill),
-                redFlags: redFlags.map(r => r.trait), // NEW: Pass red flags
+              qualifications: qualifications.map((q) => ({
+                name: q.name,
+                description: q.description || undefined,
+                weight: q.weight || 0,
+              })),
                 expectedDocuments,
-                documentRequirements, // NEW: Pass document requirements with mandatory status
+                documentRequirements,
                 applicantData: {
                     personalInfo: {
                         firstName: step2.firstName,
@@ -322,19 +309,22 @@ export async function POST(req: NextRequest) {
                     },
                     documents
                 },
-                applicantPhotoUrl: step1.applicantImage || undefined, // Pass applicant photo for identity verification
+                applicantPhotoUrl: step1.applicantImage || undefined,
                 jobRequirementPreferences: processedPreferences,
-                referenceFileContexts: processedReferences
+                referenceFileContexts: processedReferences,
+                customPromptTemplate: process.env.GEMINI_ANALYSIS_PROMPT_TEMPLATE,
             });
 
             // SAVE ANALYSIS TO DB
             await db.insert(aiAnalysis).values({
                 id: crypto.randomUUID(),
                 jobApplicationId: applicationId,
-                score: analysisResult.score,
+              score: 0,
                 analysis: analysisResult.description + "\n\n" + analysisResult.overallAnalysis,
                 resultJson: analysisResult,
             });
+
+            await recomputeAndPersistSawScoresForJob(job.id);
         }
 
     } catch (analysisError) {

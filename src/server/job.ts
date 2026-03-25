@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
-import { jobPosting, jobQualifications, mandatoryCriteria, softSkills, redFlagTraits, jobRequirementPreference, jobRequirementPreferenceFile, hiringBatch, jobApplication } from "@/db/schema";
+import { jobPosting, jobQualification, jobRequirement, jobRequirementFile, hiringBatch, jobApplication } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { eq, like, and, isNull } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
@@ -10,11 +10,8 @@ import { generateSlug, generateUniqueSlug } from "@/lib/utils";
 export const createJob = async (
   title: string,
   description: string,
-  qualifications: string[],
-  mandatoryCriteriaList: string[],
-  softSkillsList: string[],
-  redFlagTraitsList: string[],
-  postingRequirements: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[] = [],
+  qualifications: { name: string; description?: string; weight?: number }[] = [],
+  postingRequirements: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[] = [],
   deadline: Date | null,
   status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT"
 ) => {
@@ -58,68 +55,42 @@ export const createJob = async (
         })
         .returning();
 
-      // 2. Insert qualifications
+      // 2. Insert weighted qualifications
       if (qualifications.length > 0) {
-        await tx.insert(jobQualifications).values(
-          qualifications.map((qual) => ({
+        let qOrder = 0;
+        await tx.insert(jobQualification).values(
+          qualifications.map((q) => ({
             id: crypto.randomUUID(),
             jobPostingId: jobId,
-            qualification: qual,
-          }))
+            name: q.name,
+            description: q.description,
+            weight: q.weight ?? 0,
+            order: qOrder++,
+          })),
         );
       }
 
-      // 3. Insert mandatory criteria
-      if (mandatoryCriteriaList.length > 0) {
-        await tx.insert(mandatoryCriteria).values(
-          mandatoryCriteriaList.map((criteria) => ({
-            id: crypto.randomUUID(),
-            jobPostingId: jobId,
-            criteria: criteria,
-          }))
-        );
-      }
-
-      // 4. Insert soft skills
-      if (softSkillsList.length > 0) {
-        await tx.insert(softSkills).values(
-          softSkillsList.map((skill) => ({
-            id: crypto.randomUUID(),
-            jobPostingId: jobId,
-            skill: skill,
-          }))
-        );
-      }
-
-      // 5. Insert red flag traits
-      if (redFlagTraitsList.length > 0) {
-        await tx.insert(redFlagTraits).values(
-          redFlagTraitsList.map((trait) => ({
-            id: crypto.randomUUID(),
-            jobPostingId: jobId,
-            trait: trait,
-          }))
-        );
-      }
-      
-
-      // 6. Insert posting requirements (preferences)
+      // 3. Insert posting requirements
       if (postingRequirements.length > 0) {
+        let order = 0;
         for (const req of postingRequirements) {
-          const prefId = crypto.randomUUID();
-          await tx.insert(jobRequirementPreference).values({
-            id: prefId,
+          const newReqId = crypto.randomUUID();
+          await tx.insert(jobRequirement).values({
+            id: newReqId,
             jobPostingId: jobId,
-            jobRequirementId: req.requirementId,
-            mustHave: req.mustHave || [],
-            mustAvoid: req.mustAvoid || [],
+            name: req.name,
+            description: req.description,
+            isMandatory: req.isMandatory ?? true,
+            acceptsMultiple: req.acceptsMultiple ?? false,
+            fileType: req.fileType ?? "pdf",
+            order: order++,
           });
 
           if (req.referenceFiles && req.referenceFiles.length > 0) {
-            await tx.insert(jobRequirementPreferenceFile).values(
+            await tx.insert(jobRequirementFile).values(
               req.referenceFiles.map((file) => ({
                 id: crypto.randomUUID(),
-                jobRequirementPreferenceId: prefId,
+                jobRequirementId: newReqId,
                 fileUrl: file.url,
                 fileName: file.name,
                 fileType: file.type,
@@ -154,11 +125,8 @@ export const updateJob = async (
   data: {
     title?: string;
     description?: string;
-    qualifications?: string[];
-    mandatoryCriteria?: string[];
-    softSkills?: string[];
-    redFlagTraits?: string[];
-    postingRequirements?: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[];
+    qualifications?: { name: string; description?: string; weight?: number }[];
+    postingRequirements?: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[];
     deadline?: Date | null;
     status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
   }
@@ -254,81 +222,46 @@ export const updateJob = async (
 
       // 2. Update qualifications
       if (data.qualifications) {
-        await tx.delete(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId));
+        await tx.delete(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
         if (data.qualifications.length > 0) {
-          await tx.insert(jobQualifications).values(
-            data.qualifications.map((qual) => ({
+          let qOrder = 0;
+          await tx.insert(jobQualification).values(
+            data.qualifications.map((q) => ({
               id: crypto.randomUUID(),
               jobPostingId: jobId,
-              qualification: qual,
-            }))
+              name: q.name,
+              description: q.description,
+              weight: q.weight ?? 0,
+              order: qOrder++,
+            })),
           );
         }
       }
 
-      // 3. Update mandatory criteria
-      if (data.mandatoryCriteria) {
-        await tx.delete(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId));
-        if (data.mandatoryCriteria.length > 0) {
-          await tx.insert(mandatoryCriteria).values(
-            data.mandatoryCriteria.map((criteria) => ({
-              id: crypto.randomUUID(),
-              jobPostingId: jobId,
-              criteria: criteria,
-            }))
-          );
-        }
-      }
-
-      // 4. Update soft skills
-      if (data.softSkills) {
-        await tx.delete(softSkills).where(eq(softSkills.jobPostingId, jobId));
-        if (data.softSkills.length > 0) {
-          await tx.insert(softSkills).values(
-            data.softSkills.map((skill) => ({
-              id: crypto.randomUUID(),
-              jobPostingId: jobId,
-              skill: skill,
-            }))
-          );
-        }
-      }
-
-      // 5. Update red flag traits
-      if (data.redFlagTraits) {
-        await tx.delete(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId));
-        if (data.redFlagTraits.length > 0) {
-          await tx.insert(redFlagTraits).values(
-            data.redFlagTraits.map((trait) => ({
-              id: crypto.randomUUID(),
-              jobPostingId: jobId,
-              trait: trait,
-            }))
-          );
-        }
-      }
-
-      // 6. Update posting requirements
+      // 3. Update posting requirements
       if (data.postingRequirements) {
-        // Delete existing preferences (cascade will delete files)
-        await tx.delete(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId));
+        await tx.delete(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
         
         if (data.postingRequirements.length > 0) {
+          let order = 0;
           for (const req of data.postingRequirements) {
-            const prefId = crypto.randomUUID();
-            await tx.insert(jobRequirementPreference).values({
-              id: prefId,
+            const newReqId = crypto.randomUUID();
+            await tx.insert(jobRequirement).values({
+              id: newReqId,
               jobPostingId: jobId,
-              jobRequirementId: req.requirementId,
-              mustHave: req.mustHave || [],
-              mustAvoid: req.mustAvoid || [],
+              name: req.name,
+              description: req.description,
+              isMandatory: req.isMandatory ?? true,
+              acceptsMultiple: req.acceptsMultiple ?? false,
+              fileType: req.fileType ?? "pdf",
+              order: order++,
             });
   
             if (req.referenceFiles && req.referenceFiles.length > 0) {
-              await tx.insert(jobRequirementPreferenceFile).values(
+              await tx.insert(jobRequirementFile).values(
                 req.referenceFiles.map((file) => ({
                   id: crypto.randomUUID(),
-                  jobRequirementPreferenceId: prefId,
+                  jobRequirementId: newReqId,
                   fileUrl: file.url,
                   fileName: file.name,
                   fileType: file.type,
@@ -436,44 +369,31 @@ export const getJobBySlug = async (slug: string) => {
     // Get qualifications
     const qualifications = await db
       .select()
-      .from(jobQualifications)
-      .where(eq(jobQualifications.jobPostingId, job.id));
+      .from(jobQualification)
+      .where(eq(jobQualification.jobPostingId, job.id))
+      .orderBy(jobQualification.order);
 
-    // Get mandatory criteria
-    const criteria = await db
+    // Get posting requirements
+    const requirements = await db
       .select()
-      .from(mandatoryCriteria)
-      .where(eq(mandatoryCriteria.jobPostingId, job.id));
-
-    // Get soft skills
-    const skills = await db
-      .select()
-      .from(softSkills)
-      .where(eq(softSkills.jobPostingId, job.id));
-
-    // Get red flag traits
-    const redFlags = await db
-      .select()
-      .from(redFlagTraits)
-      .where(eq(redFlagTraits.jobPostingId, job.id));
-
-    // Get posting requirements (preferences)
-    const preferences = await db
-      .select()
-      .from(jobRequirementPreference)
-      .where(eq(jobRequirementPreference.jobPostingId, job.id));
+      .from(jobRequirement)
+      .where(eq(jobRequirement.jobPostingId, job.id))
+      .orderBy(jobRequirement.order);
 
     const requirementsWithFiles = await Promise.all(
-      preferences.map(async (pref) => {
+      requirements.map(async (req) => {
         const files = await db
           .select()
-          .from(jobRequirementPreferenceFile)
-          .where(eq(jobRequirementPreferenceFile.jobRequirementPreferenceId, pref.id));
+          .from(jobRequirementFile)
+          .where(eq(jobRequirementFile.jobRequirementId, req.id));
         
         return {
-          requirementId: pref.jobRequirementId,
-          mustHave: pref.mustHave,
-          mustAvoid: pref.mustAvoid,
+          id: req.id,
+          name: req.name,
+          description: req.description,
+          isMandatory: req.isMandatory,
+          acceptsMultiple: req.acceptsMultiple,
+          fileType: req.fileType,
           referenceFiles: files.map(f => ({
             url: f.fileUrl,
             name: f.fileName || "",
@@ -488,10 +408,12 @@ export const getJobBySlug = async (slug: string) => {
       success: true,
       job: {
         ...job,
-        qualifications: qualifications.map(q => q.qualification),
-        mandatoryCriteria: criteria.map(c => c.criteria),
-        softSkills: skills.map(s => s.skill),
-        redFlagTraits: redFlags.map(r => r.trait),
+        qualifications: qualifications.map((q) => ({
+          id: q.id,
+          name: q.name,
+          description: q.description,
+          weight: q.weight,
+        })),
         postingRequirements: requirementsWithFiles,
       },
     };
@@ -521,14 +443,9 @@ export const deleteJob = async (jobId: string) => {
 
     // Use transaction to ensure all-or-nothing operation
     await db.transaction(async (tx) => {
-      // Delete related data first (foreign key constraints)
-      await tx.delete(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId));
-      await tx.delete(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId));
-      await tx.delete(softSkills).where(eq(softSkills.jobPostingId, jobId));
-      await tx.delete(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId));
-      await tx.delete(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId));
-      
-      // Finally delete the job posting itself
+      // jobRequirement cascade handles files; jobPosting cascade handles requirements
+      await tx.delete(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
+      await tx.delete(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
       await tx.delete(jobPosting).where(eq(jobPosting.id, jobId));
     });
 

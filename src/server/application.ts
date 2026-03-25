@@ -6,15 +6,12 @@ import {
   aiAnalysis, 
   applicationAttachment, 
   jobRequirement,
+  jobQualification,
   jobPosting,
-  jobQualifications,
-  mandatoryCriteria,
-  softSkills,
-  redFlagTraits,
-  jobRequirementPreference,
-  jobRequirementPreferenceFile
+  jobRequirementFile
 } from "@/db/schema";
 import { eq, desc, and } from "drizzle-orm";
+import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
   try {
@@ -354,54 +351,36 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
       throw new Error("Job posting not found");
     }
 
-    // 2. Fetch Criteria & Preferences
-    const [jobQualificationsData, jobCriteria, jobSkills, jobRedFlags, jobPreferences] = await Promise.all([
-       db.select().from(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId)),
-       db.select().from(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId)),
-       db.select().from(softSkills).where(eq(softSkills.jobPostingId, jobId)),
-       db.select().from(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId)),
-       db.select().from(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId)),
-    ]);
+    // 2. Fetch scoring inputs and submission requirements
+    const jobQualificationsList = await db.select().from(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
+    const jobRequirementsList = await db.select().from(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
 
-    // 3. Process Preferences & Reference Files (Context Construction)
+    // 3. Process Requirements & Reference Files (Context Construction)
     const processedPreferences: any[] = [];
     const processedReferences: any[] = [];
     const expectedDocuments: string[] = [];
-    const documentRequirements: { name: string; isMandatory: boolean }[] = []; // NEW: Track mandatory status
+    const documentRequirements: { name: string; description?: string; isMandatory: boolean }[] = [];
 
     const { 
         analyzeApplication 
     } = await import("@/lib/gemini"); 
-    
-    // We need jobRequirement table queries
-    // const { jobRequirement, jobRequirementPreferenceFile } = await import("@/db/schema"); // Imported at top
 
-    for (const pref of jobPreferences) {
-        // Get Requirement Name
-        const reqDef = await db.query.jobRequirement.findFirst({
-           where: (jr, { eq }) => eq(jr.id, pref.jobRequirementId),
+    for (const reqDef of jobRequirementsList) {
+        expectedDocuments.push(reqDef.name);
+        documentRequirements.push({
+            name: reqDef.name,
+          description: reqDef.description || undefined,
+            isMandatory: reqDef.isMandatory || false,
         });
-
-        if (reqDef) {
-            expectedDocuments.push(reqDef.name);
-            documentRequirements.push({
-                name: reqDef.name,
-                isMandatory: reqDef.isMandatory || false
-            });
-            if ((pref.mustHave && pref.mustHave.length > 0) || (pref.mustAvoid && pref.mustAvoid.length > 0)) {
-               processedPreferences.push({
-                   requirementName: reqDef.name,
-                   mustHave: pref.mustHave || [],
-                   mustAvoid: pref.mustAvoid || [],
-               });
-            }
-        }
+        processedPreferences.push({
+            requirementName: reqDef.name,
+        });
 
         // Fetch Reference Files
         const refFiles = await db
           .select()
-          .from(jobRequirementPreferenceFile)
-          .where(eq(jobRequirementPreferenceFile.jobRequirementPreferenceId, pref.id));
+          .from(jobRequirementFile)
+          .where(eq(jobRequirementFile.jobRequirementId, reqDef.id));
 
         for (const file of refFiles) {
             let content = "";
@@ -423,7 +402,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
             }
             
             processedReferences.push({
-               requirementName: reqDef?.name || "Requirement",
+               requirementName: reqDef.name || "Requirement",
                fileName: file.fileName || "Reference File",
                content: content || "No content available"
             });
@@ -489,14 +468,16 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
          }
     }
 
-    // 5. Run Analysis
+    // 5. Run Analysis (SAW/WSM: AI provides rawScore per requirement, backend calculates weighted sum)
     const result = await analyzeApplication({
         jobDescription: job.description,
-        mandatoryCriteria: jobCriteria.map(c => c.criteria),
-        softSkills: jobSkills.map(s => s.skill),
-        redFlags: jobRedFlags.map(r => r.trait), // NEW: Pass red flags
+      qualifications: jobQualificationsList.map((q) => ({
+        name: q.name,
+        description: q.description || undefined,
+        weight: q.weight || 0,
+      })),
         expectedDocuments,
-        documentRequirements, // NEW: Pass document requirements with mandatory status
+        documentRequirements,
         applicantData: {
             personalInfo: {
                 firstName: app.firstName,
@@ -511,9 +492,10 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
             },
             documents: applicantDocuments
         },
-        applicantPhotoUrl: app.applicantImage || undefined, // Pass applicant photo for identity verification
+        applicantPhotoUrl: app.applicantImage || undefined,
         jobRequirementPreferences: processedPreferences,
-        referenceFileContexts: processedReferences
+        referenceFileContexts: processedReferences,
+        customPromptTemplate: process.env.GEMINI_ANALYSIS_PROMPT_TEMPLATE,
     });
 
     // 6. Save Result (Update or Insert)
@@ -526,7 +508,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
         await db
           .update(aiAnalysis)
           .set({
-              score: result.score,
+              score: 0,
               analysis: result.description + "\n\n" + result.overallAnalysis,
               resultJson: result,
               updatedAt: new Date()
@@ -536,11 +518,13 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
         await db.insert(aiAnalysis).values({
             id: crypto.randomUUID(),
             jobApplicationId: applicationId,
-            score: result.score,
+          score: 0,
             analysis: result.description + "\n\n" + result.overallAnalysis,
             resultJson: result,
         });
     }
+
+      await recomputeAndPersistSawScoresForJob(jobId);
 
     // 7. Revalidate
     if (revalidatePathUrl) {

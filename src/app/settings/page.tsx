@@ -10,12 +10,7 @@ async function SettingsPage() {
   const isSuperAdmin = session?.user?.role === "SUPERADMIN";
 
   const pages = [
-    {
-      label: "Requirement Management",
-      description: "Manage document requirements for job applications.",
-      icon: <FileText className="w-5 h-5 text-slate-500" />,
-      href: "/settings/requirements",
-    },
+
     {
       label: "My Account",
       description: "Manage your personal information and password.",
