@@ -6,11 +6,9 @@ import {
   jobPosting,
   jobQualification,
   jobRequirement,
-  jobRequirementFile,
-  aiAnalysis,
-  hiringBatch
+  aiAnalysis
 } from "@/db/schema";
-import { eq, and, isNull, desc } from "drizzle-orm";
+import { eq, and, isNull } from "drizzle-orm";
 import { 
   analyzeApplication
 } from "@/lib/gemini";
@@ -34,7 +32,14 @@ export async function OPTIONS() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { jobId, step1, step2, step3 } = body;
+    const { jobId, step1, step2, step3, applicationFormResponses } = body;
+
+    const normalizedFormResponses =
+      applicationFormResponses &&
+      typeof applicationFormResponses === "object" &&
+      !Array.isArray(applicationFormResponses)
+        ? (applicationFormResponses as Record<string, unknown>)
+        : null;
 
     // Basic Validation
     if (!jobId || !step1 || !step2 || !step3) {
@@ -59,7 +64,7 @@ export async function POST(req: NextRequest) {
 
     let resumeUrl = "";
     if (step1.requirements) {
-        for (const [_, value] of Object.entries(step1.requirements)) {
+        for (const [, value] of Object.entries(step1.requirements)) {
             if (typeof value === "string" && value) {
                 resumeUrl = value; // Simple heuristic: first string is likely resume if not keyed properly
                 break;
@@ -116,6 +121,7 @@ export async function POST(req: NextRequest) {
         willingToStartASAP,
         whyShouldWeHireYou: step3.whyShouldWeHireYou,
         dataPrivacyConsent: Boolean(step3.dataPrivacyConsent),
+        applicationFormResponses: normalizedFormResponses,
         resumeUrl: resumeUrl || "",     
       });
 
@@ -252,10 +258,9 @@ export async function POST(req: NextRequest) {
                   }
             }
 
-            // Process Preferences & Reference Files (Similar to analyze-application route)
-            const processedPreferences = [];
-            const processedReferences = [];
-            const expectedDocuments = [];
+            // Process requirement preferences/context
+            const processedPreferences: { requirementName: string }[] = [];
+            const expectedDocuments: string[] = [];
             const documentRequirements: { name: string; description?: string; isMandatory: boolean }[] = [];
 
             for (const req of requirements) {
@@ -268,21 +273,6 @@ export async function POST(req: NextRequest) {
                  processedPreferences.push({
                      requirementName: req.name,
                  });
-                 // Fetch Ref Files
-                 const refFiles = await db.select().from(jobRequirementFile).where(eq(jobRequirementFile.jobRequirementId, req.id));
-                 for (const file of refFiles) {
-                     let content = "";
-                     if (file.aiAnalysis) {
-                         const a = file.aiAnalysis as any;
-                         content = `Summary: ${a.summary || ""}\nTraits: ${Array.isArray(a.traits) ? a.traits.join(", ") : ""}`;
-                     }
-                     // If no analysis, we skip extracting ref files here to save time/resources, usually they are pre-analyzed
-                     processedReferences.push({
-                         requirementName: req.name || "Requirement",
-                         fileName: file.fileName || "Ref File",
-                         content
-                     });
-                 }
             }
 
             // Perform Analysis
@@ -305,13 +295,13 @@ export async function POST(req: NextRequest) {
                     screeningAnswers: {
                          willingToBeAssignedInButuan,
                          willingToStartASAP,
-                         whyShouldWeHireYou: step3.whyShouldWeHireYou
+                      whyShouldWeHireYou: step3.whyShouldWeHireYou,
+                      dynamicFormResponses: normalizedFormResponses || undefined,
                     },
                     documents
                 },
                 applicantPhotoUrl: step1.applicantImage || undefined,
                 jobRequirementPreferences: processedPreferences,
-                referenceFileContexts: processedReferences,
                 customPromptTemplate: process.env.GEMINI_ANALYSIS_PROMPT_TEMPLATE,
             });
 

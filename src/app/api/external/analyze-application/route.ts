@@ -2,16 +2,23 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/drizzle";
 import { 
   jobPosting, 
-  jobRequirement, 
-  jobRequirementFile 
+  jobQualification,
+  jobRequirement 
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { 
-  analyzeApplication, 
-  extractTextFromPDF, 
-  extractTextFromImage 
+  analyzeApplication 
 } from "@/lib/gemini";
 import { AIScreeningResult } from "@/types/job";
+import type { ApplicationFormGroup } from "@/types/application-form";
+
+function normalizeFieldKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\s-]/g, "")
+    .replace(/[\s-]+/g, "_");
+}
 
 // CORS Helper
 function corsHeaders() {
@@ -39,6 +46,29 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const safeApplicantData = {
+      personalInfo:
+        applicantData && typeof applicantData.personalInfo === "object" && applicantData.personalInfo !== null
+          ? (applicantData.personalInfo as Record<string, unknown>)
+          : {},
+      screeningAnswers:
+        applicantData && typeof applicantData.screeningAnswers === "object" && applicantData.screeningAnswers !== null
+          ? (applicantData.screeningAnswers as Record<string, unknown>)
+          : {},
+      documents: Array.isArray(applicantData?.documents)
+        ? applicantData.documents
+            .map((doc: unknown) => {
+              const entry = doc as { text?: unknown; fileName?: unknown; fileUrl?: unknown };
+              return {
+                text: typeof entry.text === "string" ? entry.text : "",
+                fileName: typeof entry.fileName === "string" ? entry.fileName : "Document",
+                fileUrl: typeof entry.fileUrl === "string" ? entry.fileUrl : undefined,
+              };
+            })
+            .filter((doc: { text: string; fileName: string; fileUrl?: string }) => doc.text || doc.fileName)
+        : [],
+    };
+
     // 1. Fetch Job
     const [job] = await db
       .select()
@@ -54,14 +84,19 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Fetch requirements (document submission rules)
-    const requirements = await db
-      .select()
-      .from(jobRequirement)
-      .where(eq(jobRequirement.jobPostingId, jobId));
+    const [qualifications, requirements] = await Promise.all([
+      db
+        .select()
+        .from(jobQualification)
+        .where(eq(jobQualification.jobPostingId, jobId)),
+      db
+        .select()
+        .from(jobRequirement)
+        .where(eq(jobRequirement.jobPostingId, jobId)),
+    ]);
 
-    // 3. Process Preferences and Reference Files
+    // 3. Process requirements context
     const processedPreferences: { requirementName: string }[] = [];
-    const processedReferences: { requirementName: string; fileName: string; content: string }[] = [];
     const expectedDocuments: string[] = [];
     const documentRequirements: { name: string; isMandatory: boolean }[] = [];
     
@@ -73,57 +108,94 @@ export async function POST(req: NextRequest) {
         isMandatory: req.isMandatory || false,
       });
       processedPreferences.push({ requirementName });
+    }
 
-      const refFiles = await db
-        .select()
-        .from(jobRequirementFile)
-        .where(eq(jobRequirementFile.jobRequirementId, req.id));
+    const schema = Array.isArray(job.applicationFormSchema)
+      ? (job.applicationFormSchema as ApplicationFormGroup[])
+      : [];
 
-      for (const file of refFiles) {
-        let content = "";
-        
-        if (file.aiAnalysis) {
-          const analysis = file.aiAnalysis as any;
-          const summary = analysis.summary || "No summary available.";
-          const traits = Array.isArray(analysis.traits) ? analysis.traits.join(", ") : "";
-          content = `Summary: ${summary}\nKey Traits: ${traits}`;
-        } else {
-          try {
-            if (file.fileType === "pdf") {
-              content = await extractTextFromPDF(file.fileUrl);
-            } else if (file.fileType === "image") {
-              content = await extractTextFromImage(file.fileUrl);
-            }
-            if (content && content.length > 5000) {
-              content = content.substring(0, 5000) + "... [Truncated]";
-            }
-            if (!content) content = "No extractable content found in reference file.";
-            else content = "Raw Content Extraction: " + content;
-          } catch (e) {
-            console.error("Text extraction failed for reference file:", file.fileName, e);
-            content = "Failed to extract content from reference file.";
-          }
-        }
-
-        processedReferences.push({
-          requirementName,
-          fileName: file.fileName || "Unknown File",
-          content,
-        });
+    const labelByFieldKey = new Map<string, string>();
+    for (const group of schema) {
+      for (const item of group.items || []) {
+        const key = normalizeFieldKey(item.fieldKey || item.label || "");
+        if (!key) continue;
+        labelByFieldKey.set(key, item.label || item.fieldKey);
       }
     }
+
+    const dynamicResponsesRaw =
+      safeApplicantData.screeningAnswers.dynamicFormResponses &&
+      typeof safeApplicantData.screeningAnswers.dynamicFormResponses === "object" &&
+      !Array.isArray(safeApplicantData.screeningAnswers.dynamicFormResponses)
+        ? (safeApplicantData.screeningAnswers.dynamicFormResponses as Record<string, unknown>)
+        : {};
+
+    const dynamicResponsesLabeled = Object.entries(dynamicResponsesRaw).reduce<Record<string, unknown>>(
+      (acc, [fieldKey, value]) => {
+        const normalized = normalizeFieldKey(fieldKey);
+        const label = labelByFieldKey.get(normalized) || fieldKey;
+        acc[label] = value;
+        return acc;
+      },
+      {},
+    );
+
+    safeApplicantData.screeningAnswers.dynamicFormResponses = dynamicResponsesRaw;
+    safeApplicantData.screeningAnswers.dynamicFormResponsesLabeled = dynamicResponsesLabeled;
 
     // 4. Perform AI Analysis (SAW/WSM scoring)
     const result: AIScreeningResult = await analyzeApplication({
       jobDescription: job.description,
+      qualifications: qualifications.map((q) => ({
+        name: q.name,
+        description: q.description || undefined,
+        weight: q.weight || 0,
+      })),
       expectedDocuments, 
       documentRequirements,
-      applicantData: applicantData,
+      applicantData: safeApplicantData,
       jobRequirementPreferences: processedPreferences,
-      referenceFileContexts: processedReferences,
     });
 
-    return NextResponse.json(result, { headers: corsHeaders() });
+    const passingScore = Number.isFinite(job.passingScore)
+      ? Math.max(0, Math.min(100, job.passingScore))
+      : 75;
+    const waitlistThreshold = Math.max(0, passingScore - 15);
+
+    const recommendedStatus: "QUALIFIED" | "WAITLISTED" | "UNQUALIFIED" =
+      result.score >= passingScore
+        ? "QUALIFIED"
+        : result.score >= waitlistThreshold
+          ? "WAITLISTED"
+          : "UNQUALIFIED";
+
+    result.status = recommendedStatus;
+    result.saw = {
+      ...(result.saw || {
+        method: "SAW",
+        normalization: "r_ij = x_ij / max_i(x_ij)",
+        rawScores: {},
+        normalizedScores: {},
+        weightedScores: {},
+        preferenceValue: Number((result.score / 100).toFixed(4)),
+      }),
+      thresholds: {
+        passingScore,
+        waitlistThreshold,
+      },
+    };
+
+    return NextResponse.json(
+      {
+        ...result,
+        recommendation: {
+          status: recommendedStatus,
+          source: "SAW_THRESHOLD_LOGIC",
+          hrFinalDecisionRequired: true,
+        },
+      },
+      { headers: corsHeaders() },
+    );
 
   } catch (error) {
     console.error("Error in analyze-application API:", error);
