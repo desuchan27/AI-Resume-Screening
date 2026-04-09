@@ -8,6 +8,7 @@ import {
   jsonb,
   real,
 } from "drizzle-orm/pg-core";
+import type { ApplicationFormGroup } from "@/types/application-form";
 
 // --- ENUMS ---
 export const userRoleEnum = pgEnum("user_role", ["ADMIN", "SUPERADMIN"]);
@@ -115,6 +116,8 @@ export const jobPosting = pgTable("job_posting", {
   
   status: jobStatusEnum("status").default("DRAFT").notNull(),
   deadline: timestamp("deadline"),  
+  passingScore: real("passing_score").notNull().default(75),
+  applicationFormSchema: jsonb("application_form_schema").$type<ApplicationFormGroup[]>(),
 
   createdBy: text("created_by").references(() => user.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -157,21 +160,10 @@ export const jobRequirement = pgTable("job_requirement", {
   description: text("description"),
   isMandatory: boolean("is_mandatory").default(true),
   acceptsMultiple: boolean("accepts_multiple").default(false),
+  fileTypes: jsonb("file_types").$type<("image" | "pdf")[]>().default(["pdf"]).notNull(),
   fileType: text("file_type").notNull().default("pdf").$type<"image" | "pdf">(),
   order: real("order").notNull().default(0),
 
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-// REFERENCE FILES: Files attached to a specific job requirement for AI context
-export const jobRequirementFile = pgTable("job_requirement_file", {
-  id: text("id").primaryKey(),
-  jobRequirementId: text("job_requirement_id").notNull().references(() => jobRequirement.id, { onDelete: "cascade" }),
-  fileUrl: text("file_url").notNull(),
-  fileName: text("file_name"),
-  fileType: text("file_type").notNull().$type<"image" | "pdf">(), 
-  aiAnalysis: jsonb("ai_analysis"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
@@ -214,6 +206,7 @@ export const jobApplication = pgTable("job_application", {
   
   // Consent
   dataPrivacyConsent: boolean("data_privacy_consent").default(false).notNull(),
+  applicationFormResponses: jsonb("application_form_responses"),
 
   resumeUrl: text("resume_url").notNull(), 
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -293,14 +286,7 @@ export const jobRequirementRelations = relations(jobRequirement, ({ one, many })
     fields: [jobRequirement.jobPostingId],
     references: [jobPosting.id],
   }),
-  referenceFiles: many(jobRequirementFile),
-}));
-
-export const jobRequirementFileRelations = relations(jobRequirementFile, ({ one }) => ({
-  requirement: one(jobRequirement, {
-    fields: [jobRequirementFile.jobRequirementId],
-    references: [jobRequirement.id],
-  }),
+  attachments: many(applicationAttachment),
 }));
 
 
@@ -368,7 +354,6 @@ export const schema = {
   hiringBatch,
   jobQualification,
   jobRequirement,
-  jobRequirementFile,
   jobApplication,
   applicationAttachment,
   aiAnalysis,
@@ -381,7 +366,6 @@ export const schema = {
   hiringBatchRelations,
   jobQualificationRelations,
   jobRequirementRelations,
-  jobRequirementFileRelations,
   jobApplicationRelations,
   applicationAttachmentRelations,
   aiAnalysisRelations,
