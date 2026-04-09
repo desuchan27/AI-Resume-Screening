@@ -7,8 +7,7 @@ import {
   applicationAttachment, 
   jobRequirement,
   jobQualification,
-  jobPosting,
-  jobRequirementFile
+  jobPosting
 } from "@/db/schema";
 import { eq, desc, and } from "drizzle-orm";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
@@ -213,6 +212,7 @@ export const getApplicationById = async (applicationId: string) => {
         schoolGraduated: jobApplication.schoolGraduated,
         hearAboutUs: jobApplication.hearAboutUs,
         hearAboutUsDetails: jobApplication.hearAboutUsDetails,
+        applicationFormResponses: jobApplication.applicationFormResponses,
         // AI Analysis fields
         analysisScore: aiAnalysis.score,
         analysisText: aiAnalysis.analysis,
@@ -285,6 +285,7 @@ export const getApplicationById = async (applicationId: string) => {
       schoolGraduated: app.schoolGraduated,
       hearAboutUs: app.hearAboutUs,
       hearAboutUsDetails: app.hearAboutUsDetails,
+      applicationFormResponses: app.applicationFormResponses,
       image: app.applicantImage,
       willingToBeAssignedInButuan: app.willingToBeAssignedInButuan,
       willingToStartASAP: app.willingToStartASAP,
@@ -355,9 +356,8 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
     const jobQualificationsList = await db.select().from(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
     const jobRequirementsList = await db.select().from(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
 
-    // 3. Process Requirements & Reference Files (Context Construction)
-    const processedPreferences: any[] = [];
-    const processedReferences: any[] = [];
+    // 3. Process requirements context
+    const processedPreferences: { requirementName: string }[] = [];
     const expectedDocuments: string[] = [];
     const documentRequirements: { name: string; description?: string; isMandatory: boolean }[] = [];
 
@@ -375,38 +375,6 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
         processedPreferences.push({
             requirementName: reqDef.name,
         });
-
-        // Fetch Reference Files
-        const refFiles = await db
-          .select()
-          .from(jobRequirementFile)
-          .where(eq(jobRequirementFile.jobRequirementId, reqDef.id));
-
-        for (const file of refFiles) {
-            let content = "";
-            if (file.aiAnalysis) {
-               const analysis = file.aiAnalysis as any;
-               const summary = analysis.summary || "No summary.";
-               const traits = Array.isArray(analysis.traits) ? analysis.traits.join(", ") : "";
-               content = `Summary: ${summary}\nKey Traits: ${traits}`;
-            } else {
-               // Extract on-the-fly
-               try {
-                  const { extractTextFromURL } = await import("@/lib/gemini");
-                  content = await extractTextFromURL(file.fileUrl);
-                  
-                  if (content.length > 5000) content = content.substring(0, 5000) + "... [Truncated]";
-               } catch (e) {
-                  // ignore
-               }
-            }
-            
-            processedReferences.push({
-               requirementName: reqDef.name || "Requirement",
-               fileName: file.fileName || "Reference File",
-               content: content || "No content available"
-            });
-        }
     }
 
     // 4. Fetch & Process Applicant Documents
@@ -454,7 +422,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
          try {
              const { extractTextFromURL } = await import("@/lib/gemini");
              text = await extractTextFromURL(att.url);
-         } catch (e) {
+         } catch {
              console.error("Failed to extract text from attachment:", att.url);
              text = "Failed to extract text.";
          }
@@ -468,7 +436,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
          }
     }
 
-    // 5. Run Analysis (SAW/WSM: AI provides rawScore per requirement, backend calculates weighted sum)
+    // 5. Run Analysis (SAW/WSM: AI provides rawScore per qualification, backend calculates weighted sum)
     const result = await analyzeApplication({
         jobDescription: job.description,
       qualifications: jobQualificationsList.map((q) => ({
@@ -488,13 +456,15 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
             screeningAnswers: {
                 willingToBeAssignedInButuan: app.willingToBeAssignedInButuan,
                 willingToStartASAP: app.willingToStartASAP,
-                whyShouldWeHireYou: app.whyShouldWeHireYou
+              whyShouldWeHireYou: app.whyShouldWeHireYou,
+              dynamicFormResponses:
+                (app.applicationFormResponses as Record<string, unknown> | null) ||
+                undefined,
             },
             documents: applicantDocuments
         },
         applicantPhotoUrl: app.applicantImage || undefined,
         jobRequirementPreferences: processedPreferences,
-        referenceFileContexts: processedReferences,
         customPromptTemplate: process.env.GEMINI_ANALYSIS_PROMPT_TEMPLATE,
     });
 

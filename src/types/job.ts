@@ -1,3 +1,5 @@
+import type { ApplicationFormGroup } from "@/types/application-form";
+
 export type JobStatus = "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
 export type ApplicationStatus = "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW";
 
@@ -6,6 +8,8 @@ export interface Job {
   title: string;
   slug: string;
   description: string;
+  passingScore: number;
+  applicationFormSchema?: ApplicationFormGroup[] | null;
   status: JobStatus;
   deadline?: Date | null;
   createdBy?: string | null;
@@ -67,6 +71,7 @@ export interface Application {
   willingToStartASAP: string;
   whyShouldWeHireYou: string;
   dataPrivacyConsent: boolean;
+  applicationFormResponses?: Record<string, unknown> | null;
   resumeUrl: string;
   createdAt: Date;
   updatedAt: Date;
@@ -132,5 +137,9 @@ export interface AIScreeningResult {
     normalizedScores: Record<string, number>;
     weightedScores: Record<string, number>;
     preferenceValue: number;
+    thresholds?: {
+      passingScore: number;
+      waitlistThreshold: number;
+    };
   };
 }
