@@ -2,20 +2,28 @@
 
 import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
-import { jobPosting, jobQualification, jobRequirement, jobRequirementFile, hiringBatch, jobApplication } from "@/db/schema";
+import { jobPosting, jobQualification, jobRequirement, hiringBatch, jobApplication } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { eq, like, and, isNull } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
+import type { ApplicationFormGroup } from "@/types/application-form";
+
+const clampPassingScore = (value: number) =>
+  Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 75;
 
 export const createJob = async (
   title: string,
   description: string,
   qualifications: { name: string; description?: string; weight?: number }[] = [],
-  postingRequirements: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[] = [],
+  postingRequirements: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; fileTypes?: ("image" | "pdf")[] }[] = [],
+  applicationFormSchema: ApplicationFormGroup[] = [],
+  passingScore: number = 75,
   deadline: Date | null,
   status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT"
 ) => {
   try {
+    const normalizedPassingScore = clampPassingScore(passingScore);
+
     const session = await auth.api.getSession({ headers: await headers() });
 
     if (!session) {
@@ -51,6 +59,8 @@ export const createJob = async (
           description,
           status,
           deadline,
+          passingScore: normalizedPassingScore,
+          applicationFormSchema,
           createdBy: session.user.id,
         })
         .returning();
@@ -75,6 +85,9 @@ export const createJob = async (
         let order = 0;
         for (const req of postingRequirements) {
           const newReqId = crypto.randomUUID();
+          const nextFileTypes = req.fileTypes && req.fileTypes.length > 0
+            ? req.fileTypes
+            : [req.fileType ?? "pdf"];
           await tx.insert(jobRequirement).values({
             id: newReqId,
             jobPostingId: jobId,
@@ -82,22 +95,10 @@ export const createJob = async (
             description: req.description,
             isMandatory: req.isMandatory ?? true,
             acceptsMultiple: req.acceptsMultiple ?? false,
-            fileType: req.fileType ?? "pdf",
+            fileType: nextFileTypes[0] ?? "pdf",
+            fileTypes: nextFileTypes,
             order: order++,
           });
-
-          if (req.referenceFiles && req.referenceFiles.length > 0) {
-            await tx.insert(jobRequirementFile).values(
-              req.referenceFiles.map((file) => ({
-                id: crypto.randomUUID(),
-                jobRequirementId: newReqId,
-                fileUrl: file.url,
-                fileName: file.name,
-                fileType: file.type,
-                aiAnalysis: file.analysis,
-              }))
-            );
-          }
         }
       }
 
@@ -126,7 +127,9 @@ export const updateJob = async (
     title?: string;
     description?: string;
     qualifications?: { name: string; description?: string; weight?: number }[];
-    postingRequirements?: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[];
+    postingRequirements?: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; fileTypes?: ("image" | "pdf")[] }[];
+    applicationFormSchema?: ApplicationFormGroup[];
+    passingScore?: number;
     deadline?: Date | null;
     status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
   }
@@ -158,12 +161,28 @@ export const updateJob = async (
       }
 
       // 1. Update job posting
+      const postingPatch: {
+        title?: string;
+        description?: string;
+        deadline?: Date | null;
+        passingScore?: number;
+        status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
+        applicationFormSchema?: ApplicationFormGroup[];
+      } = {
+        title: data.title,
+        description: data.description,
+        deadline: data.deadline,
+        passingScore:
+          data.passingScore === undefined
+            ? undefined
+            : clampPassingScore(data.passingScore),
+        status: data.status,
+        applicationFormSchema: data.applicationFormSchema,
+      };
+
       const [job] = await tx
         .update(jobPosting)
-        .set({
-          ...data,
-          status: data.status,
-        })
+        .set(postingPatch)
         .where(eq(jobPosting.id, jobId))
         .returning();
 
@@ -246,6 +265,9 @@ export const updateJob = async (
           let order = 0;
           for (const req of data.postingRequirements) {
             const newReqId = crypto.randomUUID();
+            const nextFileTypes = req.fileTypes && req.fileTypes.length > 0
+              ? req.fileTypes
+              : [req.fileType ?? "pdf"];
             await tx.insert(jobRequirement).values({
               id: newReqId,
               jobPostingId: jobId,
@@ -253,22 +275,10 @@ export const updateJob = async (
               description: req.description,
               isMandatory: req.isMandatory ?? true,
               acceptsMultiple: req.acceptsMultiple ?? false,
-              fileType: req.fileType ?? "pdf",
+              fileType: nextFileTypes[0] ?? "pdf",
+              fileTypes: nextFileTypes,
               order: order++,
             });
-  
-            if (req.referenceFiles && req.referenceFiles.length > 0) {
-              await tx.insert(jobRequirementFile).values(
-                req.referenceFiles.map((file) => ({
-                  id: crypto.randomUUID(),
-                  jobRequirementId: newReqId,
-                  fileUrl: file.url,
-                  fileName: file.name,
-                  fileType: file.type,
-                  aiAnalysis: file.analysis,
-                }))
-              );
-            }
           }
         }
       }
@@ -325,6 +335,7 @@ export const getJobs = async () => {
       title: job.title,
       slug: job.slug,
       description: job.description,
+      passingScore: job.passingScore,
       status: job.status,
       deadline: job.deadline,
       createdBy: job.createdBy,
@@ -380,41 +391,30 @@ export const getJobBySlug = async (slug: string) => {
       .where(eq(jobRequirement.jobPostingId, job.id))
       .orderBy(jobRequirement.order);
 
-    const requirementsWithFiles = await Promise.all(
-      requirements.map(async (req) => {
-        const files = await db
-          .select()
-          .from(jobRequirementFile)
-          .where(eq(jobRequirementFile.jobRequirementId, req.id));
-        
-        return {
-          id: req.id,
-          name: req.name,
-          description: req.description,
-          isMandatory: req.isMandatory,
-          acceptsMultiple: req.acceptsMultiple,
-          fileType: req.fileType,
-          referenceFiles: files.map(f => ({
-            url: f.fileUrl,
-            name: f.fileName || "",
-            type: f.fileType as "image" | "pdf",
-            analysis: f.aiAnalysis
-          }))
-        };
-      })
-    );
-
     return {
       success: true,
       job: {
         ...job,
+        passingScore: clampPassingScore(job.passingScore),
         qualifications: qualifications.map((q) => ({
           id: q.id,
           name: q.name,
           description: q.description,
           weight: q.weight,
         })),
-        postingRequirements: requirementsWithFiles,
+        postingRequirements: requirements.map((req) => ({
+          id: req.id,
+          name: req.name,
+          description: req.description,
+          isMandatory: req.isMandatory,
+          acceptsMultiple: req.acceptsMultiple,
+          fileTypes:
+            (Array.isArray(req.fileTypes) && req.fileTypes.length > 0
+              ? req.fileTypes
+              : [req.fileType]) as ("image" | "pdf")[],
+          fileType: req.fileType,
+        })),
+        applicationFormSchema: (job.applicationFormSchema as ApplicationFormGroup[] | null) || [],
       },
     };
   } catch (error) {
