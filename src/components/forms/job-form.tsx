@@ -1,39 +1,48 @@
 "use client";
 
 import { createJob, getJobBySlug, updateJob, deleteJob } from "@/server/job";
-import { analyzeReferenceFile } from "@/server/ai";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Input } from "./input";
+import { ApplicationFormBuilder } from "./application-form-builder";
 import { Button } from "../buttons/button";
+import {
+  DndContext,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
   ArrowRight,
   Check,
-  FileIcon,
-  FileText,
-  Image as ImageIcon,
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
   Loader2,
   Plus,
   Trash2,
-  Upload,
 } from "lucide-react";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
-import { FileAnalysisModal } from "@/components/ui/file-analysis-modal";
 import { StatusDropdown } from "@/components/ui/status-dropdown";
 import Separator from "../layout/separator";
 import { Switch } from "../buttons/switch";
-import { useUploadThing } from "@/lib/uploadthing";
-import Link from "next/link";
+import type {
+  ApplicationFormAutoFillSource,
+  ApplicationFormGroup,
+  ApplicationFormItem,
+} from "@/types/application-form";
 
 type JobFormProps = {
   type: "add" | "edit";
   slug?: string;
-};
-
-type ReferenceFile = {
-  url: string;
-  name: string;
-  type: "image" | "pdf";
-  analysis?: any;
 };
 
 type RequirementInput = {
@@ -42,8 +51,7 @@ type RequirementInput = {
   description: string;
   isMandatory: boolean;
   acceptsMultiple: boolean;
-  fileType: "image" | "pdf";
-  referenceFiles: ReferenceFile[];
+  fileTypes: ("image" | "pdf")[];
 };
 
 type QualificationInput = {
@@ -51,6 +59,112 @@ type QualificationInput = {
   name: string;
   description: string;
   weight: number;
+};
+
+type EditableStatus = "DRAFT" | "ACTIVE" | "CLOSED";
+
+type FetchedQualification = {
+  id?: string;
+  name?: string;
+  description?: string | null;
+  weight?: number | null;
+};
+
+type FetchedRequirement = {
+  id?: string;
+  name?: string;
+  description?: string | null;
+  isMandatory?: boolean | null;
+  acceptsMultiple?: boolean | null;
+  fileTypes?: ("image" | "pdf")[] | null;
+  fileType?: "image" | "pdf" | null;
+};
+
+type FetchedJob = {
+  passingScore?: number | null;
+};
+
+type FetchedApplicationFormItem = Partial<ApplicationFormItem>;
+
+type FetchedApplicationFormGroup = Partial<ApplicationFormGroup> & {
+  items?: FetchedApplicationFormItem[];
+};
+
+const normalizeFieldKey = (value: string) =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\s-]/g, "")
+    .replace(/[\s-]+/g, "_");
+
+const normalizeApplicationFormSchema = (
+  value: unknown,
+): ApplicationFormGroup[] => {
+  if (!Array.isArray(value)) return [];
+
+  return value
+    .map((group, groupIndex) => {
+      const parsed = group as FetchedApplicationFormGroup;
+      const items = Array.isArray(parsed.items)
+        ? parsed.items
+            .map((item) => {
+              const parsedItem = item as FetchedApplicationFormItem;
+              const label = String(parsedItem.label || "").trim();
+              const fieldKey = normalizeFieldKey(
+                String(parsedItem.fieldKey || parsedItem.label || ""),
+              );
+
+              if (!label || !fieldKey) return null;
+
+              const type =
+                parsedItem.type === "textarea" ||
+                parsedItem.type === "radio" ||
+                parsedItem.type === "consent" ||
+                parsedItem.type === "multiCheckbox"
+                  ? parsedItem.type
+                  : "text";
+
+              const options = Array.isArray(parsedItem.options)
+                ? parsedItem.options
+                    .map((option) => String(option || "").trim())
+                    .filter(Boolean)
+                : [];
+
+              return {
+                id: String(parsedItem.id || crypto.randomUUID()),
+                label,
+                fieldKey,
+                type,
+                isMandatory: Boolean(parsedItem.isMandatory),
+                description: String(parsedItem.description || "").trim(),
+                placeholder: String(parsedItem.placeholder || "").trim(),
+                options,
+                allowOther: Boolean(parsedItem.allowOther),
+                autoFillEnabled:
+                  parsedItem.autoFillEnabled === undefined
+                    ? undefined
+                    : Boolean(parsedItem.autoFillEnabled),
+                autoFillSource:
+                  typeof parsedItem.autoFillSource === "string"
+                    ? (parsedItem.autoFillSource as ApplicationFormAutoFillSource)
+                    : "infer-from-label",
+              } as ApplicationFormItem;
+            })
+            .filter((item): item is ApplicationFormItem => Boolean(item))
+        : [];
+
+      if (items.length === 0) return null;
+
+      return {
+        id: String(parsed.id || crypto.randomUUID()),
+        title: String(parsed.title || `Group ${groupIndex + 1}`).trim(),
+        description: String(parsed.description || "").trim(),
+        pageTitle: String(parsed.pageTitle || "").trim(),
+        order: Number.isFinite(parsed.order) ? Number(parsed.order) : groupIndex,
+        items,
+      } as ApplicationFormGroup;
+    })
+    .filter((group): group is ApplicationFormGroup => Boolean(group));
 };
 
 const createEmptyQualification = (): QualificationInput => ({
@@ -66,18 +180,39 @@ const createEmptyRequirement = (): RequirementInput => ({
   description: "",
   isMandatory: true,
   acceptsMultiple: false,
-  fileType: "pdf",
-  referenceFiles: [],
+  fileTypes: ["pdf"],
 });
+
+const safeWeight = (value: number) =>
+  Number.isFinite(value) ? Math.max(0, value) : 0;
+
+const getMaxWeightForQualification = (
+  qualifications: QualificationInput[],
+  localId: string,
+) => {
+  const othersTotal = qualifications.reduce(
+    (sum, q) => (q.localId === localId ? sum : sum + safeWeight(q.weight)),
+    0,
+  );
+  return Math.max(0, 100 - othersTotal);
+};
 
 export function JobForm({ type, slug }: JobFormProps) {
   const isEditMode = type === "edit";
 
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: { distance: 6 },
+    }),
+  );
+
   const [formData, setFormData] = useState({
     title: "",
     description: "",
+    passingScore: "75",
     qualifications: [] as QualificationInput[],
     postingRequirements: [] as RequirementInput[],
+    applicationFormSchema: [] as ApplicationFormGroup[],
     status: "DRAFT" as "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED",
     deadline: "",
   });
@@ -98,6 +233,9 @@ export function JobForm({ type, slug }: JobFormProps) {
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
   const [deleteConfirmationSlug, setDeleteConfirmationSlug] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isQualificationsCollapsed, setIsQualificationsCollapsed] = useState(false);
+  const [isRequirementsCollapsed, setIsRequirementsCollapsed] = useState(false);
+  const [isApplicationBuilderCollapsed, setIsApplicationBuilderCollapsed] = useState(false);
 
   useEffect(() => {
     const fetchJob = async () => {
@@ -108,29 +246,41 @@ export function JobForm({ type, slug }: JobFormProps) {
         if (result.success && result.job) {
           setJobId(result.job.id);
 
+          const fetchedJob = result.job as FetchedJob;
+
           const mappedData = {
             title: result.job.title || "",
             description: result.job.description || "",
+            passingScore: String(
+              Number.isFinite(fetchedJob.passingScore)
+                ? fetchedJob.passingScore
+                : 75,
+            ),
             qualifications:
-              result.job.qualifications?.map((q: any) => ({
+              result.job.qualifications?.map((q: FetchedQualification) => ({
                 localId: q.id || crypto.randomUUID(),
                 name: q.name || "",
                 description: q.description || "",
                 weight: Number(q.weight || 0),
               })) || [],
             postingRequirements:
-              result.job.postingRequirements?.map((r: any) => ({
+              result.job.postingRequirements?.map((r: FetchedRequirement) => ({
                 localId: r.id || crypto.randomUUID(),
                 name: r.name || "",
                 description: r.description || "",
                 isMandatory: r.isMandatory ?? true,
                 acceptsMultiple: r.acceptsMultiple ?? false,
-                fileType: (r.fileType || "pdf") as "image" | "pdf",
-                referenceFiles: r.referenceFiles || [],
+                fileTypes:
+                  Array.isArray(r.fileTypes) && r.fileTypes.length > 0
+                    ? r.fileTypes
+                    : [((r.fileType || "pdf") as "image" | "pdf")],
               })) || [],
-            status: (result.job.status === "ARCHIVED"
-              ? "DRAFT"
-              : result.job.status || "DRAFT") as any,
+            applicationFormSchema: normalizeApplicationFormSchema(
+              result.job.applicationFormSchema,
+            ),
+            status: ((result.job.status === "ACTIVE" || result.job.status === "CLOSED")
+              ? result.job.status
+              : "DRAFT") as EditableStatus,
             deadline: result.job.deadline
               ? new Date(result.job.deadline).toISOString().split("T")[0]
               : "",
@@ -193,7 +343,20 @@ export function JobForm({ type, slug }: JobFormProps) {
     setFormData((prev) => ({
       ...prev,
       qualifications: prev.qualifications.map((q) =>
-        q.localId === localId ? { ...q, ...updates } : q,
+        q.localId === localId
+          ? {
+              ...q,
+              ...updates,
+              ...(updates.weight !== undefined
+                ? {
+                    weight: Math.min(
+                      getMaxWeightForQualification(prev.qualifications, localId),
+                      safeWeight(Number(updates.weight)),
+                    ),
+                  }
+                : {}),
+            }
+          : q,
       ),
     }));
   };
@@ -212,6 +375,38 @@ export function JobForm({ type, slug }: JobFormProps) {
     }));
   };
 
+  const handleQualificationDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    setFormData((prev) => {
+      const oldIndex = prev.qualifications.findIndex((q) => q.localId === active.id);
+      const newIndex = prev.qualifications.findIndex((q) => q.localId === over.id);
+      if (oldIndex < 0 || newIndex < 0) return prev;
+
+      return {
+        ...prev,
+        qualifications: arrayMove(prev.qualifications, oldIndex, newIndex),
+      };
+    });
+  };
+
+  const handleRequirementDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+
+    setFormData((prev) => {
+      const oldIndex = prev.postingRequirements.findIndex((r) => r.localId === active.id);
+      const newIndex = prev.postingRequirements.findIndex((r) => r.localId === over.id);
+      if (oldIndex < 0 || newIndex < 0) return prev;
+
+      return {
+        ...prev,
+        postingRequirements: arrayMove(prev.postingRequirements, oldIndex, newIndex),
+      };
+    });
+  };
+
   const totalQualificationWeight = useMemo(
     () =>
       formData.qualifications.reduce(
@@ -221,12 +416,13 @@ export function JobForm({ type, slug }: JobFormProps) {
     [formData.qualifications],
   );
 
+  const remainingQualificationWeight = Math.max(0, 100 - totalQualificationWeight);
+
   const hasInvalidQualificationFields = useMemo(
     () =>
       formData.qualifications.some(
         (q) =>
           !q.name.trim() ||
-          !q.description.trim() ||
           !Number.isFinite(q.weight) ||
           q.weight < 0 ||
           q.weight > 100,
@@ -237,19 +433,23 @@ export function JobForm({ type, slug }: JobFormProps) {
   const hasInvalidRequirementFields = useMemo(
     () =>
       formData.postingRequirements.some(
-        (req) =>
-          !req.name.trim() ||
-          !req.description.trim(),
+        (req) => !req.name.trim() || req.fileTypes.length === 0,
       ),
     [formData.postingRequirements],
   );
 
   const isQualificationWeightValid = totalQualificationWeight === 100;
+  const numericPassingScore = Number(formData.passingScore);
+  const isPassingScoreValid =
+    Number.isFinite(numericPassingScore) &&
+    numericPassingScore >= 0 &&
+    numericPassingScore <= 100;
 
   const isFormValid =
     formData.title.trim() !== "" &&
     formData.description.trim() !== "" &&
     formData.deadline !== "" &&
+    isPassingScoreValid &&
     formData.qualifications.length > 0 &&
     formData.postingRequirements.length > 0 &&
     !hasInvalidQualificationFields &&
@@ -281,8 +481,8 @@ export function JobForm({ type, slug }: JobFormProps) {
       description: req.description.trim(),
       isMandatory: req.isMandatory,
       acceptsMultiple: req.acceptsMultiple,
-      fileType: req.fileType,
-      referenceFiles: req.referenceFiles,
+      fileTypes: req.fileTypes,
+      fileType: req.fileTypes[0] || "pdf",
     }));
 
   const buildQualificationsPayload = () =>
@@ -291,6 +491,35 @@ export function JobForm({ type, slug }: JobFormProps) {
       description: q.description.trim(),
       weight: Number(q.weight),
     }));
+
+  const buildApplicationFormSchemaPayload = () =>
+    formData.applicationFormSchema
+      .map((group, index) => ({
+        id: group.id || crypto.randomUUID(),
+        title: group.title.trim(),
+        description: (group.description || "").trim(),
+        pageTitle: (group.pageTitle || "").trim(),
+        order: index,
+        items: (group.items || [])
+          .map((item) => ({
+            id: item.id || crypto.randomUUID(),
+            label: item.label.trim(),
+            fieldKey: normalizeFieldKey(item.fieldKey || item.label),
+            type: item.type,
+            isMandatory: Boolean(item.isMandatory),
+            description: (item.description || "").trim(),
+            placeholder: (item.placeholder || "").trim(),
+            options: (item.options || []).map((option) => option.trim()).filter(Boolean),
+            allowOther: Boolean(item.allowOther),
+            autoFillEnabled:
+              item.autoFillEnabled === undefined
+                ? undefined
+                : Boolean(item.autoFillEnabled),
+            autoFillSource: item.autoFillSource || "infer-from-label",
+          }))
+          .filter((item) => item.label && item.fieldKey),
+      }))
+      .filter((group) => group.title && group.items.length > 0);
 
   const handleSubmitNew = async (
     e: React.FormEvent | null,
@@ -303,6 +532,11 @@ export function JobForm({ type, slug }: JobFormProps) {
       return;
     }
 
+    if (!isPassingScoreValid) {
+      setError("Passing score must be a number between 0 and 100.");
+      return;
+    }
+
     setIsSaving(true);
     setError("");
 
@@ -312,6 +546,8 @@ export function JobForm({ type, slug }: JobFormProps) {
         formData.description || "Draft",
         buildQualificationsPayload(),
         buildPostingRequirementsPayload(),
+        buildApplicationFormSchemaPayload(),
+        Number(formData.passingScore),
         formData.deadline ? new Date(formData.deadline) : null,
         forceDraft ? "DRAFT" : formData.status,
       );
@@ -328,8 +564,8 @@ export function JobForm({ type, slug }: JobFormProps) {
       } else {
         setError(result.message || "Failed to create job");
       }
-    } catch (err: any) {
-      setError(err.message || "Error creating job");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Error creating job");
     } finally {
       setIsSaving(false);
     }
@@ -343,6 +579,11 @@ export function JobForm({ type, slug }: JobFormProps) {
       return;
     }
 
+    if (!isPassingScoreValid) {
+      setError("Passing score must be a number between 0 and 100.");
+      return;
+    }
+
     setIsSaving(true);
     setError("");
 
@@ -352,6 +593,8 @@ export function JobForm({ type, slug }: JobFormProps) {
         description: formData.description,
         qualifications: buildQualificationsPayload(),
         postingRequirements: buildPostingRequirementsPayload(),
+        applicationFormSchema: buildApplicationFormSchemaPayload(),
+        passingScore: Number(formData.passingScore),
         deadline: formData.deadline ? new Date(formData.deadline) : null,
         status: formData.status,
       });
@@ -455,92 +698,194 @@ export function JobForm({ type, slug }: JobFormProps) {
       <Separator />
 
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
+        <button
+          type="button"
+          className="w-full flex items-start gap-2 rounded-lg px-2 py-2 text-left hover:bg-slate-50 transition-colors"
+          aria-label={isQualificationsCollapsed ? "Expand qualifications" : "Collapse qualifications"}
+          onClick={() => setIsQualificationsCollapsed((prev) => !prev)}
+        >
+          <span className="text-slate-500 mt-1">
+            {isQualificationsCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
           <div>
             <h3 className="text-lg font-semibold">Qualifications (Scoring Traits)</h3>
             <p className="text-sm text-gray-600">
               Weighted traits used for SAW ranking. Keep this separate from document submission requirements.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outlined"
-            onClick={addQualification}
-            rightIcon={<Plus className="w-4 h-4" />}
-          >
-            Add Qualification
-          </Button>
-        </div>
+        </button>
 
-        <div className="rounded-lg border border-slate-200 p-3 bg-slate-50 text-sm">
-          <span className="font-medium">Total Qualification Weight:</span> {totalQualificationWeight} / 100
-          {!isQualificationWeightValid && (
-            <span className="text-red-600 ml-2">
-              Qualification weights must total exactly 100.
-            </span>
-          )}
-        </div>
+        {!isQualificationsCollapsed && (
+          <>
+            <div className="w-full md:w-1/3">
+              <Input
+                label="Passing Score (%)"
+                name="passingScore"
+                type="number"
+                value={formData.passingScore}
+                onChange={handleInputChange}
+                isMandatory
+                min={0}
+                max={100}
+              />
+            </div>
 
-        {formData.qualifications.length === 0 && (
-          <div className="text-sm text-gray-500 italic border border-dashed border-slate-300 rounded-lg p-6 text-center">
-            No qualifications yet. Add at least one weighted qualification.
-          </div>
+            <div className="rounded-lg border border-slate-200 p-3 bg-slate-50 text-sm">
+              <span className="font-medium">Total Qualification Weight:</span> {totalQualificationWeight} / 100
+              <span className="ml-3">
+                <span className="font-medium">Remaining:</span> {remainingQualificationWeight}%
+              </span>
+              {!isQualificationWeightValid && (
+                <span className="text-red-600 ml-2">
+                  Qualification weights must total exactly 100.
+                </span>
+              )}
+            </div>
+
+            {formData.qualifications.length === 0 && (
+              <div className="text-sm text-gray-500 italic border border-dashed border-slate-300 rounded-lg p-6 text-center">
+                No qualifications yet. Add at least one weighted qualification.
+              </div>
+            )}
+
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleQualificationDragEnd}
+            >
+              <SortableContext
+                items={formData.qualifications.map((q) => q.localId)}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="flex flex-col gap-4">
+                  {formData.qualifications.map((q, idx) => (
+                    <SortableQualificationCard
+                      key={q.localId}
+                      index={idx}
+                      qualification={q}
+                      maxWeight={getMaxWeightForQualification(formData.qualifications, q.localId)}
+                      onChange={(updates) => updateQualification(q.localId, updates)}
+                      onRemove={() => removeQualification(q.localId)}
+                    />
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
+
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outlined"
+                onClick={addQualification}
+                rightIcon={<Plus className="w-4 h-4" />}
+              >
+                Add Qualification
+              </Button>
+            </div>
+          </>
         )}
-
-        <div className="flex flex-col gap-4">
-          {formData.qualifications.map((q, idx) => (
-            <QualificationCard
-              key={q.localId}
-              index={idx}
-              qualification={q}
-              onChange={(updates) => updateQualification(q.localId, updates)}
-              onRemove={() => removeQualification(q.localId)}
-            />
-          ))}
-        </div>
       </div>
 
       <Separator />
 
       <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
+        <button
+          type="button"
+          className="w-full flex items-start gap-2 rounded-lg px-2 py-2 text-left hover:bg-slate-50 transition-colors"
+          aria-label={isRequirementsCollapsed ? "Expand requirements" : "Collapse requirements"}
+          onClick={() => setIsRequirementsCollapsed((prev) => !prev)}
+        >
+          <span className="text-slate-500 mt-1">
+            {isRequirementsCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
           <div>
             <h3 className="text-lg font-semibold">Job Requirements</h3>
             <p className="text-sm text-gray-600">
-              Add role-specific requirements with description and SAW weight.
+              Add role-specific submission requirements with description.
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outlined"
-            onClick={addRequirement}
-            rightIcon={<Plus className="w-4 h-4" />}
-          >
-            Add Requirement
-          </Button>
-        </div>
+        </button>
 
-        <div className="rounded-lg border border-slate-200 p-3 bg-slate-50 text-sm">
-          <span className="font-medium">Document Requirements:</span> Used for submission checks and document analysis context.
-        </div>
+        {!isRequirementsCollapsed && (
+          <>
+            <div className="rounded-lg border border-slate-200 p-3 bg-slate-50 text-sm">
+              <span className="font-medium">Document Requirements:</span> Used for submission checks and document analysis context.
+            </div>
 
-        {formData.postingRequirements.length === 0 && (
-          <div className="text-sm text-gray-500 italic border border-dashed border-slate-300 rounded-lg p-6 text-center">
-            No requirements yet. Add at least one requirement.
-          </div>
+            {formData.postingRequirements.length === 0 && (
+              <div className="text-sm text-gray-500 italic border border-dashed border-slate-300 rounded-lg p-6 text-center">
+                No requirements yet. Add at least one requirement.
+              </div>
+            )}
+
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleRequirementDragEnd}
+            >
+              <SortableContext
+                items={formData.postingRequirements.map((r) => r.localId)}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="flex flex-col gap-5">
+                  {formData.postingRequirements.map((req, idx) => (
+                    <SortableRequirementCard
+                      key={req.localId}
+                      index={idx}
+                      requirement={req}
+                      onChange={(updates) => updateRequirement(req.localId, updates)}
+                      onRemove={() => removeRequirement(req.localId)}
+                    />
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
+
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outlined"
+                onClick={addRequirement}
+                rightIcon={<Plus className="w-4 h-4" />}
+              >
+                Add Requirement
+              </Button>
+            </div>
+          </>
         )}
+      </div>
 
-        <div className="flex flex-col gap-5">
-          {formData.postingRequirements.map((req, idx) => (
-            <RequirementCard
-              key={req.localId}
-              index={idx}
-              requirement={req}
-              onChange={(updates) => updateRequirement(req.localId, updates)}
-              onRemove={() => removeRequirement(req.localId)}
-            />
-          ))}
-        </div>
+      <Separator />
+
+      <div className="flex flex-col gap-4">
+        <button
+          type="button"
+          className="w-full flex items-start gap-2 rounded-lg px-2 py-2 text-left hover:bg-slate-50 transition-colors"
+          aria-label={isApplicationBuilderCollapsed ? "Expand application form builder" : "Collapse application form builder"}
+          onClick={() => setIsApplicationBuilderCollapsed((prev) => !prev)}
+        >
+          <span className="text-slate-500 mt-1">
+            {isApplicationBuilderCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+          <div>
+            <h3 className="text-lg font-semibold">Application Form Builder</h3>
+            <p className="text-sm text-gray-600">
+              Define dynamic groups (pages) and fields for applicants.
+            </p>
+          </div>
+        </button>
+
+        {!isApplicationBuilderCollapsed && (
+          <ApplicationFormBuilder
+            groups={formData.applicationFormSchema}
+            onChange={(groups) =>
+              setFormData((prev) => ({
+                ...prev,
+                applicationFormSchema: groups,
+              }))
+            }
+          />
+        )}
       </div>
 
       <Separator />
@@ -562,7 +907,7 @@ export function JobForm({ type, slug }: JobFormProps) {
               <label className="text-sm font-medium text-gray-700">Status:</label>
               <StatusDropdown
                 value={formData.status as "DRAFT" | "ACTIVE" | "CLOSED"}
-                onChange={(newStatus: any) => {
+                onChange={(newStatus: "DRAFT" | "ACTIVE" | "CLOSED") => {
                   if (
                     (newStatus === "CLOSED" && formData.status !== "CLOSED") ||
                     (newStatus === "DRAFT" && formData.status !== "DRAFT")
@@ -616,7 +961,7 @@ export function JobForm({ type, slug }: JobFormProps) {
               }
             />
             <div className="flex flex-col gap-0">
-              <p className="text-base font-semibold">Set Status to "Open"</p>
+              <p className="text-base font-semibold">Set Status to Open</p>
               <p className="text-sm text-gray-600">
                 The job will be visible on the public job board and resume screening will run for applicants.
               </p>
@@ -701,75 +1046,28 @@ function RequirementCard({
   requirement,
   onChange,
   onRemove,
+  dragHandleProps,
 }: {
   index: number;
   requirement: RequirementInput;
   onChange: (updates: Partial<RequirementInput>) => void;
   onRemove: () => void;
+  dragHandleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
-  const { startUpload: startPdfUpload, isUploading: isPdfUploading } =
-    useUploadThing("pdfUploader");
-  const { startUpload: startImageUpload, isUploading: isImageUploading } =
-    useUploadThing("imageUploader");
-
-  const [isAnalyzingPdf, setIsAnalyzingPdf] = useState(false);
-  const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
-  const [viewingFile, setViewingFile] = useState<ReferenceFile | null>(null);
-
-  const pdfInputRef = useRef<HTMLInputElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
-
-  const handleFileUpload = async (files: File[], type: "pdf" | "image") => {
-    if (!files.length) return;
-
-    if (type === "pdf") setIsAnalyzingPdf(true);
-    else setIsAnalyzingImage(true);
-
-    try {
-      const uploader = type === "pdf" ? startPdfUpload : startImageUpload;
-      const uploaded = await uploader(files);
-      if (!uploaded || uploaded.length === 0) return;
-
-      const newFiles: ReferenceFile[] = await Promise.all(
-        uploaded.map(async (f: any) => {
-          const analysisResult = await analyzeReferenceFile(f.url, type);
-          return {
-            url: f.url,
-            name: f.name || (type === "pdf" ? "Reference PDF" : "Reference Image"),
-            type,
-            analysis: analysisResult.success
-              ? analysisResult.analysis
-              : {
-                  traits: ["Pending analysis..."],
-                  summary: "Could not generate analysis.",
-                },
-          };
-        }),
-      );
-
-      onChange({ referenceFiles: [...requirement.referenceFiles, ...newFiles] });
-    } catch (uploadError) {
-      console.error("Upload failed:", uploadError);
-      alert("Upload failed");
-    } finally {
-      if (type === "pdf") setIsAnalyzingPdf(false);
-      else setIsAnalyzingImage(false);
-    }
-  };
-
-  const removeFile = (url: string) => {
-    onChange({
-      referenceFiles: requirement.referenceFiles.filter((file) => file.url !== url),
-    });
-  };
-
-  const pdfFiles = requirement.referenceFiles.filter((f) => f.type === "pdf");
-  const imageFiles = requirement.referenceFiles.filter((f) => f.type === "image");
-
   return (
     <div className="border border-slate-200 rounded-lg p-4 bg-white flex flex-col gap-4">
       <div className="flex justify-between items-center">
-        <h4 className="font-semibold text-base">Requirement #{index + 1}</h4>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing"
+            aria-label="Drag requirement"
+            {...dragHandleProps}
+          >
+            <GripVertical className="w-4 h-4" />
+          </button>
+          <h4 className="font-semibold text-base">Requirement #{index + 1}</h4>
+        </div>
         <Button
           type="button"
           variant="ghost"
@@ -789,13 +1087,16 @@ function RequirementCard({
       </div>
 
       <Input
-        label="Requirement Description"
+        label="Requirement Description (Optional)"
         variant="textarea"
         rows={4}
         value={requirement.description}
         onChange={(e) => onChange({ description: e.target.value })}
-        isMandatory
+        placeholder="Optional details to guide applicants (e.g., accepted proof, validity period, issuing body, or format expectations)."
       />
+      <p className="text-xs text-gray-500">
+        Tips: Be specific about what counts as valid evidence, include acceptable alternatives, and mention any date or quality requirements.
+      </p>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
         <label className="flex items-center gap-2">
@@ -814,156 +1115,46 @@ function RequirementCard({
           />
           Accepts multiple files
         </label>
-        <label className="flex items-center gap-2">
-          File type
-          <select
-            value={requirement.fileType}
-            onChange={(e) => onChange({ fileType: e.target.value as "image" | "pdf" })}
-            className="border border-slate-300 rounded px-2 py-1"
-          >
-            <option value="pdf">PDF</option>
-            <option value="image">Image</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="border border-slate-200 rounded-lg">
-          <div className="px-3 py-2 border-b border-slate-200 text-sm font-medium flex items-center gap-2">
-            <FileIcon className="w-4 h-4" /> PDF References
-          </div>
-          <div className="p-3 space-y-2">
+        <div className="flex items-center gap-4">
+          <span>File types</span>
+          <label className="flex items-center gap-2">
             <input
-              ref={pdfInputRef}
-              type="file"
-              className="hidden"
-              accept=".pdf"
-              multiple
+              type="checkbox"
+              checked={requirement.fileTypes.includes("pdf")}
               onChange={(e) => {
-                if (e.target.files) {
-                  handleFileUpload(Array.from(e.target.files), "pdf");
+                const selected = new Set(requirement.fileTypes);
+                if (e.target.checked) {
+                  selected.add("pdf");
+                } else {
+                  selected.delete("pdf");
                 }
+                onChange({
+                  fileTypes: selected.size > 0 ? Array.from(selected) as ("image" | "pdf")[] : ["pdf"],
+                });
               }}
             />
-            <Button
-              type="button"
-              variant="outlined"
-              onClick={() => pdfInputRef.current?.click()}
-              disabled={isPdfUploading}
-              rightIcon={
-                isPdfUploading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Upload className="w-4 h-4" />
-                )
-              }
-              className="w-full"
-            >
-              {isPdfUploading ? "Uploading..." : "Upload PDF"}
-            </Button>
-
-            {pdfFiles.map((file) => (
-              <div key={file.url} className="flex items-center justify-between text-sm">
-                <Link href={file.url} target="_blank" className="truncate max-w-[60%] hover:underline">
-                  {file.name}
-                </Link>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setViewingFile(file)}
-                  >
-                    AI
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    iconOnly
-                    onClick={() => removeFile(file.url)}
-                    rightIcon={<Trash2 className="w-3 h-3 text-red-500" />}
-                  />
-                </div>
-              </div>
-            ))}
-            {pdfFiles.length === 0 && !isPdfUploading && !isAnalyzingPdf && (
-              <p className="text-xs text-gray-400 italic">No PDF references</p>
-            )}
-          </div>
-        </div>
-
-        <div className="border border-slate-200 rounded-lg">
-          <div className="px-3 py-2 border-b border-slate-200 text-sm font-medium flex items-center gap-2">
-            <ImageIcon className="w-4 h-4" /> Image References
-          </div>
-          <div className="p-3 space-y-2">
+            PDF
+          </label>
+          <label className="flex items-center gap-2">
             <input
-              ref={imageInputRef}
-              type="file"
-              className="hidden"
-              accept=".png,.jpg,.jpeg"
-              multiple
+              type="checkbox"
+              checked={requirement.fileTypes.includes("image")}
               onChange={(e) => {
-                if (e.target.files) {
-                  handleFileUpload(Array.from(e.target.files), "image");
+                const selected = new Set(requirement.fileTypes);
+                if (e.target.checked) {
+                  selected.add("image");
+                } else {
+                  selected.delete("image");
                 }
+                onChange({
+                  fileTypes: selected.size > 0 ? Array.from(selected) as ("image" | "pdf")[] : ["pdf"],
+                });
               }}
             />
-            <Button
-              type="button"
-              variant="outlined"
-              onClick={() => imageInputRef.current?.click()}
-              disabled={isImageUploading}
-              rightIcon={
-                isImageUploading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Upload className="w-4 h-4" />
-                )
-              }
-              className="w-full"
-            >
-              {isImageUploading ? "Uploading..." : "Upload Image"}
-            </Button>
-
-            {imageFiles.map((file) => (
-              <div key={file.url} className="flex items-center justify-between text-sm">
-                <Link href={file.url} target="_blank" className="truncate max-w-[60%] hover:underline">
-                  {file.name}
-                </Link>
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setViewingFile(file)}
-                  >
-                    AI
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    iconOnly
-                    onClick={() => removeFile(file.url)}
-                    rightIcon={<Trash2 className="w-3 h-3 text-red-500" />}
-                  />
-                </div>
-              </div>
-            ))}
-            {imageFiles.length === 0 && !isImageUploading && !isAnalyzingImage && (
-              <p className="text-xs text-gray-400 italic">No image references</p>
-            )}
-          </div>
+            Image
+          </label>
         </div>
       </div>
-
-      <FileAnalysisModal
-        isOpen={!!viewingFile}
-        onClose={() => setViewingFile(null)}
-        fileName={viewingFile?.name || ""}
-        fileType={viewingFile?.type || "pdf"}
-        analysis={viewingFile?.analysis}
-      />
     </div>
   );
 }
@@ -971,18 +1162,32 @@ function RequirementCard({
 function QualificationCard({
   index,
   qualification,
+  maxWeight,
   onChange,
   onRemove,
+  dragHandleProps,
 }: {
   index: number;
   qualification: QualificationInput;
+  maxWeight: number;
   onChange: (updates: Partial<QualificationInput>) => void;
   onRemove: () => void;
+  dragHandleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
   return (
     <div className="border border-slate-200 rounded-lg p-4 bg-white flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h4 className="font-semibold text-base">Qualification #{index + 1}</h4>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing"
+            aria-label="Drag qualification"
+            {...dragHandleProps}
+          >
+            <GripVertical className="w-4 h-4" />
+          </button>
+          <h4 className="font-semibold text-base">Qualification #{index + 1}</h4>
+        </div>
         <Button
           type="button"
           variant="ghost"
@@ -999,23 +1204,92 @@ function QualificationCard({
           isMandatory
         />
         <Input
-          label="Weight (%)"
+          label={`Weight (%) - Max ${maxWeight}`}
           type="text"
           value={String(qualification.weight)}
           onChange={(e) => {
             const next = Number(e.target.value);
-            onChange({ weight: Number.isNaN(next) ? 0 : next });
+            const normalized = Number.isNaN(next) ? 0 : next;
+            onChange({ weight: Math.min(Math.max(0, normalized), maxWeight) });
           }}
           isMandatory
         />
       </div>
       <Input
-        label="Description"
+        label="Description (Optional)"
         variant="textarea"
         rows={3}
         value={qualification.description}
         onChange={(e) => onChange({ description: e.target.value })}
-        isMandatory
+        placeholder="Optional guidance for AI scoring (e.g., specific tools, certifications, or behaviors to look for)."
+      />
+      <p className="text-xs text-gray-500">
+        Description is optional. Use it to explain what evidence AI should look for when scoring this qualification.
+      </p>
+    </div>
+  );
+}
+
+function SortableRequirementCard({
+  index,
+  requirement,
+  onChange,
+  onRemove,
+}: {
+  index: number;
+  requirement: RequirementInput;
+  onChange: (updates: Partial<RequirementInput>) => void;
+  onRemove: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id: requirement.localId });
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={isDragging ? "opacity-80" : ""}
+    >
+      <RequirementCard
+        index={index}
+        requirement={requirement}
+        onChange={onChange}
+        onRemove={onRemove}
+        dragHandleProps={{ ...attributes, ...listeners }}
+      />
+    </div>
+  );
+}
+
+function SortableQualificationCard({
+  index,
+  qualification,
+  maxWeight,
+  onChange,
+  onRemove,
+}: {
+  index: number;
+  qualification: QualificationInput;
+  maxWeight: number;
+  onChange: (updates: Partial<QualificationInput>) => void;
+  onRemove: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
+    useSortable({ id: qualification.localId });
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={isDragging ? "opacity-80" : ""}
+    >
+      <QualificationCard
+        index={index}
+        qualification={qualification}
+        maxWeight={maxWeight}
+        onChange={onChange}
+        onRemove={onRemove}
+        dragHandleProps={{ ...attributes, ...listeners }}
       />
     </div>
   );

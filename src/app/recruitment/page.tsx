@@ -16,6 +16,7 @@ function RecruitmentPage() {
       title: string;
       slug: string;
       description: string;
+      passingScore: number;
       status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
       deadline: Date | null;
       createdBy: string | null;
