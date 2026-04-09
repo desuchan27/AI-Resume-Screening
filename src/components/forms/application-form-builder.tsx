@@ -6,7 +6,6 @@ import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/buttons/button";
 import { Input } from "@/components/forms/input";
 import type {
-  ApplicationFormAutoFillSource,
   ApplicationFormFieldType,
   ApplicationFormGroup,
   ApplicationFormItem,
@@ -17,6 +16,7 @@ import { useState } from "react";
 type ApplicationFormBuilderProps = {
   groups: ApplicationFormGroup[];
   onChange: (groups: ApplicationFormGroup[]) => void;
+  requirementOptions?: string[];
 };
 
 const FIELD_TYPE_OPTIONS: { value: ApplicationFormFieldType; label: string }[] = [
@@ -25,21 +25,6 @@ const FIELD_TYPE_OPTIONS: { value: ApplicationFormFieldType; label: string }[] =
   { value: "radio", label: "Single Choice" },
   { value: "consent", label: "Consent Checkbox" },
   { value: "multiCheckbox", label: "Multiple Choice" },
-];
-
-const AUTO_FILL_SOURCE_OPTIONS: { value: ApplicationFormAutoFillSource; label: string }[] = [
-  { value: "infer-from-label", label: "Auto-detect from label" },
-  { value: "firstName", label: "First Name" },
-  { value: "middleName", label: "Middle Name" },
-  { value: "middleInitial", label: "Middle Initial" },
-  { value: "lastName", label: "Last Name" },
-  { value: "suffix", label: "Suffix" },
-  { value: "email", label: "Email" },
-  { value: "phone", label: "Phone" },
-  { value: "address", label: "Address" },
-  { value: "educationalAttainment", label: "Educational Attainment" },
-  { value: "courseDegree", label: "Course / Degree" },
-  { value: "schoolGraduated", label: "School Graduated" },
 ];
 
 function createEmptyItem(): ApplicationFormItem {
@@ -54,7 +39,7 @@ function createEmptyItem(): ApplicationFormItem {
     options: [],
     allowOther: false,
     autoFillEnabled: false,
-    autoFillSource: "infer-from-label",
+    autoFillRequirementName: "",
   };
 }
 
@@ -107,8 +92,16 @@ function SortableContainer({
   );
 }
 
-export function ApplicationFormBuilder({ groups, onChange }: ApplicationFormBuilderProps) {
+export function ApplicationFormBuilder({ groups, onChange, requirementOptions = [] }: ApplicationFormBuilderProps) {
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<string[]>([]);
+
+  const availableRequirementOptions = Array.from(
+    new Set(
+      requirementOptions
+        .map((option) => option.trim())
+        .filter(Boolean),
+    ),
+  );
 
   const setGroups = (next: ApplicationFormGroup[]) => {
     onChange(next.map((g, idx) => ({ ...g, order: idx })));
@@ -443,10 +436,10 @@ export function ApplicationFormBuilder({ groups, onChange }: ApplicationFormBuil
                                                       nextType === "consent"
                                                         ? false
                                                         : Boolean(item.autoFillEnabled),
-                                                    autoFillSource:
+                                                    autoFillRequirementName:
                                                       nextType === "consent"
-                                                        ? "infer-from-label"
-                                                        : item.autoFillSource || "infer-from-label",
+                                                        ? undefined
+                                                        : item.autoFillRequirementName || "",
                                                   });
                                                 }}
                                                 className="border border-slate-300 rounded px-3 py-2"
@@ -473,30 +466,31 @@ export function ApplicationFormBuilder({ groups, onChange }: ApplicationFormBuil
                                                   onChange={(e) =>
                                                     updateItem(group.id, item.id, {
                                                       autoFillEnabled: e.target.checked,
-                                                      autoFillSource:
-                                                        item.autoFillSource || "infer-from-label",
                                                     })
                                                   }
                                                 />
-                                                Auto-fill from extracted PDF data
+                                                Auto-fill from extracted document data
                                               </label>
 
                                               {item.autoFillEnabled && (
                                                 <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
-                                                  Auto-fill Source
+                                                  Source Requirement (Required)
                                                   <select
-                                                    value={item.autoFillSource || "infer-from-label"}
+                                                    value={item.autoFillRequirementName || ""}
                                                     onChange={(e) =>
                                                       updateItem(group.id, item.id, {
-                                                        autoFillSource:
-                                                          e.target.value as ApplicationFormAutoFillSource,
+                                                        autoFillRequirementName: e.target.value,
                                                       })
                                                     }
                                                     className="border border-slate-300 rounded px-3 py-2"
+                                                    required
                                                   >
-                                                    {AUTO_FILL_SOURCE_OPTIONS.map((option) => (
-                                                      <option key={option.value} value={option.value}>
-                                                        {option.label}
+                                                    <option value="" disabled>
+                                                      Select source requirement
+                                                    </option>
+                                                    {availableRequirementOptions.map((option) => (
+                                                      <option key={option} value={option}>
+                                                        {option}
                                                       </option>
                                                     ))}
                                                   </select>

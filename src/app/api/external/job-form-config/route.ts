@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/drizzle";
-import { jobPosting, jobRequirement } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { applicationFormGroup, applicationFormItem, jobPosting, jobRequirement } from "@/db/schema";
+import { eq, inArray } from "drizzle-orm";
+import type { ApplicationFormGroup } from "@/types/application-form";
 
 function corsHeaders() {
   return {
@@ -34,7 +35,6 @@ export async function GET(req: NextRequest) {
         passingScore: jobPosting.passingScore,
         deadline: jobPosting.deadline,
         status: jobPosting.status,
-        applicationFormSchema: jobPosting.applicationFormSchema,
       })
       .from(jobPosting)
       .where(eq(jobPosting.id, jobId))
@@ -61,13 +61,64 @@ export async function GET(req: NextRequest) {
       .where(eq(jobRequirement.jobPostingId, jobId))
       .orderBy(jobRequirement.order);
 
+    const formGroups = await db
+      .select()
+      .from(applicationFormGroup)
+      .where(eq(applicationFormGroup.jobPostingId, jobId))
+      .orderBy(applicationFormGroup.order);
+
+    const formItems = formGroups.length
+      ? await db
+          .select()
+          .from(applicationFormItem)
+          .where(inArray(applicationFormItem.groupId, formGroups.map((group) => group.id)))
+          .orderBy(applicationFormItem.order)
+      : [];
+
+    const itemsByGroup = new Map<string, typeof formItems>();
+    for (const item of formItems) {
+      const current = itemsByGroup.get(item.groupId) || [];
+      current.push(item);
+      itemsByGroup.set(item.groupId, current);
+    }
+
+    const schemaFromTables: ApplicationFormGroup[] = formGroups
+      .map((group, groupIndex) => {
+        const items = (itemsByGroup.get(group.id) || [])
+          .sort((a, b) => (a.order || 0) - (b.order || 0))
+          .map((item) => ({
+            id: item.id,
+            label: item.label,
+            fieldKey: item.fieldKey,
+            type: item.type,
+            isMandatory: item.isMandatory,
+            description: item.description || "",
+            placeholder: item.placeholder || "",
+            options: Array.isArray(item.options) ? item.options : [],
+            allowOther: item.allowOther,
+            autoFillEnabled: item.autoFillEnabled,
+            autoFillRequirementName: item.autoFillRequirementName || "",
+          }));
+
+        if (items.length === 0) return null;
+
+        return {
+          id: group.id,
+          title: group.title,
+          description: group.description || "",
+          pageTitle: group.pageTitle || "",
+          order: Number.isFinite(group.order) ? Number(group.order) : groupIndex,
+          items,
+        } as ApplicationFormGroup;
+      })
+      .filter((group): group is ApplicationFormGroup => Boolean(group));
+
     return NextResponse.json(
       {
         success: true,
         job: {
           ...job,
-          applicationFormSchema:
-            (job.applicationFormSchema as Record<string, unknown>[] | null) || [],
+          applicationFormSchema: schemaFromTables,
           documentRequirements: requirements.map((requirement) => ({
             ...requirement,
             fileTypes:

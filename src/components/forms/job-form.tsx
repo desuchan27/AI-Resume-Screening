@@ -35,7 +35,6 @@ import { StatusDropdown } from "@/components/ui/status-dropdown";
 import Separator from "../layout/separator";
 import { Switch } from "../buttons/switch";
 import type {
-  ApplicationFormAutoFillSource,
   ApplicationFormGroup,
   ApplicationFormItem,
 } from "@/types/application-form";
@@ -144,10 +143,9 @@ const normalizeApplicationFormSchema = (
                   parsedItem.autoFillEnabled === undefined
                     ? undefined
                     : Boolean(parsedItem.autoFillEnabled),
-                autoFillSource:
-                  typeof parsedItem.autoFillSource === "string"
-                    ? (parsedItem.autoFillSource as ApplicationFormAutoFillSource)
-                    : "infer-from-label",
+                autoFillRequirementName: String(
+                  parsedItem.autoFillRequirementName || "",
+                ).trim(),
               } as ApplicationFormItem;
             })
             .filter((item): item is ApplicationFormItem => Boolean(item))
@@ -185,6 +183,9 @@ const createEmptyRequirement = (): RequirementInput => ({
 
 const safeWeight = (value: number) =>
   Number.isFinite(value) ? Math.max(0, value) : 0;
+
+const clampPercentage = (value: number) =>
+  Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
 
 const getMaxWeightForQualification = (
   qualifications: QualificationInput[],
@@ -247,14 +248,16 @@ export function JobForm({ type, slug }: JobFormProps) {
           setJobId(result.job.id);
 
           const fetchedJob = result.job as FetchedJob;
+          const fetchedPassingScore =
+            typeof fetchedJob.passingScore === "number"
+              ? fetchedJob.passingScore
+              : 75;
 
           const mappedData = {
             title: result.job.title || "",
             description: result.job.description || "",
             passingScore: String(
-              Number.isFinite(fetchedJob.passingScore)
-                ? fetchedJob.passingScore
-                : 75,
+              clampPercentage(fetchedPassingScore),
             ),
             qualifications:
               result.job.qualifications?.map((q: FetchedQualification) => ({
@@ -305,6 +308,22 @@ export function JobForm({ type, slug }: JobFormProps) {
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     const { name, value } = e.target;
+    if (name === "passingScore") {
+      if (value === "") {
+        setFormData((prev) => ({ ...prev, passingScore: "" }));
+        return;
+      }
+
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed)) return;
+
+      setFormData((prev) => ({
+        ...prev,
+        passingScore: String(clampPercentage(parsed)),
+      }));
+      return;
+    }
+
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
@@ -418,6 +437,18 @@ export function JobForm({ type, slug }: JobFormProps) {
 
   const remainingQualificationWeight = Math.max(0, 100 - totalQualificationWeight);
 
+  const requirementNameOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          formData.postingRequirements
+            .map((requirement) => requirement.name.trim())
+            .filter(Boolean),
+        ),
+      ),
+    [formData.postingRequirements],
+  );
+
   const hasInvalidQualificationFields = useMemo(
     () =>
       formData.qualifications.some(
@@ -438,6 +469,19 @@ export function JobForm({ type, slug }: JobFormProps) {
     [formData.postingRequirements],
   );
 
+  const hasInvalidAutoFillRequirementMappings = useMemo(
+    () =>
+      formData.applicationFormSchema.some((group) =>
+        group.items.some(
+          (item) =>
+            item.type !== "consent" &&
+            Boolean(item.autoFillEnabled) &&
+            !(item.autoFillRequirementName || "").trim(),
+        ),
+      ),
+    [formData.applicationFormSchema],
+  );
+
   const isQualificationWeightValid = totalQualificationWeight === 100;
   const numericPassingScore = Number(formData.passingScore);
   const isPassingScoreValid =
@@ -454,6 +498,7 @@ export function JobForm({ type, slug }: JobFormProps) {
     formData.postingRequirements.length > 0 &&
     !hasInvalidQualificationFields &&
     !hasInvalidRequirementFields &&
+    !hasInvalidAutoFillRequirementMappings &&
     isQualificationWeightValid;
 
   const hasUnsavedChanges = isEditMode
@@ -515,7 +560,9 @@ export function JobForm({ type, slug }: JobFormProps) {
               item.autoFillEnabled === undefined
                 ? undefined
                 : Boolean(item.autoFillEnabled),
-            autoFillSource: item.autoFillSource || "infer-from-label",
+            autoFillRequirementName: item.autoFillEnabled
+              ? (item.autoFillRequirementName || "").trim()
+              : "",
           }))
           .filter((item) => item.label && item.fieldKey),
       }))
@@ -534,6 +581,11 @@ export function JobForm({ type, slug }: JobFormProps) {
 
     if (!isPassingScoreValid) {
       setError("Passing score must be a number between 0 and 100.");
+      return;
+    }
+
+    if (hasInvalidAutoFillRequirementMappings) {
+      setError("Each auto-fill enabled field must have a Source Requirement.");
       return;
     }
 
@@ -581,6 +633,11 @@ export function JobForm({ type, slug }: JobFormProps) {
 
     if (!isPassingScoreValid) {
       setError("Passing score must be a number between 0 and 100.");
+      return;
+    }
+
+    if (hasInvalidAutoFillRequirementMappings) {
+      setError("Each auto-fill enabled field must have a Source Requirement.");
       return;
     }
 
@@ -878,6 +935,7 @@ export function JobForm({ type, slug }: JobFormProps) {
         {!isApplicationBuilderCollapsed && (
           <ApplicationFormBuilder
             groups={formData.applicationFormSchema}
+            requirementOptions={requirementNameOptions}
             onChange={(groups) =>
               setFormData((prev) => ({
                 ...prev,
@@ -934,7 +992,12 @@ export function JobForm({ type, slug }: JobFormProps) {
                 type="button"
                 variant="accent"
                 onClick={handleUpdateExisting}
-                disabled={!hasUnsavedChanges || isSaving || !isQualificationWeightValid}
+                disabled={
+                  !hasUnsavedChanges ||
+                  isSaving ||
+                  !isQualificationWeightValid ||
+                  hasInvalidAutoFillRequirementMappings
+                }
                 rightIcon={
                   isSaving ? (
                     <Loader2 className="animate-spin w-4 h-4" />
@@ -972,7 +1035,7 @@ export function JobForm({ type, slug }: JobFormProps) {
               variant="outlined"
               type="button"
               onClick={() => handleSubmitNew(null, true)}
-              disabled={!formData.title.trim() || isSaving}
+              disabled={!formData.title.trim() || isSaving || hasInvalidAutoFillRequirementMappings}
             >
               Save as Draft
             </Button>

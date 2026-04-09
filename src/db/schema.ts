@@ -8,7 +8,7 @@ import {
   jsonb,
   real,
 } from "drizzle-orm/pg-core";
-import type { ApplicationFormGroup } from "@/types/application-form";
+import type { ApplicationFormFieldType, ApplicationFormGroup } from "@/types/application-form";
 
 // --- ENUMS ---
 export const userRoleEnum = pgEnum("user_role", ["ADMIN", "SUPERADMIN"]);
@@ -168,6 +168,36 @@ export const jobRequirement = pgTable("job_requirement", {
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
+// NORMALIZED APPLICATION FORM BUILDER TABLES
+export const applicationFormGroup = pgTable("application_form_group", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description"),
+  pageTitle: text("page_title"),
+  order: real("order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+export const applicationFormItem = pgTable("application_form_item", {
+  id: text("id").primaryKey(),
+  groupId: text("group_id").notNull().references(() => applicationFormGroup.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  fieldKey: text("field_key").notNull(),
+  type: text("type").$type<ApplicationFormFieldType>().notNull().default("text"),
+  isMandatory: boolean("is_mandatory").notNull().default(true),
+  description: text("description"),
+  placeholder: text("placeholder"),
+  options: jsonb("options").$type<string[]>().notNull().default([]),
+  allowOther: boolean("allow_other").notNull().default(false),
+  autoFillEnabled: boolean("auto_fill_enabled").notNull().default(false),
+  autoFillRequirementName: text("auto_fill_requirement_name"),
+  order: real("order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
 // --- APPLICATION TABLES ---
 export const jobApplication = pgTable("job_application", {
   id: text("id").primaryKey(),
@@ -266,6 +296,7 @@ export const hiringBatchRelations = relations(hiringBatch, ({ one, many }) => ({
 export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
   qualifications: many(jobQualification),
   requirements: many(jobRequirement),
+  formGroups: many(applicationFormGroup),
   applications: many(jobApplication),
   batches: many(hiringBatch),
   creator: one(user, {
@@ -287,6 +318,21 @@ export const jobRequirementRelations = relations(jobRequirement, ({ one, many })
     references: [jobPosting.id],
   }),
   attachments: many(applicationAttachment),
+}));
+
+export const applicationFormGroupRelations = relations(applicationFormGroup, ({ one, many }) => ({
+  posting: one(jobPosting, {
+    fields: [applicationFormGroup.jobPostingId],
+    references: [jobPosting.id],
+  }),
+  items: many(applicationFormItem),
+}));
+
+export const applicationFormItemRelations = relations(applicationFormItem, ({ one }) => ({
+  group: one(applicationFormGroup, {
+    fields: [applicationFormItem.groupId],
+    references: [applicationFormGroup.id],
+  }),
 }));
 
 
@@ -354,6 +400,8 @@ export const schema = {
   hiringBatch,
   jobQualification,
   jobRequirement,
+  applicationFormGroup,
+  applicationFormItem,
   jobApplication,
   applicationAttachment,
   aiAnalysis,
@@ -366,6 +414,8 @@ export const schema = {
   hiringBatchRelations,
   jobQualificationRelations,
   jobRequirementRelations,
+  applicationFormGroupRelations,
+  applicationFormItemRelations,
   jobApplicationRelations,
   applicationAttachmentRelations,
   aiAnalysisRelations,

@@ -5,20 +5,6 @@ export type ApplicationFormFieldType =
   | "consent"
   | "multiCheckbox";
 
-export type ApplicationFormAutoFillSource =
-  | "infer-from-label"
-  | "firstName"
-  | "middleName"
-  | "middleInitial"
-  | "lastName"
-  | "suffix"
-  | "email"
-  | "phone"
-  | "address"
-  | "educationalAttainment"
-  | "courseDegree"
-  | "schoolGraduated";
-
 export interface ApplicationFormItem {
   id: string;
   label: string;
@@ -30,7 +16,7 @@ export interface ApplicationFormItem {
   options?: string[];
   allowOther?: boolean;
   autoFillEnabled?: boolean;
-  autoFillSource?: ApplicationFormAutoFillSource;
+  autoFillRequirementName?: string;
 }
 
 export interface ApplicationFormGroup {

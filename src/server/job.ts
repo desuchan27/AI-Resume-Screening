@@ -2,14 +2,87 @@
 
 import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
-import { jobPosting, jobQualification, jobRequirement, hiringBatch, jobApplication } from "@/db/schema";
+import {
+  jobPosting,
+  jobQualification,
+  jobRequirement,
+  hiringBatch,
+  jobApplication,
+  applicationFormGroup,
+  applicationFormItem,
+} from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { eq, like, and, isNull } from "drizzle-orm";
+import { eq, like, and, isNull, inArray } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
 import type { ApplicationFormGroup } from "@/types/application-form";
 
 const clampPassingScore = (value: number) =>
   Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 75;
+
+const normalizeFieldKey = (value: string) =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\s-]/g, "")
+    .replace(/[\s-]+/g, "_");
+
+const normalizeApplicationFormSchemaForStorage = (
+  value: ApplicationFormGroup[] | undefined,
+): ApplicationFormGroup[] => {
+  if (!Array.isArray(value)) return [];
+
+  const normalized: ApplicationFormGroup[] = [];
+
+  for (const [groupIndex, group] of value.entries()) {
+    const title = String(group.title || "").trim();
+    if (!title) continue;
+
+    const items: ApplicationFormGroup["items"] = [];
+
+    for (const item of group.items || []) {
+      const label = String(item.label || "").trim();
+      const fieldKey = normalizeFieldKey(String(item.fieldKey || item.label || ""));
+      if (!label || !fieldKey) continue;
+
+      const type: ApplicationFormGroup["items"][number]["type"] =
+        item.type === "textarea" ||
+        item.type === "radio" ||
+        item.type === "consent" ||
+        item.type === "multiCheckbox"
+          ? item.type
+          : "text";
+
+      items.push({
+        id: String(item.id || crypto.randomUUID()),
+        label,
+        fieldKey,
+        type,
+        isMandatory: Boolean(item.isMandatory),
+        description: String(item.description || "").trim(),
+        placeholder: String(item.placeholder || "").trim(),
+        options: Array.isArray(item.options)
+          ? item.options.map((option) => String(option || "").trim()).filter(Boolean)
+          : [],
+        allowOther: Boolean(item.allowOther),
+        autoFillEnabled: Boolean(item.autoFillEnabled),
+        autoFillRequirementName: String(item.autoFillRequirementName || "").trim(),
+      });
+    }
+
+    if (items.length === 0) continue;
+
+    normalized.push({
+      id: String(group.id || crypto.randomUUID()),
+      title,
+      description: String(group.description || "").trim(),
+      pageTitle: String(group.pageTitle || "").trim(),
+      order: groupIndex,
+      items,
+    });
+  }
+
+  return normalized;
+};
 
 export const createJob = async (
   title: string,
@@ -23,6 +96,7 @@ export const createJob = async (
 ) => {
   try {
     const normalizedPassingScore = clampPassingScore(passingScore);
+    const normalizedFormSchema = normalizeApplicationFormSchemaForStorage(applicationFormSchema);
 
     const session = await auth.api.getSession({ headers: await headers() });
 
@@ -60,7 +134,6 @@ export const createJob = async (
           status,
           deadline,
           passingScore: normalizedPassingScore,
-          applicationFormSchema,
           createdBy: session.user.id,
         })
         .returning();
@@ -102,6 +175,42 @@ export const createJob = async (
         }
       }
 
+      // 4. Insert normalized application form schema
+      if (normalizedFormSchema.length > 0) {
+        await tx.insert(applicationFormGroup).values(
+          normalizedFormSchema.map((group, groupIndex) => ({
+            id: group.id,
+            jobPostingId: jobId,
+            title: group.title,
+            description: group.description,
+            pageTitle: group.pageTitle,
+            order: groupIndex,
+          })),
+        );
+
+        const itemRows = normalizedFormSchema.flatMap((group) =>
+          (group.items || []).map((item, itemIndex) => ({
+            id: item.id,
+            groupId: group.id,
+            label: item.label,
+            fieldKey: item.fieldKey,
+            type: item.type,
+            isMandatory: Boolean(item.isMandatory),
+            description: item.description,
+            placeholder: item.placeholder,
+            options: item.options || [],
+            allowOther: Boolean(item.allowOther),
+            autoFillEnabled: Boolean(item.autoFillEnabled),
+            autoFillRequirementName: item.autoFillRequirementName || null,
+            order: itemIndex,
+          })),
+        );
+
+        if (itemRows.length > 0) {
+          await tx.insert(applicationFormItem).values(itemRows);
+        }
+      }
+
       // Note: Batches are created when the job is CLOSED, not when ACTIVE
       // Applications submitted while job is ACTIVE have null batchId
 
@@ -135,6 +244,11 @@ export const updateJob = async (
   }
 ) => {
   try {
+    const normalizedFormSchema =
+      data.applicationFormSchema === undefined
+        ? undefined
+        : normalizeApplicationFormSchemaForStorage(data.applicationFormSchema);
+
     // Check if user is authenticated
     const session = await auth.api.getSession({ headers: await headers() });
 
@@ -167,7 +281,6 @@ export const updateJob = async (
         deadline?: Date | null;
         passingScore?: number;
         status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
-        applicationFormSchema?: ApplicationFormGroup[];
       } = {
         title: data.title,
         description: data.description,
@@ -177,7 +290,6 @@ export const updateJob = async (
             ? undefined
             : clampPassingScore(data.passingScore),
         status: data.status,
-        applicationFormSchema: data.applicationFormSchema,
       };
 
       const [job] = await tx
@@ -279,6 +391,48 @@ export const updateJob = async (
               fileTypes: nextFileTypes,
               order: order++,
             });
+          }
+        }
+      }
+
+      // 4. Update normalized application form schema tables
+      if (normalizedFormSchema !== undefined) {
+        await tx
+          .delete(applicationFormGroup)
+          .where(eq(applicationFormGroup.jobPostingId, jobId));
+
+        if (normalizedFormSchema.length > 0) {
+          await tx.insert(applicationFormGroup).values(
+            normalizedFormSchema.map((group, groupIndex) => ({
+              id: group.id,
+              jobPostingId: jobId,
+              title: group.title,
+              description: group.description,
+              pageTitle: group.pageTitle,
+              order: groupIndex,
+            })),
+          );
+
+          const itemRows = normalizedFormSchema.flatMap((group) =>
+            (group.items || []).map((item, itemIndex) => ({
+              id: item.id,
+              groupId: group.id,
+              label: item.label,
+              fieldKey: item.fieldKey,
+              type: item.type,
+              isMandatory: Boolean(item.isMandatory),
+              description: item.description,
+              placeholder: item.placeholder,
+              options: item.options || [],
+              allowOther: Boolean(item.allowOther),
+              autoFillEnabled: Boolean(item.autoFillEnabled),
+              autoFillRequirementName: item.autoFillRequirementName || null,
+              order: itemIndex,
+            })),
+          );
+
+          if (itemRows.length > 0) {
+            await tx.insert(applicationFormItem).values(itemRows);
           }
         }
       }
@@ -391,6 +545,58 @@ export const getJobBySlug = async (slug: string) => {
       .where(eq(jobRequirement.jobPostingId, job.id))
       .orderBy(jobRequirement.order);
 
+    const formGroups = await db
+      .select()
+      .from(applicationFormGroup)
+      .where(eq(applicationFormGroup.jobPostingId, job.id))
+      .orderBy(applicationFormGroup.order);
+
+    const formItems = formGroups.length
+      ? await db
+          .select()
+          .from(applicationFormItem)
+          .where(inArray(applicationFormItem.groupId, formGroups.map((group) => group.id)))
+          .orderBy(applicationFormItem.order)
+      : [];
+
+    const itemsByGroup = new Map<string, typeof formItems>();
+    for (const item of formItems) {
+      const current = itemsByGroup.get(item.groupId) || [];
+      current.push(item);
+      itemsByGroup.set(item.groupId, current);
+    }
+
+    const normalizedSchemaFromTables: ApplicationFormGroup[] = formGroups
+      .map((group, groupIndex) => {
+        const items = (itemsByGroup.get(group.id) || [])
+          .sort((a, b) => (a.order || 0) - (b.order || 0))
+          .map((item) => ({
+            id: item.id,
+            label: item.label,
+            fieldKey: item.fieldKey,
+            type: item.type,
+            isMandatory: item.isMandatory,
+            description: item.description || "",
+            placeholder: item.placeholder || "",
+            options: Array.isArray(item.options) ? item.options : [],
+            allowOther: item.allowOther,
+            autoFillEnabled: item.autoFillEnabled,
+            autoFillRequirementName: item.autoFillRequirementName || "",
+          }));
+
+        if (items.length === 0) return null;
+
+        return {
+          id: group.id,
+          title: group.title,
+          description: group.description || "",
+          pageTitle: group.pageTitle || "",
+          order: Number.isFinite(group.order) ? Number(group.order) : groupIndex,
+          items,
+        } as ApplicationFormGroup;
+      })
+      .filter((group): group is ApplicationFormGroup => Boolean(group));
+
     return {
       success: true,
       job: {
@@ -414,7 +620,7 @@ export const getJobBySlug = async (slug: string) => {
               : [req.fileType]) as ("image" | "pdf")[],
           fileType: req.fileType,
         })),
-        applicationFormSchema: (job.applicationFormSchema as ApplicationFormGroup[] | null) || [],
+        applicationFormSchema: normalizedSchemaFromTables,
       },
     };
   } catch (error) {

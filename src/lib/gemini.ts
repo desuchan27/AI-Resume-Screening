@@ -37,6 +37,23 @@ if (!process.env.GEMINI_API_KEY) {
 
 export const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
+let hasLoggedGeminiRegionUnsupported = false;
+
+function isGeminiRegionUnsupportedError(error: unknown): boolean {
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "";
+
+  const lowered = message.toLowerCase();
+  return (
+    lowered.includes("user location is not supported") ||
+    lowered.includes("failed_precondition")
+  );
+}
+
 function clampScore(value: unknown): number {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return 0;
@@ -305,6 +322,16 @@ export async function extractTextFromURL(fileUrl: string): Promise<string> {
 
     return aiResponse.text || "";
   } catch (error) {
+    if (isGeminiRegionUnsupportedError(error)) {
+      if (!hasLoggedGeminiRegionUnsupported) {
+        console.warn(
+          "[Gemini] Text extraction is unavailable in this region. Continuing without Gemini OCR.",
+        );
+        hasLoggedGeminiRegionUnsupported = true;
+      }
+      return "";
+    }
+
     console.error("Error extracting text from URL:", error);
     return "";
   }

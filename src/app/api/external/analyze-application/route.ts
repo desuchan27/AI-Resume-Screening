@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/drizzle";
 import { 
+  applicationFormGroup,
+  applicationFormItem,
   jobPosting, 
   jobQualification,
   jobRequirement 
 } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { 
   analyzeApplication 
 } from "@/lib/gemini";
@@ -110,9 +112,51 @@ export async function POST(req: NextRequest) {
       processedPreferences.push({ requirementName });
     }
 
-    const schema = Array.isArray(job.applicationFormSchema)
-      ? (job.applicationFormSchema as ApplicationFormGroup[])
+    const formGroups = await db
+      .select()
+      .from(applicationFormGroup)
+      .where(eq(applicationFormGroup.jobPostingId, jobId))
+      .orderBy(applicationFormGroup.order);
+
+    const formItems = formGroups.length
+      ? await db
+          .select()
+          .from(applicationFormItem)
+          .where(inArray(applicationFormItem.groupId, formGroups.map((group) => group.id)))
+          .orderBy(applicationFormItem.order)
       : [];
+
+    const schema: ApplicationFormGroup[] = formGroups
+      .map((group, groupIndex) => {
+        const items = formItems
+          .filter((item) => item.groupId === group.id)
+          .sort((a, b) => (a.order || 0) - (b.order || 0))
+          .map((item) => ({
+            id: item.id,
+            label: item.label,
+            fieldKey: item.fieldKey,
+            type: item.type,
+            isMandatory: item.isMandatory,
+            description: item.description || "",
+            placeholder: item.placeholder || "",
+            options: Array.isArray(item.options) ? item.options : [],
+            allowOther: item.allowOther,
+            autoFillEnabled: item.autoFillEnabled,
+            autoFillRequirementName: item.autoFillRequirementName || "",
+          }));
+
+        if (items.length === 0) return null;
+
+        return {
+          id: group.id,
+          title: group.title,
+          description: group.description || "",
+          pageTitle: group.pageTitle || "",
+          order: Number.isFinite(group.order) ? Number(group.order) : groupIndex,
+          items,
+        } as ApplicationFormGroup;
+      })
+      .filter((group): group is ApplicationFormGroup => Boolean(group));
 
     const labelByFieldKey = new Map<string, string>();
     for (const group of schema) {
