@@ -5,6 +5,7 @@ import {
   jobApplication, 
   aiAnalysis, 
   applicationAttachment, 
+  applicationQualificationScore,
   applicationFormResponse,
   jobRequirement,
   jobQualification,
@@ -29,6 +30,7 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
         middleInitial: jobApplication.middleInitial,
         lastName: jobApplication.lastName,
         email: jobApplication.email,
+        image: jobApplication.image,
         status: jobApplication.status,
         createdAt: jobApplication.createdAt,
         analysisScore: aiAnalysis.score,
@@ -83,7 +85,7 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
           rank: index + 1, // Will be re-ranked after sorting by score
           name: `${row.firstName} ${row.lastName}`,
           email: row.email,
-          image: null,
+          image: row.image || null,
           grade: score,
           gradeLabel,
           remarks: row.analysisText || "No AI analysis available yet",
@@ -196,6 +198,7 @@ export const getApplicationById = async (applicationId: string) => {
         lastName: jobApplication.lastName,
         email: jobApplication.email,
         phone: jobApplication.phone,
+        image: jobApplication.image,
         createdAt: jobApplication.createdAt,
         updatedAt: jobApplication.updatedAt,
         // AI Analysis fields
@@ -258,6 +261,24 @@ export const getApplicationById = async (applicationId: string) => {
       .from(applicationFormResponse)
       .where(eq(applicationFormResponse.jobApplicationId, applicationId));
 
+    const qualificationScores = await db
+      .select({
+        qualificationId: applicationQualificationScore.jobQualificationId,
+        qualification: jobQualification.name,
+        weight: jobQualification.weight,
+        rawScore: applicationQualificationScore.rawScore,
+        normalizedScore: applicationQualificationScore.normalizedScore,
+        weightedScore: applicationQualificationScore.weightedScore,
+        evidence: applicationQualificationScore.evidence,
+      })
+      .from(applicationQualificationScore)
+      .leftJoin(
+        jobQualification,
+        eq(applicationQualificationScore.jobQualificationId, jobQualification.id),
+      )
+      .where(eq(applicationQualificationScore.jobApplicationId, applicationId))
+      .orderBy(jobQualification.order);
+
     const responseMap = responseRows.reduce<Record<string, unknown>>((acc, row) => {
       if (!row.fieldKey) return acc;
       acc[row.fieldKey] = row.value;
@@ -277,7 +298,7 @@ export const getApplicationById = async (applicationId: string) => {
       name: `${app.firstName} ${app.lastName}`,
       email: app.email,
       phone: app.phone,
-      image: null,
+      image: app.image || null,
       applicationFormResponses:
         Object.keys(responseMap).length > 0 ? responseMap : null,
       grade: score,
@@ -292,6 +313,15 @@ export const getApplicationById = async (applicationId: string) => {
         fileName: att.fileName || "Unnamed Document",
         requirementName: att.requirementName || "Other Document",
         createdAt: att.createdAt,
+      })),
+      qualificationScores: qualificationScores.map((row) => ({
+        qualificationId: row.qualificationId,
+        qualification: row.qualification || "Unknown Qualification",
+        weight: row.weight,
+        rawScore: row.rawScore,
+        normalizedScore: row.normalizedScore,
+        weightedScore: row.weightedScore,
+        evidence: row.evidence || "",
       })),
     };
 
@@ -442,6 +472,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
     const result = await analyzeApplication({
         jobDescription: job.description,
       qualifications: jobQualificationsList.map((q) => ({
+        id: q.id,
         name: q.name,
         description: q.description || undefined,
         weight: q.weight || 0,

@@ -214,6 +214,7 @@ export const jobApplication = pgTable("job_application", {
   lastName: text("last_name").notNull(),
   email: text("email").notNull(),
   phone: text("phone").notNull(),
+  image: text("image"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
@@ -248,6 +249,22 @@ export const aiAnalysis = pgTable("ai_analysis", {
   resultJson: jsonb("result_json").notNull(),
   analysis: text("analysis").notNull(), 
   score: real("score").notNull(), 
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+export const applicationQualificationScore = pgTable("application_qualification_score", {
+  id: text("id").primaryKey(),
+  jobApplicationId: text("job_application_id")
+    .notNull()
+    .references(() => jobApplication.id, { onDelete: "cascade" }),
+  jobQualificationId: text("job_qualification_id")
+    .notNull()
+    .references(() => jobQualification.id, { onDelete: "cascade" }),
+  rawScore: real("raw_score").notNull().default(0),
+  normalizedScore: real("normalized_score"),
+  weightedScore: real("weighted_score"),
+  evidence: text("evidence"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
@@ -301,6 +318,17 @@ export const jobQualificationRelations = relations(jobQualification, ({ one }) =
   }),
 }));
 
+export const applicationQualificationScoreRelations = relations(applicationQualificationScore, ({ one }) => ({
+  application: one(jobApplication, {
+    fields: [applicationQualificationScore.jobApplicationId],
+    references: [jobApplication.id],
+  }),
+  qualification: one(jobQualification, {
+    fields: [applicationQualificationScore.jobQualificationId],
+    references: [jobQualification.id],
+  }),
+}));
+
 export const jobRequirementRelations = relations(jobRequirement, ({ one, many }) => ({
   posting: one(jobPosting, {
     fields: [jobRequirement.jobPostingId],
@@ -350,6 +378,7 @@ export const jobApplicationRelations = relations(jobApplication, ({ one, many })
   aiAnalysis: one(aiAnalysis),
   attachments: many(applicationAttachment),
   formResponses: many(applicationFormResponse),
+  qualificationScores: many(applicationQualificationScore),
   interviews: many(interviews),
 }));
 
@@ -408,6 +437,7 @@ export const schema = {
   jobApplication,
   applicationAttachment,
   aiAnalysis,
+  applicationQualificationScore,
   pinnedJob,
   emailTemplate,
   emailLogs,
@@ -416,6 +446,7 @@ export const schema = {
   jobPostingRelations,
   hiringBatchRelations,
   jobQualificationRelations,
+  applicationQualificationScoreRelations,
   jobRequirementRelations,
   applicationFormGroupRelations,
   applicationFormItemRelations,

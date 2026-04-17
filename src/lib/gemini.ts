@@ -8,6 +8,7 @@ type ApplicantDataInput = {
 };
 
 type QualificationInput = {
+  id?: string;
   name: string;
   description?: string;
   weight?: number;
@@ -17,6 +18,7 @@ type ParsedAIResult = {
   title?: string;
   description?: string;
   qualificationAnalysis?: {
+    qualificationId?: string;
     qualification?: string;
     rawScore?: number;
     evidence?: string;
@@ -110,7 +112,7 @@ export async function analyzeApplication(params: {
       ? requestedQualifications
           .map(
             (q, i) =>
-              `${i + 1}. ${q.name}${q.description ? ` - ${q.description}` : ""}`,
+              `${i + 1}. ${q.name}${q.id ? ` (id: ${q.id})` : ""}${q.description ? ` - ${q.description}` : ""}`,
           )
           .join("\n")
       : "No qualifications provided.";
@@ -155,6 +157,7 @@ Return ONLY valid JSON with this exact shape:
   "description": "2-3 sentence summary",
   "qualificationAnalysis": [
     {
+      "qualificationId": "id of qualification if provided",
       "qualification": "exact qualification text",
       "rawScore": 0,
       "evidence": "specific evidence"
@@ -193,6 +196,7 @@ Return ONLY valid JSON with this exact shape:
             const match =
               parsed.qualificationAnalysis?.find(
                 (item) =>
+                  (item.qualificationId || "").trim() === (q.id || "").trim() ||
                   (item.qualification || "").trim().toLowerCase() ===
                   q.name.trim().toLowerCase(),
               ) ||
@@ -204,6 +208,7 @@ Return ONLY valid JSON with this exact shape:
               );
 
             return {
+              qualificationId: q.id,
               qualification: q.name,
               rawScore: clampScore(match?.rawScore),
               evidence:
@@ -212,6 +217,7 @@ Return ONLY valid JSON with this exact shape:
             };
           })
         : (parsed.qualificationAnalysis || []).map((item) => ({
+            qualificationId: (item.qualificationId || "").trim() || undefined,
             qualification: (item.qualification || "Unspecified qualification").trim(),
             rawScore: clampScore(item.rawScore),
             evidence:

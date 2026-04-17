@@ -194,6 +194,7 @@ export async function POST(req: NextRequest) {
     const result: AIScreeningResult = await analyzeApplication({
       jobDescription: job.description,
       qualifications: qualifications.map((q) => ({
+        id: q.id,
         name: q.name,
         description: q.description || undefined,
         weight: q.weight || 0,

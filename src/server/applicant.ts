@@ -6,7 +6,7 @@ import {
   jobPosting,
   aiAnalysis,
 } from "@/db/schema";
-import { desc, eq, sql } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 
 // Get all unique applicants (grouped by email)
@@ -40,7 +40,7 @@ export const getAllUniqueApplicants = async () => {
         if (!applicantMap.has(app.email)) {
             applicantMap.set(app.email, {
               ...app,
-              applicantImage: null,
+              applicantImage: app.image || null,
               totalApplications: 0,
             });
         }
@@ -75,7 +75,7 @@ export const getApplicantDetails = async (email: string) => {
         middleInitial: jobApplication.middleInitial,
         phone: jobApplication.phone,
         email: jobApplication.email,
-        image: sql<string | null>`NULL`,
+        image: jobApplication.image,
       })
       .from(jobApplication)
       .leftJoin(jobPosting, eq(jobApplication.jobPostingId, jobPosting.id))

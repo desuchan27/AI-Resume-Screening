@@ -98,6 +98,7 @@ export interface RedFlagAnalysis {
 }
 
 export interface QualificationAnalysis {
+  qualificationId?: string;
   qualification: string;
   rawScore: number;
   evidence: string;

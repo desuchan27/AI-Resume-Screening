@@ -17,7 +17,6 @@ import {
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
 import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
 import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
-import { ScoreCircle } from "@/components/ui/score-circle";
 import Separator from "@/components/layout/separator";
 import { DocumentAuthenticityBadge } from "@/components/applicant/document-authenticity-badge";
 import { RedFlagCard } from "@/components/applicant/red-flag-card";
@@ -26,6 +25,7 @@ import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
 import { ScoreBar } from "@/components/ui/score-bar";
 import { formatBatchUrl } from "@/lib/batch-utils";
 import { InterviewDetails } from "@/components/applicant/interview-details";
+import { SawMcdmFormulaModalButton } from "@/components/ui/saw-mcdm-formula-modal-button";
 
 function normalizeFieldKey(value: string): string {
   return value
@@ -210,6 +210,73 @@ export default async function ApplicantDetailPage({
     };
   }
 
+  const clampScore = (value: number) => Math.max(0, Math.min(100, value));
+
+  const overallScore =
+    typeof app.grade === "number" && Number.isFinite(app.grade)
+      ? clampScore(app.grade)
+      : typeof analysisData?.score === "number" && Number.isFinite(analysisData.score)
+        ? clampScore(analysisData.score)
+        : null;
+
+  const qualificationScoreRows = (() => {
+    const rows: Array<{ label: string; score: number }> = [];
+
+    const persistedScores = Array.isArray((app as { qualificationScores?: unknown }).qualificationScores)
+      ? ((app as { qualificationScores?: Array<{ qualification?: unknown; rawScore?: unknown }> }).qualificationScores || [])
+      : [];
+
+    for (const entry of persistedScores) {
+      const label = String(entry?.qualification || "").trim();
+      const parsedScore = Number(entry?.rawScore ?? NaN);
+      if (!label || !Number.isFinite(parsedScore)) continue;
+      rows.push({
+        label,
+        score: Number(clampScore(parsedScore).toFixed(2)),
+      });
+    }
+
+    if (rows.length > 0) {
+      return rows;
+    }
+
+    if (Array.isArray(analysisData?.qualificationAnalysis)) {
+      for (const entry of analysisData.qualificationAnalysis) {
+        const label = String(entry?.qualification || "").trim();
+        const parsedScore = Number(entry?.rawScore ?? NaN);
+        if (!label || !Number.isFinite(parsedScore)) continue;
+        rows.push({
+          label,
+          score: Number(clampScore(parsedScore).toFixed(2)),
+        });
+      }
+    }
+
+    if (rows.length === 0 && analysisData?.saw && typeof analysisData.saw === "object") {
+      for (const [label, rawScore] of Object.entries(analysisData.saw.rawScores || {})) {
+        const parsedScore = Number(rawScore);
+        if (!label || !Number.isFinite(parsedScore)) continue;
+        rows.push({
+          label,
+          score: Number(clampScore(parsedScore).toFixed(2)),
+        });
+      }
+    }
+
+    return rows;
+  })();
+
+  const resolveAssessmentBarColor = (score: number | null) => {
+    if (score === null) return "bg-slate-400";
+    if (score < 40) return "bg-red-500";
+    if (score < 70) return "bg-amber-500";
+    return "bg-green-500";
+  };
+
+  const overallBarColorClass = resolveAssessmentBarColor(overallScore);
+
+  const hasAIAssessmentBars = overallScore !== null || qualificationScoreRows.length > 0;
+
   // Helper to map numeric scores to color classes (red → amber → green)
   const getScoreColor = (score: number | undefined) => {
     if (score === undefined || score === null)
@@ -342,13 +409,55 @@ export default async function ApplicantDetailPage({
                 <Separator />
 
                 {/* AI Score */}
-                {app.grade !== null && app.grade !== undefined && (
+                {hasAIAssessmentBars && (
                   <div className="flex flex-col gap-[1rem]">
-                    <h3 className="text-sm font-medium text-slate-600 mb-4 text-center">
+                    <h3 className="text-sm font-medium text-slate-600 text-center">
                       AI Assessment
                     </h3>
-                    <div className="flex justify-center">
-                      <ScoreCircle score={app.grade} label={app.gradeLabel} />
+                    <div className="space-y-4">
+                      <ScoreBar
+                        label="Overall Score"
+                        percent={overallScore ?? 0}
+                        barColorClass={overallBarColorClass}
+                        heightClassName="h-3"
+                        badge={
+                          <span className="text-xs font-semibold text-slate-700">
+                            {overallScore !== null ? `${overallScore.toFixed(2)}/100` : "N/A"}
+                          </span>
+                        }
+                      />
+
+                      {qualificationScoreRows.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-xs font-semibold text-slate-600">
+                            Qualification Scores
+                          </p>
+                          {qualificationScoreRows.map((row, index) => (
+                            <ScoreBar
+                              key={`${row.label}-${index}`}
+                              label={row.label}
+                              percent={row.score}
+                              barColorClass={resolveAssessmentBarColor(row.score)}
+                              heightClassName="h-3"
+                              badge={
+                                <span className="text-xs font-semibold text-slate-700">
+                                  {row.score.toFixed(2)}%
+                                </span>
+                              }
+                            />
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="pt-1">
+                        <SawMcdmFormulaModalButton />
+                      </div>
+
+                      {app.gradeLabel && (
+                        <p className="text-xs text-center font-medium text-slate-600">
+                          {app.gradeLabel}
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}

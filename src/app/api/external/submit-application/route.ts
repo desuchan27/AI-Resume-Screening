@@ -26,6 +26,11 @@ type Step2Payload = {
   phone?: unknown;
 };
 
+type Step1Payload = {
+  applicantImage?: unknown;
+  requirements?: Record<string, unknown>;
+};
+
 type DynamicPayload = Record<string, unknown>;
 
 function normalizeFieldKey(value: string): string {
@@ -151,6 +156,14 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { jobId, step1, step2, step3, applicationFormResponses } = body;
+    const step1Payload: Step1Payload =
+      step1 && typeof step1 === "object" && !Array.isArray(step1)
+        ? (step1 as Step1Payload)
+        : {};
+    const applicantImage =
+      typeof step1Payload.applicantImage === "string"
+        ? step1Payload.applicantImage.trim()
+        : "";
 
     const normalizedFormResponses =
       applicationFormResponses &&
@@ -257,6 +270,7 @@ export async function POST(req: NextRequest) {
         lastName: resolvedStep2.lastName,
         email: resolvedStep2.email,
         phone: resolvedStep2.phone,
+        image: applicantImage || null,
       });
 
       const responseRows = Object.entries(persistedResponseMap)
@@ -292,8 +306,8 @@ export async function POST(req: NextRequest) {
       }
 
       // Insert Attachments
-      if (step1.requirements) {
-        for (const [requirementId, value] of Object.entries(step1.requirements)) {
+      if (step1Payload.requirements) {
+        for (const [requirementId, value] of Object.entries(step1Payload.requirements)) {
             if (!value) continue;
             const filesToInsert = [];
             
@@ -343,8 +357,8 @@ export async function POST(req: NextRequest) {
 
              const emailDocuments: { name: string; url: string }[] = [];
              
-             if (step1.requirements) {
-                 for (const [reqId, value] of Object.entries(step1.requirements)) {
+             if (step1Payload.requirements) {
+               for (const [reqId, value] of Object.entries(step1Payload.requirements)) {
                      if (!value) continue;
                      const urls = Array.isArray(value) ? value : [value];
                      const reqName = reqMap.get(reqId) || "Document";
@@ -379,11 +393,11 @@ export async function POST(req: NextRequest) {
             // Construct Applicant Data for AI
             const documents = [];
             
-            if (step1.requirements) {
+            if (step1Payload.requirements) {
                   // Group files by requirement to handle multiple files per requirement
                   const filesByRequirement = new Map<string, string[]>();
                   
-                  for (const [reqId, value] of Object.entries(step1.requirements)) {
+              for (const [reqId, value] of Object.entries(step1Payload.requirements)) {
                       const urls = Array.isArray(value) ? value : [value];
                       const validUrls = urls.filter(url => typeof url === 'string' && url);
                       if (validUrls.length > 0) {
@@ -445,6 +459,7 @@ export async function POST(req: NextRequest) {
             const analysisResult: AIScreeningResult = await analyzeApplication({
                 jobDescription: job.description,
               qualifications: qualifications.map((q) => ({
+                id: q.id,
                 name: q.name,
                 description: q.description || undefined,
                 weight: q.weight || 0,
@@ -464,7 +479,7 @@ export async function POST(req: NextRequest) {
                     },
                     documents
                 },
-                applicantPhotoUrl: step1.applicantImage || undefined,
+                applicantPhotoUrl: applicantImage || undefined,
                 jobRequirementPreferences: processedPreferences,
                 customPromptTemplate: process.env.GEMINI_ANALYSIS_PROMPT_TEMPLATE,
             });
