@@ -8,6 +8,7 @@ import {
   jobRequirement,
   hiringBatch,
   jobApplication,
+  applicationAttachment,
   applicationFormGroup,
   applicationFormItem,
 } from "@/db/schema";
@@ -26,6 +27,72 @@ const normalizeFieldKey = (value: string) =>
     .replace(/[^a-z0-9_\s-]/g, "")
     .replace(/[\s-]+/g, "_");
 
+const CONTACT_FIELD_CANONICAL_MAP: Record<string, "email" | "phone"> = {
+  email: "email",
+  email_address: "email",
+  e_mail: "email",
+  phone: "phone",
+  phone_number: "phone",
+  mobile: "phone",
+  mobile_number: "phone",
+  contact: "phone",
+  contact_number: "phone",
+};
+
+const SYSTEM_FIELD_LABELS: Record<string, string> = {
+  first_name: "First Name",
+  middle_initial: "Middle Initial",
+  last_name: "Last Name",
+  email: "Email",
+  phone: "Phone Number",
+};
+
+const SYSTEM_FIELD_KEYS = new Set(Object.keys(SYSTEM_FIELD_LABELS));
+
+const toCanonicalFieldKey = (value: string) => {
+  const normalized = normalizeFieldKey(value);
+  return CONTACT_FIELD_CANONICAL_MAP[normalized] || normalized;
+};
+
+const normalizeAndDedupeFirstGroupSystemFields = (
+  schema: ApplicationFormGroup[],
+): ApplicationFormGroup[] => {
+  if (schema.length === 0) return schema;
+
+  const firstGroup = schema[0];
+  const seenSystemKeys = new Set<string>();
+
+  const normalizedItems: ApplicationFormGroup["items"] = [];
+
+  for (const item of firstGroup.items || []) {
+    const canonicalFieldKey = toCanonicalFieldKey(item.fieldKey || item.label || "");
+    if (!canonicalFieldKey) continue;
+
+    const normalizedItem: ApplicationFormGroup["items"][number] = {
+      ...item,
+      fieldKey: canonicalFieldKey,
+      label: SYSTEM_FIELD_LABELS[canonicalFieldKey] || item.label,
+    };
+
+    if (SYSTEM_FIELD_KEYS.has(normalizedItem.fieldKey)) {
+      if (seenSystemKeys.has(normalizedItem.fieldKey)) {
+        continue;
+      }
+      seenSystemKeys.add(normalizedItem.fieldKey);
+    }
+
+    normalizedItems.push(normalizedItem);
+  }
+
+  return [
+    {
+      ...firstGroup,
+      items: normalizedItems,
+    },
+    ...schema.slice(1),
+  ];
+};
+
 const normalizeApplicationFormSchemaForStorage = (
   value: ApplicationFormGroup[] | undefined,
 ): ApplicationFormGroup[] => {
@@ -41,7 +108,7 @@ const normalizeApplicationFormSchemaForStorage = (
 
     for (const item of group.items || []) {
       const label = String(item.label || "").trim();
-      const fieldKey = normalizeFieldKey(String(item.fieldKey || item.label || ""));
+      const fieldKey = toCanonicalFieldKey(String(item.fieldKey || item.label || ""));
       if (!label || !fieldKey) continue;
 
       const type: ApplicationFormGroup["items"][number]["type"] =
@@ -81,7 +148,7 @@ const normalizeApplicationFormSchemaForStorage = (
     });
   }
 
-  return normalized;
+  return normalizeAndDedupeFirstGroupSystemFields(normalized);
 };
 
 export const createJob = async (
@@ -371,6 +438,21 @@ export const updateJob = async (
 
       // 3. Update posting requirements
       if (data.postingRequirements) {
+        const existingRequirementRows = await tx
+          .select({ id: jobRequirement.id })
+          .from(jobRequirement)
+          .where(eq(jobRequirement.jobPostingId, jobId));
+
+        const existingRequirementIds = existingRequirementRows.map((row) => row.id);
+
+        if (existingRequirementIds.length > 0) {
+          // Preserve historical applications by detaching requirement links before replacing requirements.
+          await tx
+            .update(applicationAttachment)
+            .set({ jobRequirementId: null })
+            .where(inArray(applicationAttachment.jobRequirementId, existingRequirementIds));
+        }
+
         await tx.delete(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
         
         if (data.postingRequirements.length > 0) {
@@ -573,7 +655,7 @@ export const getJobBySlug = async (slug: string) => {
           .map((item) => ({
             id: item.id,
             label: item.label,
-            fieldKey: item.fieldKey,
+            fieldKey: toCanonicalFieldKey(item.fieldKey),
             type: item.type,
             isMandatory: item.isMandatory,
             description: item.description || "",
@@ -596,6 +678,10 @@ export const getJobBySlug = async (slug: string) => {
         } as ApplicationFormGroup;
       })
       .filter((group): group is ApplicationFormGroup => Boolean(group));
+
+    const normalizedSchema = normalizeAndDedupeFirstGroupSystemFields(
+      normalizedSchemaFromTables,
+    );
 
     return {
       success: true,
@@ -620,7 +706,7 @@ export const getJobBySlug = async (slug: string) => {
               : [req.fileType]) as ("image" | "pdf")[],
           fileType: req.fileType,
         })),
-        applicationFormSchema: normalizedSchemaFromTables,
+        applicationFormSchema: normalizedSchema,
       },
     };
   } catch (error) {

@@ -96,6 +96,189 @@ const normalizeFieldKey = (value: string) =>
     .replace(/[^a-z0-9_\s-]/g, "")
     .replace(/[\s-]+/g, "_");
 
+type BasicPersonalFieldDefinition = {
+  fieldKey: string;
+  label: string;
+  isMandatory: boolean;
+};
+
+const LOCKED_NAME_FIELDS: BasicPersonalFieldDefinition[] = [
+  { fieldKey: "first_name", label: "First Name", isMandatory: true },
+  { fieldKey: "middle_initial", label: "Middle Initial", isMandatory: false },
+  { fieldKey: "last_name", label: "Last Name", isMandatory: true },
+];
+
+const TOGGLEABLE_CONTACT_FIELDS: BasicPersonalFieldDefinition[] = [
+  { fieldKey: "email", label: "Email", isMandatory: true },
+  { fieldKey: "phone", label: "Phone Number", isMandatory: true },
+];
+
+const CONTACT_FIELD_CANONICAL_MAP: Record<string, "email" | "phone"> = {
+  email: "email",
+  email_address: "email",
+  e_mail: "email",
+  phone: "phone",
+  phone_number: "phone",
+  mobile: "phone",
+  mobile_number: "phone",
+  contact: "phone",
+  contact_number: "phone",
+};
+
+const toCanonicalFieldKey = (value: string) => {
+  const normalized = normalizeFieldKey(value);
+  return CONTACT_FIELD_CANONICAL_MAP[normalized] || normalized;
+};
+
+const createSystemFieldItem = (
+  field: BasicPersonalFieldDefinition,
+  requirementNameOptions: string[],
+): ApplicationFormItem => {
+  const fallbackRequirement = requirementNameOptions[0] || "";
+
+  return {
+    id: crypto.randomUUID(),
+    label: field.label,
+    fieldKey: field.fieldKey,
+    type: "text",
+    isMandatory: field.isMandatory,
+    description: "",
+    placeholder: "",
+    options: [],
+    allowOther: false,
+    autoFillEnabled: Boolean(fallbackRequirement),
+    autoFillRequirementName: fallbackRequirement,
+  };
+};
+
+const ensureApplicationFormSchema = (
+  schema: ApplicationFormGroup[],
+  requirementNameOptions: string[],
+): ApplicationFormGroup[] => {
+  const source = Array.isArray(schema) ? schema : [];
+
+  const next: ApplicationFormGroup[] = source.map((group, index) => ({
+    ...group,
+    id: group.id || crypto.randomUUID(),
+    title: String(group.title || "").trim(),
+    description: String(group.description || "").trim(),
+    pageTitle: String(group.pageTitle || "").trim(),
+    order: Number.isFinite(group.order) ? Number(group.order) : index,
+    items: Array.isArray(group.items)
+      ? group.items.map((item) => ({
+          ...item,
+          id: item.id || crypto.randomUUID(),
+          label: String(item.label || "").trim(),
+          fieldKey: toCanonicalFieldKey(String(item.fieldKey || item.label || "")),
+          description: String(item.description || "").trim(),
+          placeholder: String(item.placeholder || "").trim(),
+          options: Array.isArray(item.options)
+            ? item.options.map((option) => String(option || "").trim()).filter(Boolean)
+            : [],
+          autoFillRequirementName: String(item.autoFillRequirementName || "").trim(),
+        } as ApplicationFormItem))
+      : [],
+  }));
+
+  const wasEmpty = next.length === 0;
+
+  if (next.length === 0) {
+    next.push({
+      id: crypto.randomUUID(),
+      title: "Personal Details",
+      description: "",
+      pageTitle: "Personal Details",
+      order: 0,
+      items: [],
+    });
+  }
+
+  const firstGroup = next[0];
+  firstGroup.title = firstGroup.title || "Personal Details";
+  firstGroup.pageTitle = firstGroup.pageTitle || "Personal Details";
+
+  const systemFieldDefinitions = new Map(
+    [...LOCKED_NAME_FIELDS, ...TOGGLEABLE_CONTACT_FIELDS].map((field) => [
+      field.fieldKey,
+      field,
+    ]),
+  );
+
+  const dedupedFirstGroupItems: ApplicationFormItem[] = [];
+  const seenSystemKeys = new Set<string>();
+
+  for (const item of firstGroup.items || []) {
+    const normalizedKey = toCanonicalFieldKey(item.fieldKey || item.label || "");
+    const systemField = systemFieldDefinitions.get(normalizedKey);
+
+    if (!systemField) {
+      dedupedFirstGroupItems.push(item);
+      continue;
+    }
+
+    if (seenSystemKeys.has(systemField.fieldKey)) {
+      continue;
+    }
+
+    seenSystemKeys.add(systemField.fieldKey);
+    dedupedFirstGroupItems.push({
+      ...item,
+      label: item.label || systemField.label,
+      fieldKey: systemField.fieldKey,
+      type: "text",
+      isMandatory: systemField.isMandatory,
+    });
+  }
+
+  firstGroup.items = dedupedFirstGroupItems;
+
+  const upsertField = (field: BasicPersonalFieldDefinition) => {
+    const existingIndex = firstGroup.items.findIndex(
+      (item) => normalizeFieldKey(item.fieldKey || item.label || "") === field.fieldKey,
+    );
+
+    if (existingIndex < 0) {
+      firstGroup.items.push(createSystemFieldItem(field, requirementNameOptions));
+      return;
+    }
+
+    const existing = firstGroup.items[existingIndex];
+    const nextAutoFillEnabled =
+      existing.autoFillEnabled === undefined
+        ? Boolean(requirementNameOptions[0])
+        : Boolean(existing.autoFillEnabled);
+
+    firstGroup.items[existingIndex] = {
+      ...existing,
+      label: existing.label || field.label,
+      fieldKey: field.fieldKey,
+      type: "text",
+      isMandatory: field.isMandatory,
+      autoFillEnabled: nextAutoFillEnabled,
+      autoFillRequirementName:
+        nextAutoFillEnabled && !existing.autoFillRequirementName
+          ? requirementNameOptions[0] || ""
+          : String(existing.autoFillRequirementName || "").trim(),
+    };
+  };
+
+  for (const field of LOCKED_NAME_FIELDS) {
+    upsertField(field);
+  }
+
+  if (wasEmpty) {
+    for (const field of TOGGLEABLE_CONTACT_FIELDS) {
+      upsertField(field);
+    }
+  }
+
+  return next.map((group, index) => ({
+    ...group,
+    order: index,
+    items: (group.items || []).filter((item) => Boolean(item.label && item.fieldKey)),
+  }));
+};
+
 const normalizeApplicationFormSchema = (
   value: unknown,
 ): ApplicationFormGroup[] => {
@@ -213,7 +396,7 @@ export function JobForm({ type, slug }: JobFormProps) {
     passingScore: "75",
     qualifications: [] as QualificationInput[],
     postingRequirements: [] as RequirementInput[],
-    applicationFormSchema: [] as ApplicationFormGroup[],
+    applicationFormSchema: ensureApplicationFormSchema([], []),
     status: "DRAFT" as "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED",
     deadline: "",
   });
@@ -253,6 +436,27 @@ export function JobForm({ type, slug }: JobFormProps) {
               ? fetchedJob.passingScore
               : 75;
 
+          const mappedRequirements =
+            result.job.postingRequirements?.map((r: FetchedRequirement) => ({
+              localId: r.id || crypto.randomUUID(),
+              name: r.name || "",
+              description: r.description || "",
+              isMandatory: r.isMandatory ?? true,
+              acceptsMultiple: r.acceptsMultiple ?? false,
+              fileTypes:
+                Array.isArray(r.fileTypes) && r.fileTypes.length > 0
+                  ? r.fileTypes
+                  : [((r.fileType || "pdf") as "image" | "pdf")],
+            })) || [];
+
+          const mappedRequirementNameOptions = Array.from(
+            new Set(
+              mappedRequirements
+                .map((requirement) => requirement.name.trim())
+                .filter(Boolean),
+            ),
+          );
+
           const mappedData = {
             title: result.job.title || "",
             description: result.job.description || "",
@@ -266,20 +470,10 @@ export function JobForm({ type, slug }: JobFormProps) {
                 description: q.description || "",
                 weight: Number(q.weight || 0),
               })) || [],
-            postingRequirements:
-              result.job.postingRequirements?.map((r: FetchedRequirement) => ({
-                localId: r.id || crypto.randomUUID(),
-                name: r.name || "",
-                description: r.description || "",
-                isMandatory: r.isMandatory ?? true,
-                acceptsMultiple: r.acceptsMultiple ?? false,
-                fileTypes:
-                  Array.isArray(r.fileTypes) && r.fileTypes.length > 0
-                    ? r.fileTypes
-                    : [((r.fileType || "pdf") as "image" | "pdf")],
-              })) || [],
-            applicationFormSchema: normalizeApplicationFormSchema(
-              result.job.applicationFormSchema,
+            postingRequirements: mappedRequirements,
+            applicationFormSchema: ensureApplicationFormSchema(
+              normalizeApplicationFormSchema(result.job.applicationFormSchema),
+              mappedRequirementNameOptions,
             ),
             status: ((result.job.status === "ACTIVE" || result.job.status === "CLOSED")
               ? result.job.status
@@ -449,6 +643,24 @@ export function JobForm({ type, slug }: JobFormProps) {
     [formData.postingRequirements],
   );
 
+  useEffect(() => {
+    setFormData((prev) => {
+      const ensuredSchema = ensureApplicationFormSchema(
+        prev.applicationFormSchema,
+        requirementNameOptions,
+      );
+
+      if (JSON.stringify(ensuredSchema) === JSON.stringify(prev.applicationFormSchema)) {
+        return prev;
+      }
+
+      return {
+        ...prev,
+        applicationFormSchema: ensuredSchema,
+      };
+    });
+  }, [requirementNameOptions]);
+
   const hasInvalidQualificationFields = useMemo(
     () =>
       formData.qualifications.some(
@@ -489,6 +701,24 @@ export function JobForm({ type, slug }: JobFormProps) {
     numericPassingScore >= 0 &&
     numericPassingScore <= 100;
 
+  const hasInvalidApplicationFormGroups = useMemo(
+    () => {
+      const validGroups = formData.applicationFormSchema
+        .map((group) => ({
+          title: String(group.title || "").trim(),
+          items: (group.items || []).filter((item) => {
+            const label = String(item.label || "").trim();
+            const fieldKey = normalizeFieldKey(String(item.fieldKey || item.label || ""));
+            return Boolean(label && fieldKey);
+          }),
+        }))
+        .filter((group) => group.title && group.items.length > 0);
+
+      return validGroups.length === 0;
+    },
+    [formData.applicationFormSchema],
+  );
+
   const isFormValid =
     formData.title.trim() !== "" &&
     formData.description.trim() !== "" &&
@@ -498,6 +728,7 @@ export function JobForm({ type, slug }: JobFormProps) {
     formData.postingRequirements.length > 0 &&
     !hasInvalidQualificationFields &&
     !hasInvalidRequirementFields &&
+    !hasInvalidApplicationFormGroups &&
     !hasInvalidAutoFillRequirementMappings &&
     isQualificationWeightValid;
 
@@ -589,6 +820,11 @@ export function JobForm({ type, slug }: JobFormProps) {
       return;
     }
 
+    if (hasInvalidApplicationFormGroups) {
+      setError("At least one valid Application Form group with items is required.");
+      return;
+    }
+
     setIsSaving(true);
     setError("");
 
@@ -638,6 +874,11 @@ export function JobForm({ type, slug }: JobFormProps) {
 
     if (hasInvalidAutoFillRequirementMappings) {
       setError("Each auto-fill enabled field must have a Source Requirement.");
+      return;
+    }
+
+    if (hasInvalidApplicationFormGroups) {
+      setError("At least one valid Application Form group with items is required.");
       return;
     }
 
@@ -939,12 +1180,21 @@ export function JobForm({ type, slug }: JobFormProps) {
             onChange={(groups) =>
               setFormData((prev) => ({
                 ...prev,
-                applicationFormSchema: groups,
+                applicationFormSchema: ensureApplicationFormSchema(
+                  groups,
+                  requirementNameOptions,
+                ),
               }))
             }
           />
         )}
       </div>
+
+      {hasInvalidApplicationFormGroups && (
+        <div className="px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium">
+          Application Form Builder must contain at least one valid group with form items.
+        </div>
+      )}
 
       <Separator />
 
@@ -996,6 +1246,7 @@ export function JobForm({ type, slug }: JobFormProps) {
                   !hasUnsavedChanges ||
                   isSaving ||
                   !isQualificationWeightValid ||
+                  hasInvalidApplicationFormGroups ||
                   hasInvalidAutoFillRequirementMappings
                 }
                 rightIcon={
@@ -1035,7 +1286,12 @@ export function JobForm({ type, slug }: JobFormProps) {
               variant="outlined"
               type="button"
               onClick={() => handleSubmitNew(null, true)}
-              disabled={!formData.title.trim() || isSaving || hasInvalidAutoFillRequirementMappings}
+              disabled={
+                !formData.title.trim() ||
+                isSaving ||
+                hasInvalidApplicationFormGroups ||
+                hasInvalidAutoFillRequirementMappings
+              }
             >
               Save as Draft
             </Button>

@@ -5,6 +5,7 @@ import {
   jobApplication, 
   aiAnalysis, 
   applicationAttachment, 
+  applicationFormResponse,
   jobRequirement,
   jobQualification,
   jobPosting
@@ -29,7 +30,6 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
         lastName: jobApplication.lastName,
         email: jobApplication.email,
         status: jobApplication.status,
-        applicantImage: jobApplication.applicantImage,
         createdAt: jobApplication.createdAt,
         analysisScore: aiAnalysis.score,
         analysisText: aiAnalysis.analysis,
@@ -83,7 +83,7 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
           rank: index + 1, // Will be re-ranked after sorting by score
           name: `${row.firstName} ${row.lastName}`,
           email: row.email,
-          image: row.applicantImage,
+          image: null,
           grade: score,
           gradeLabel,
           remarks: row.analysisText || "No AI analysis available yet",
@@ -196,23 +196,8 @@ export const getApplicationById = async (applicationId: string) => {
         lastName: jobApplication.lastName,
         email: jobApplication.email,
         phone: jobApplication.phone,
-        applicantImage: jobApplication.applicantImage,
-        willingToBeAssignedInButuan: jobApplication.willingToBeAssignedInButuan,
-        willingToStartASAP: jobApplication.willingToStartASAP,
-        whyShouldWeHireYou: jobApplication.whyShouldWeHireYou,
-        dataPrivacyConsent: jobApplication.dataPrivacyConsent,
-        resumeUrl: jobApplication.resumeUrl,
         createdAt: jobApplication.createdAt,
         updatedAt: jobApplication.updatedAt,
-        // Additional Personal Info
-        suffix: jobApplication.suffix,
-        address: jobApplication.address,
-        educationalAttainment: jobApplication.educationalAttainment,
-        courseDegree: jobApplication.courseDegree,
-        schoolGraduated: jobApplication.schoolGraduated,
-        hearAboutUs: jobApplication.hearAboutUs,
-        hearAboutUsDetails: jobApplication.hearAboutUsDetails,
-        applicationFormResponses: jobApplication.applicationFormResponses,
         // AI Analysis fields
         analysisScore: aiAnalysis.score,
         analysisText: aiAnalysis.analysis,
@@ -265,6 +250,20 @@ export const getApplicationById = async (applicationId: string) => {
       .where(eq(applicationAttachment.jobApplicationId, applicationId))
       .orderBy(applicationAttachment.createdAt);
 
+    const responseRows = await db
+      .select({
+        fieldKey: applicationFormResponse.fieldKey,
+        value: applicationFormResponse.value,
+      })
+      .from(applicationFormResponse)
+      .where(eq(applicationFormResponse.jobApplicationId, applicationId));
+
+    const responseMap = responseRows.reduce<Record<string, unknown>>((acc, row) => {
+      if (!row.fieldKey) return acc;
+      acc[row.fieldKey] = row.value;
+      return acc;
+    }, {});
+
     const application = {
       id: app.id,
       jobPostingId: app.jobPostingId,
@@ -278,20 +277,9 @@ export const getApplicationById = async (applicationId: string) => {
       name: `${app.firstName} ${app.lastName}`,
       email: app.email,
       phone: app.phone,
-      suffix: app.suffix,
-      address: app.address,
-      educationalAttainment: app.educationalAttainment,
-      courseDegree: app.courseDegree,
-      schoolGraduated: app.schoolGraduated,
-      hearAboutUs: app.hearAboutUs,
-      hearAboutUsDetails: app.hearAboutUsDetails,
-      applicationFormResponses: app.applicationFormResponses,
-      image: app.applicantImage,
-      willingToBeAssignedInButuan: app.willingToBeAssignedInButuan,
-      willingToStartASAP: app.willingToStartASAP,
-      whyShouldWeHireYou: app.whyShouldWeHireYou,
-      dataPrivacyConsent: app.dataPrivacyConsent,
-      resumeUrl: app.resumeUrl,
+      image: null,
+      applicationFormResponses:
+        Object.keys(responseMap).length > 0 ? responseMap : null,
       grade: score,
       gradeLabel,
       analysis: app.analysisText || "No AI analysis available yet",
@@ -389,6 +377,20 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
 
     const applicantDocuments: { fileName: string; text: string; fileUrl: string }[] = [];
 
+    const responseRows = await db
+      .select({
+        fieldKey: applicationFormResponse.fieldKey,
+        value: applicationFormResponse.value,
+      })
+      .from(applicationFormResponse)
+      .where(eq(applicationFormResponse.jobApplicationId, applicationId));
+
+    const dynamicFormResponses = responseRows.reduce<Record<string, unknown>>((acc, row) => {
+      if (!row.fieldKey) return acc;
+      acc[row.fieldKey] = row.value;
+      return acc;
+    }, {});
+
     // Group attachments by requirement to handle multiple files per requirement
     const attachmentsByRequirement = new Map<string, typeof attachments>();
     
@@ -453,17 +455,11 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
                 email: app.email,
                 phone: app.phone
             },
-            screeningAnswers: {
-                willingToBeAssignedInButuan: app.willingToBeAssignedInButuan,
-                willingToStartASAP: app.willingToStartASAP,
-              whyShouldWeHireYou: app.whyShouldWeHireYou,
-              dynamicFormResponses:
-                (app.applicationFormResponses as Record<string, unknown> | null) ||
-                undefined,
-            },
+          screeningAnswers: {
+            dynamicFormResponses,
+          },
             documents: applicantDocuments
         },
-        applicantPhotoUrl: app.applicantImage || undefined,
         jobRequirementPreferences: processedPreferences,
         customPromptTemplate: process.env.GEMINI_ANALYSIS_PROMPT_TEMPLATE,
     });

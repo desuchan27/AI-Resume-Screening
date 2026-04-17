@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { pathToFileURL } from "node:url";
 import { db } from "@/db/drizzle";
-import { applicationFormGroup, applicationFormItem } from "@/db/schema";
+import { applicationFormGroup, applicationFormItem, jobPosting } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
+import { ai, extractTextFromURL } from "@/lib/gemini";
 import type {
-  ApplicationFormGroup,
-  ApplicationFormItem,
+	ApplicationFormGroup,
+	ApplicationFormItem,
 } from "@/types/application-form";
 
 type PrefillMode = "first-group" | "all-groups";
@@ -15,1028 +13,838 @@ type PrefillMode = "first-group" | "all-groups";
 type DocumentKind = "pdf" | "image" | "unknown";
 
 type PrefillDocumentInput = {
-  requirementName?: string;
-  fileUrl?: string;
+	requirementName?: string;
+	fileUrl?: string;
 };
 
 type SourceMatcher = {
-  sourceKey: string;
-  labels: string[];
+	sourceKey: string;
+	labels: string[];
 };
-
-type SourceIntent =
-  | "first-name"
-  | "middle-name"
-  | "middle-initial"
-  | "last-name"
-  | "suffix"
-  | "email"
-  | "phone"
-  | "address"
-  | "educational-attainment"
-  | "course-degree"
-  | "school-graduated";
-
-type ResumeSignals = {
-  firstName?: string;
-  middleName?: string;
-  middleInitial?: string;
-  lastName?: string;
-  suffix?: string;
-  email?: string;
-  phone?: string;
-  address?: string;
-  educationalAttainment?: string;
-  courseDegree?: string;
-  schoolGraduated?: string;
-};
-
-const EDUCATIONAL_ATTAINMENT_OPTIONS = [
-  "High School Graduate",
-  "Vocational",
-  "College Level",
-  "College Graduate",
-  "Completed Master's Degree",
-  "Vocational/TVET",
-];
 
 type ParsedPersonalData = {
-  values: Record<string, string>;
-  confidence: number;
+	values: Record<string, string>;
+	confidence: number;
 };
 
 type ExtractedDocument = {
-  requirementName: string;
-  requirementKey: string;
-  fileUrl: string;
-  documentType: DocumentKind;
-  textLength: number;
-  usedGeminiFallback?: boolean;
-  parsed: ParsedPersonalData;
+	requirementName: string;
+	requirementKey: string;
+	fileUrl: string;
+	documentType: DocumentKind;
+	textLength: number;
+	usedGeminiFallback?: boolean;
+	parsed: ParsedPersonalData;
+};
+
+const CORE_KEY_ALIASES: Record<string, string[]> = {
+	first_name: ["first_name", "firstname", "first name", "given_name", "given name"],
+	middle_initial: ["middle_initial", "middle_name", "middle name", "middlename", "m.i.", "m i", "mi"],
+	last_name: ["last_name", "lastname", "last name", "surname", "family_name", "family name"],
+	email: ["email", "e-mail", "email_address", "email address"],
+	phone: ["phone", "phone_number", "phone number", "mobile", "mobile_number", "mobile number", "contact", "contact_number", "contact number"],
+};
+
+const CONTACT_CANONICAL_MAP: Record<string, "email" | "phone"> = {
+	email: "email",
+	e_mail: "email",
+	email_address: "email",
+	phone: "phone",
+	phone_number: "phone",
+	mobile: "phone",
+	mobile_number: "phone",
+	contact: "phone",
+	contact_number: "phone",
 };
 
 function normalizeText(value: string): string {
-  return value.trim().toLowerCase();
+	return value.trim().toLowerCase();
 }
 
 function normalizeFieldKey(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_\s-]/g, "")
-    .replace(/[\s-]+/g, "_");
+	return value
+		.trim()
+		.toLowerCase()
+		.replace(/[^a-z0-9_\s-]/g, "")
+		.replace(/[\s-]+/g, "_");
 }
 
 function normalizeRequirementKey(value: string): string {
-  return normalizeFieldKey(value || "");
+	return normalizeFieldKey(value || "");
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function compactLookupKey(value: string): string {
+	return normalizeFieldKey(value).replace(/[^a-z0-9]/g, "");
 }
 
-function compactSpacedCaps(value: string): string {
-  return value.replace(/\b(?:[A-Z]\s){2,}[A-Z]\b/g, (match) =>
-    match.replace(/\s+/g, ""),
-  );
+function canonicalizeContactFieldKey(value: string): string {
+	const normalized = normalizeFieldKey(value);
+	return CONTACT_CANONICAL_MAP[normalized] || normalized;
+}
+
+function keyMatchesSource(candidate: string, source: string): boolean {
+	const candidateKey = normalizeFieldKey(candidate);
+	const sourceKey = normalizeFieldKey(source);
+
+	if (!candidateKey || !sourceKey) return false;
+	if (candidateKey === sourceKey) return true;
+	if (candidateKey.includes(sourceKey) || sourceKey.includes(candidateKey)) return true;
+
+	const compactCandidate = compactLookupKey(candidateKey);
+	const compactSource = compactLookupKey(sourceKey);
+
+	if (!compactCandidate || !compactSource) return false;
+	return (
+		compactCandidate === compactSource ||
+		compactCandidate.includes(compactSource) ||
+		compactSource.includes(compactCandidate)
+	);
 }
 
 function cleanExtractedValue(value?: string): string | undefined {
-  if (!value) return undefined;
+	if (!value) return undefined;
 
-  const cleaned = compactSpacedCaps(value)
-    .replace(/\s+/g, " ")
-    .replace(/^PROFILE\s*[:\-]?\s*/i, "")
-    .replace(/^[\-:;,.|\s]+/, "")
-    .trim();
+	const cleaned = value
+		.replace(/\s+/g, " ")
+		.replace(/^PROFILE\s*[:\-]?\s*/i, "")
+		.replace(/^[\-:;,.|\s]+/, "")
+		.trim();
 
-  return cleaned || undefined;
+	return cleaned || undefined;
+}
+
+function detectDocumentKind(fileUrl: string): DocumentKind {
+	const lowered = fileUrl.toLowerCase();
+	if (/\.pdf($|\?)/.test(lowered)) return "pdf";
+	if (/\.(png|jpe?g|webp|gif|bmp|tiff?)($|\?)/.test(lowered)) return "image";
+	return "unknown";
 }
 
 function findBestOptionMatch(value: string, options: string[] = []): string | undefined {
-  if (!value || options.length === 0) return undefined;
+	if (!value || options.length === 0) return undefined;
 
-  const normalizedValue = normalizeText(value);
-  return options.find((option) => {
-    const normalizedOption = normalizeText(option);
-    return (
-      normalizedValue === normalizedOption ||
-      normalizedValue.includes(normalizedOption) ||
-      normalizedOption.includes(normalizedValue)
-    );
-  });
+	const normalizedValue = normalizeText(value);
+	return options.find((option) => {
+		const normalizedOption = normalizeText(option);
+		return (
+			normalizedValue === normalizedOption ||
+			normalizedValue.includes(normalizedOption) ||
+			normalizedOption.includes(normalizedValue)
+		);
+	});
 }
 
-function detectDocumentKind(contentType: string, fileUrl: string): DocumentKind {
-  const loweredContentType = contentType.toLowerCase();
-  const loweredUrl = fileUrl.toLowerCase();
+function extractJsonObject(text: string): string | null {
+	const cleaned = (text || "").trim();
+	if (!cleaned) return null;
 
-  if (loweredContentType.includes("pdf") || loweredUrl.includes(".pdf")) {
-    return "pdf";
-  }
+	if (cleaned.startsWith("```")) {
+		const noFences = cleaned
+			.replace(/```json\n?/gi, "")
+			.replace(/```\n?/g, "")
+			.trim();
+		if (noFences.startsWith("{")) return noFences;
+	}
 
-  if (
-    loweredContentType.includes("image/") ||
-    /\.(png|jpe?g|webp|gif|bmp|tiff?)($|\?)/i.test(loweredUrl)
-  ) {
-    return "image";
-  }
+	const start = cleaned.indexOf("{");
+	const end = cleaned.lastIndexOf("}");
+	if (start >= 0 && end > start) {
+		return cleaned.slice(start, end + 1);
+	}
 
-  return "unknown";
+	return null;
 }
 
-async function extractTextWithPdfJs(buffer: Buffer): Promise<string> {
-  const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
-
-  const workerCandidates = [
-    path.join(process.cwd(), "node_modules", "pdfjs-dist", "legacy", "build", "pdf.worker.mjs"),
-    path.join(process.cwd(), "node_modules", "pdfjs-dist", "legacy", "build", "pdf.worker.min.mjs"),
-  ];
-
-  const workerPath = workerCandidates.find((candidate) => existsSync(candidate));
-  if (workerPath) {
-    const workerUrl = workerPath.startsWith("file:")
-      ? workerPath
-      : pathToFileURL(workerPath).toString();
-    pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-  }
-
-  const loadingTask = pdfjs.getDocument({
-    data: new Uint8Array(buffer),
-    useWorkerFetch: false,
-    isEvalSupported: false,
-    disableFontFace: true,
-  });
-
-  const pdfDocument = await loadingTask.promise;
-
-  try {
-    const pagesText: string[] = [];
-
-    for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber++) {
-      const page = await pdfDocument.getPage(pageNumber);
-      const textContent = await page.getTextContent();
-
-      const textItems = textContent.items
-        .map((item) => {
-          if (!("str" in item)) return null;
-
-          const str = String(item.str || "")
-            .replace(/\s+/g, " ")
-            .trim();
-          if (!str) return null;
-
-          const transform =
-            "transform" in item && Array.isArray(item.transform) ? item.transform : undefined;
-          const x = typeof transform?.[4] === "number" ? transform[4] : 0;
-          const y = typeof transform?.[5] === "number" ? transform[5] : 0;
-
-          return { str, x, y };
-        })
-        .filter((item): item is { str: string; x: number; y: number } => Boolean(item));
-
-      const groupedLines: Array<{ y: number; items: Array<{ str: string; x: number }> }> = [];
-
-      for (const item of textItems) {
-        let line = groupedLines.find((group) => Math.abs(group.y - item.y) <= 2.5);
-        if (!line) {
-          line = { y: item.y, items: [] };
-          groupedLines.push(line);
-        }
-
-        line.items.push({ str: item.str, x: item.x });
-      }
-
-      const pageText = groupedLines
-        .sort((a, b) => b.y - a.y)
-        .map((line) =>
-          line.items
-            .sort((a, b) => a.x - b.x)
-            .map((entry) => entry.str)
-            .join(" ")
-            .replace(/\s+/g, " ")
-            .trim(),
-        )
-        .filter(Boolean)
-        .join("\n");
-
-      if (pageText.trim()) {
-        pagesText.push(pageText);
-      }
-
-      page.cleanup();
-    }
-
-    return pagesText.join("\n").trim();
-  } finally {
-    await pdfDocument.destroy();
-  }
+function toRecord(value: unknown): Record<string, unknown> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+	return value as Record<string, unknown>;
 }
 
-async function extractTextFromPdfUrl(fileUrl: string): Promise<string> {
-  const response = await fetch(fileUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch file: ${response.status} ${response.statusText}`);
-  }
-
-  const contentType = response.headers.get("content-type") || "";
-  const looksLikePdf = contentType.includes("pdf") || fileUrl.toLowerCase().includes(".pdf");
-
-  if (!looksLikePdf) {
-    throw new Error("Unsupported file type. Only PDF is supported for prefill extraction.");
-  }
-
-  const buffer = Buffer.from(await response.arrayBuffer());
-
-  return extractTextWithPdfJs(buffer);
+function toValueString(value: unknown): string | undefined {
+	if (typeof value === "string") return cleanExtractedValue(value);
+	if (typeof value === "number") return Number.isFinite(value) ? String(value) : undefined;
+	if (typeof value === "boolean") return value ? "Yes" : "No";
+	if (Array.isArray(value)) {
+		const joined = value
+			.map((entry) => (typeof entry === "string" ? entry : String(entry || "")))
+			.map((entry) => entry.trim())
+			.filter(Boolean)
+			.join(", ");
+		return cleanExtractedValue(joined);
+	}
+	return undefined;
 }
 
-async function extractTextFromImageUrl(fileUrl: string): Promise<string> {
-  try {
-    const { extractTextFromURL } = await import("@/lib/gemini");
-    return await extractTextFromURL(fileUrl);
-  } catch (error) {
-    console.error("Gemini image extraction failed:", error);
-    return "";
-  }
+function getBestMatchedValue(values: Record<string, string>, sourceKey: string): string | undefined {
+	const direct = values[normalizeFieldKey(sourceKey)];
+	if (direct) return direct;
+
+	for (const [key, value] of Object.entries(values)) {
+		if (!value) continue;
+		if (keyMatchesSource(key, sourceKey)) return value;
+	}
+
+	return undefined;
 }
 
-async function extractTextFromDocumentUrl(
-  fileUrl: string,
-): Promise<{ text: string; documentType: DocumentKind }> {
-  const response = await fetch(fileUrl);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch file: ${response.status} ${response.statusText}`);
-  }
+function parseEmailFromText(fullText: string): string | undefined {
+	const strict = fullText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
+	if (strict) return cleanExtractedValue(strict);
 
-  const contentType = response.headers.get("content-type") || "";
-  const documentType = detectDocumentKind(contentType, fileUrl);
+	const spaced = fullText.match(/[A-Z0-9._%+-]+\s*@\s*[A-Z0-9.-]+\s*\.\s*[A-Z]{2,}/i)?.[0];
+	if (!spaced) return undefined;
 
-  if (documentType === "image") {
-    return {
-      text: await extractTextFromImageUrl(fileUrl),
-      documentType,
-    };
-  }
+	const normalized = spaced.replace(/\s+/g, "");
+	return cleanExtractedValue(normalized);
+}
 
-  if (documentType === "pdf") {
-    const buffer = Buffer.from(await response.arrayBuffer());
-    return {
-      text: await extractTextWithPdfJs(buffer),
-      documentType,
-    };
-  }
+function parsePhoneFromText(fullText: string): string | undefined {
+	const candidates = Array.from(
+		fullText.matchAll(/(?:\+?\d{1,3}[\s-]?)?(?:\(?\d{2,4}\)?[\s-]?)?\d{3,4}[\s-]?\d{3,4}(?:[\s-]?\d{2,4})?/g),
+	)
+		.map((match) => match[0].trim())
+		.filter(Boolean)
+		.map((candidate) => ({
+			candidate,
+			digits: candidate.replace(/\D/g, ""),
+		}))
+		.filter(({ digits }) => digits.length >= 10 && digits.length <= 15);
 
-  try {
-    const fallbackPdfText = await extractTextFromPdfUrl(fileUrl);
-    if (fallbackPdfText) {
-      return {
-        text: fallbackPdfText,
-        documentType: "unknown",
-      };
-    }
-  } catch {
-    // Ignore and continue to image fallback.
-  }
+	if (candidates.length === 0) return undefined;
 
-  const fallbackImageText = await extractTextFromImageUrl(fileUrl);
-  return {
-    text: fallbackImageText,
-    documentType: "unknown",
-  };
+	const preferred = candidates.find(({ digits }) =>
+		digits.startsWith("09") || digits.startsWith("639"),
+	);
+
+	const selected = preferred || candidates.sort((a, b) => b.digits.length - a.digits.length)[0];
+	return cleanExtractedValue(selected.candidate);
+}
+
+function looksLikeNameLine(line: string): boolean {
+	if (!line) return false;
+	if (line.length < 4 || line.length > 80) return false;
+	if (/@/.test(line)) return false;
+	if (/\d{2,}/.test(line)) return false;
+	if (/\b(resume|curriculum vitae|profile|objective|summary|experience|education|skills)\b/i.test(line)) {
+		return false;
+	}
+
+	const tokens = line
+		.replace(/[^A-Za-z.'\-\s]/g, "")
+		.split(/\s+/)
+		.filter(Boolean);
+
+	if (tokens.length < 2 || tokens.length > 5) return false;
+	return tokens.every((token) => /^[A-Za-z][A-Za-z.'\-]*$/.test(token));
+}
+
+function inferNamePartsFromLines(lines: string[]): {
+	firstName?: string;
+	middleInitial?: string;
+	lastName?: string;
+} {
+	const candidate = lines.slice(0, 18).find((line) => looksLikeNameLine(line));
+	if (!candidate) return {};
+
+	const tokens = candidate
+		.replace(/[^A-Za-z.'\-\s]/g, "")
+		.split(/\s+/)
+		.filter(Boolean);
+
+	if (tokens.length < 2) return {};
+
+	const firstName = cleanExtractedValue(tokens[0]);
+	const lastName = cleanExtractedValue(tokens[tokens.length - 1]);
+	const middleToken = tokens.length > 2 ? cleanExtractedValue(tokens.slice(1, -1).join(" ")) : undefined;
+	const middleInitial = middleToken ? middleToken.charAt(0).toUpperCase() : undefined;
+
+	return { firstName, middleInitial, lastName };
+}
+
+function inferCoreFieldsFromText(text: string): Record<string, string> {
+	const inferred: Record<string, string> = {};
+	const lines = text
+		.replace(/\r/g, "")
+		.split("\n")
+		.map((line) => cleanExtractedValue(line))
+		.filter((line): line is string => Boolean(line));
+
+	const fullText = lines.join("\n");
+
+	const email = parseEmailFromText(fullText);
+	if (email) inferred.email = email;
+
+	const phone = parsePhoneFromText(fullText);
+	if (phone) inferred.phone = phone;
+
+	const names = inferNamePartsFromLines(lines);
+	if (names.firstName) inferred.first_name = names.firstName;
+	if (names.middleInitial) inferred.middle_initial = names.middleInitial;
+	if (names.lastName) inferred.last_name = names.lastName;
+
+	return inferred;
+}
+
+async function extractValuesWithGemini(
+	text: string,
+	sourceMatchers: SourceMatcher[],
+): Promise<Record<string, string>> {
+	if (!text.trim() || sourceMatchers.length === 0) return {};
+
+	const coreKeys = ["first_name", "middle_initial", "last_name", "email", "phone"];
+	const allowedKeys = Array.from(
+		new Set([
+			...sourceMatchers.map((matcher) => normalizeFieldKey(matcher.sourceKey)),
+			...coreKeys,
+		]),
+	);
+	const matcherGuide = sourceMatchers
+		.map((matcher) => `- ${normalizeFieldKey(matcher.sourceKey)}: ${matcher.labels.join(", ")}`)
+		.join("\n");
+	const coreGuide = coreKeys
+		.map((key) => `- ${key}: ${(CORE_KEY_ALIASES[key] || [key]).join(", ")}`)
+		.join("\n");
+
+	const prompt = [
+		"You map resume/OCR text to application form fields.",
+		"Return only valid JSON with this exact shape:",
+		'{"values": {"field_key": "value"}}',
+		"Rules:",
+		"- Use only keys listed below.",
+		"- Omit keys you cannot confidently determine.",
+		"- Infer first_name/middle_initial/last_name from full name when possible.",
+		"- Always attempt canonical contact keys: email and phone.",
+		"- Do not include explanations or markdown.",
+		"Canonical core keys and aliases:",
+		coreGuide,
+		"Allowed keys and label hints:",
+		matcherGuide,
+		"Source text:",
+		text.slice(0, 18000),
+	].join("\n\n");
+
+	try {
+		const response = await ai.models.generateContent({
+			model: "gemini-2.5-flash",
+			contents: prompt,
+		});
+
+		const jsonText = extractJsonObject(response.text || "");
+		if (!jsonText) return {};
+
+		const parsed = JSON.parse(jsonText) as unknown;
+		const maybeValues = toRecord(parsed);
+		const valuesRecord =
+			"values" in maybeValues ? toRecord(maybeValues.values) : maybeValues;
+
+		const mapped: Record<string, string> = {};
+		for (const [rawKey, rawValue] of Object.entries(valuesRecord)) {
+			const normalizedKey = canonicalizeContactFieldKey(rawKey);
+			if (!normalizedKey) continue;
+
+			const matchedSource = allowedKeys.find((sourceKey) =>
+				keyMatchesSource(normalizedKey, sourceKey),
+			);
+			if (!matchedSource) continue;
+
+			const normalizedValue = toValueString(rawValue);
+			if (!normalizedValue) continue;
+
+			if (!mapped[matchedSource]) {
+				mapped[matchedSource] = normalizedValue;
+			}
+		}
+
+		return mapped;
+	} catch (error) {
+		console.error("Gemini structured extraction failed:", error);
+		return {};
+	}
+}
+
+function ensureCanonicalCoreValues(values: Record<string, string>, fullText: string): Record<string, string> {
+	const next = { ...values };
+
+	const pick = (...aliases: string[]) => {
+		for (const alias of aliases) {
+			const resolved = getBestMatchedValue(next, alias);
+			if (resolved) return resolved;
+		}
+		return "";
+	};
+
+	next.first_name = next.first_name || pick("first_name", "firstname", "given_name");
+	next.middle_initial = next.middle_initial || pick("middle_initial", "middle_name", "middlename");
+	next.last_name = next.last_name || pick("last_name", "lastname", "surname", "family_name");
+	next.email = next.email || pick("email", "email_address");
+	next.phone = next.phone || pick("phone", "phone_number", "mobile", "contact_number", "mobile_number");
+
+	if (!next.email) {
+		const parsedEmail = parseEmailFromText(fullText);
+		if (parsedEmail) next.email = parsedEmail;
+	}
+
+	if (!next.phone) {
+		const parsedPhone = parsePhoneFromText(fullText);
+		if (parsedPhone) next.phone = parsedPhone;
+	}
+
+	return next;
 }
 
 function buildSourceMatchersFromSchema(schema: ApplicationFormGroup[]): SourceMatcher[] {
-  const bySource = new Map<string, Set<string>>();
+	const bySource = new Map<string, Set<string>>();
 
-  for (const group of schema) {
-    for (const item of group.items || []) {
-      if (item.type === "consent" || item.autoFillEnabled === false) continue;
+	for (const group of schema) {
+		for (const item of group.items || []) {
+			if (item.type === "consent" || item.autoFillEnabled === false) continue;
 
-      const sourceKey = normalizeFieldKey(item.fieldKey || item.label || "");
-      if (!sourceKey) continue;
+			const sourceKey = normalizeFieldKey(item.fieldKey || item.label || "");
+			if (!sourceKey) continue;
 
-      const labels = bySource.get(sourceKey) || new Set<string>();
+			const labels = bySource.get(sourceKey) || new Set<string>();
+			const label = String(item.label || "").trim();
+			const fieldKey = String(item.fieldKey || "").trim();
 
-      const label = String(item.label || "").trim();
-      const fieldKey = String(item.fieldKey || "").trim();
+			if (label) {
+				labels.add(label);
+				labels.add(label.replace(/_/g, " "));
+			}
 
-      if (label) {
-        labels.add(label);
-        labels.add(label.replace(/_/g, " "));
-      }
+			if (fieldKey) {
+				labels.add(fieldKey);
+				labels.add(fieldKey.replace(/_/g, " "));
+			}
 
-      if (fieldKey) {
-        labels.add(fieldKey);
-        labels.add(fieldKey.replace(/_/g, " "));
-      }
+			labels.add(sourceKey.replace(/_/g, " "));
 
-      labels.add(sourceKey.replace(/_/g, " "));
-      bySource.set(sourceKey, labels);
-    }
-  }
+			const aliases = CORE_KEY_ALIASES[sourceKey] || [];
+			for (const alias of aliases) {
+				labels.add(alias);
+			}
 
-  return Array.from(bySource.entries()).map(([sourceKey, labels]) => ({
-    sourceKey,
-    labels: Array.from(labels)
-      .map((label) => label.trim())
-      .filter(Boolean),
-  }));
+			bySource.set(sourceKey, labels);
+		}
+	}
+
+	return Array.from(bySource.entries()).map(([sourceKey, labels]) => ({
+		sourceKey,
+		labels: Array.from(labels)
+			.map((label) => label.trim())
+			.filter(Boolean),
+	}));
 }
 
-function extractLabelValuePairs(fullText: string): Record<string, string> {
-  const values: Record<string, string> = {};
-  const expression = /(?:^|\n)\s*([A-Za-z][A-Za-z0-9&/().,'\-\s]{1,80})\s*[:\-]\s*([^\n]{1,200})/g;
-
-  for (const match of fullText.matchAll(expression)) {
-    const rawLabel = match[1] || "";
-    const rawValue = match[2] || "";
-
-    const key = normalizeFieldKey(rawLabel);
-    const value = cleanExtractedValue(rawValue);
-
-    if (!key || !value) continue;
-    if (!values[key]) values[key] = value;
-  }
-
-  return values;
-}
-
-function parseLabelValue(fullText: string, labels: string[]): string | undefined {
-  const cleanedLabels = labels.map((label) => label.trim()).filter(Boolean);
-  if (!cleanedLabels.length) return undefined;
-
-  const expression = new RegExp(
-    `(?:^|\\n)\\s*(?:${cleanedLabels.map((label) => escapeRegExp(label)).join("|")})\\s*[:\\-]\\s*([^\\n]+)`,
-    "i",
-  );
-
-  const match = fullText.match(expression)?.[1];
-  return cleanExtractedValue(match);
-}
-
-function parseInlineLabelValue(
-  fullText: string,
-  labels: string[],
-  stopLabels: string[] = [],
-  maxChars = 120,
-): string | undefined {
-  const cleanedLabels = labels.map((label) => label.trim()).filter(Boolean);
-  if (!cleanedLabels.length) return undefined;
-
-  const flattened = compactSpacedCaps(fullText).replace(/\s+/g, " ").trim();
-  if (!flattened) return undefined;
-
-  const labelPattern = cleanedLabels.map((label) => escapeRegExp(label)).join("|");
-  const stopPattern = stopLabels.length
-    ? `(?=\\s+(?:${stopLabels.map((label) => escapeRegExp(label)).join("|")})\\b|$)`
-    : "";
-
-  const expression = new RegExp(
-    `\\b(?:${labelPattern})\\b\\s*(?::|-)??\\s*([^\\n]{1,${maxChars}}?)${stopPattern}`,
-    "i",
-  );
-
-  const match = expression.exec(flattened)?.[1];
-  return cleanExtractedValue(match);
-}
-
-function inferMatcherIntent(matcher: SourceMatcher): SourceIntent | undefined {
-  const keyBlob = normalizeFieldKey([matcher.sourceKey, ...matcher.labels].join(" "));
-
-  const hasAny = (...needles: string[]) =>
-    needles.some((needle) => keyBlob.includes(needle));
-
-  if (hasAny("email", "e_mail")) return "email";
-  if (hasAny("phone", "mobile", "contact")) return "phone";
-  if (hasAny("last_name", "lastname", "surname", "family_name")) return "last-name";
-  if (hasAny("first_name", "firstname", "given_name")) return "first-name";
-  if (hasAny("middle_initial", "middleinitial")) return "middle-initial";
-  if (hasAny("middle_name", "middlename")) return "middle-name";
-  if (hasAny("suffix")) return "suffix";
-  if (hasAny("address", "location", "residence", "home_address")) return "address";
-  if (hasAny("educational_attainment", "highest_educational_attainment", "education_level", "attainment")) {
-    return "educational-attainment";
-  }
-  if (hasAny("course_degree", "coursedegree", "course", "degree", "major", "program")) {
-    return "course-degree";
-  }
-  if (hasAny("school", "alma_mater", "university", "college", "institute")) {
-    return "school-graduated";
-  }
-
-  return undefined;
-}
-
-function deriveResumeSignals(lines: string[], fullText: string): ResumeSignals {
-  const emailMatch = fullText.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  const phoneMatch = fullText.match(/(\+?63\s?\d{3}\s?\d{3}\s?\d{4}|09\d{9}|\(?\d{3,4}\)?[-\s]?\d{3}[-\s]?\d{4})/);
-  const suffixMatch = fullText.match(/\b(jr\.?|sr\.?|ii|iii|iv)\b/i);
-
-  const isLikelyNoise = (line: string) =>
-    /^(profile|summary|objective|about me|experience|skills|references)\b/i.test(line);
-
-  const candidateNameLine = lines.find((line) => {
-    if (line.length < 3 || line.length > 80) return false;
-    if (/@|\d{4,}/.test(line)) return false;
-    if (isLikelyNoise(line)) return false;
-    return /^[A-Za-z.,'\-\s]+$/.test(line);
-  });
-
-  const headingNameLine = lines.slice(0, 14).find((line) => {
-    if (line.length < 5 || line.length > 80) return false;
-    if (/@|\d/.test(line)) return false;
-    if (isLikelyNoise(line)) return false;
-
-    const words = line.split(/\s+/).filter(Boolean);
-    if (words.length < 2 || words.length > 4) return false;
-
-    return words.every((word) => /^[A-Z][A-Z'\-.]*$/i.test(word));
-  });
-
-  let firstName: string | undefined;
-  let middleName: string | undefined;
-  let lastName: string | undefined;
-
-  if (candidateNameLine) {
-    if (candidateNameLine.includes(",")) {
-      const [rawLastName, rawNameRemainder] = candidateNameLine.split(",", 2);
-      const remainderTokens = (rawNameRemainder || "")
-        .replace(/[^A-Za-z.'\-\s]/g, "")
-        .split(/\s+/)
-        .filter(Boolean);
-
-      lastName = cleanExtractedValue(rawLastName.replace(/[^A-Za-z.'\-\s]/g, ""));
-      if (remainderTokens.length >= 1) {
-        firstName = cleanExtractedValue(remainderTokens[0]);
-      }
-      if (remainderTokens.length > 1) {
-        middleName = cleanExtractedValue(remainderTokens.slice(1).join(" "));
-      }
-    } else {
-      const tokens = candidateNameLine
-        .replace(/[^A-Za-z.,'\-\s]/g, "")
-        .split(/\s+/)
-        .filter(Boolean);
-
-      if (tokens.length >= 2) {
-        firstName = cleanExtractedValue(tokens[0]);
-        lastName = cleanExtractedValue(tokens[tokens.length - 1].replace(/,$/, ""));
-        if (tokens.length > 2) {
-          middleName = cleanExtractedValue(tokens.slice(1, -1).join(" "));
-        }
-      }
-    }
-  }
-
-  if ((!firstName || !lastName) && headingNameLine) {
-    const tokens = headingNameLine
-      .replace(/[^A-Za-z.,'\-\s]/g, "")
-      .split(/\s+/)
-      .filter(Boolean);
-
-    if (tokens.length >= 2) {
-      firstName = firstName || cleanExtractedValue(tokens[0]);
-      lastName = lastName || cleanExtractedValue(tokens[tokens.length - 1].replace(/,$/, ""));
-
-      if (!middleName && tokens.length > 2) {
-        middleName = cleanExtractedValue(tokens.slice(1, -1).join(" "));
-      }
-    }
-  }
-
-  const addressFromLine = lines.find((line) => {
-    if (/@/.test(line)) return false;
-    if (/(\+?63\s?\d{3}\s?\d{3}\s?\d{4}|09\d{9})/.test(line)) return false;
-
-    return /(city|province|street|st\.?|avenue|ave\.?|road|rd\.?|barangay|brgy|purok|block|lot)/i.test(
-      line,
-    );
-  });
-
-  const educationLine = lines.find((line) =>
-    /(high school graduate|vocational|college level|college graduate|master|tvet)/i.test(line),
-  );
-
-  const degreeLine = lines.find(
-    (line) =>
-      /(bachelor|bs\b|ba\b|master|phd|degree|course|major|program)/i.test(line) &&
-      !isLikelyNoise(line) &&
-      line.length <= 100,
-  );
-
-  const schoolLine = lines.find(
-    (line) =>
-      /(university|college|institute|school)/i.test(line) &&
-      !isLikelyNoise(line) &&
-      line.length <= 110,
-  );
-
-  const inferredAttainment =
-    findBestOptionMatch(educationLine || "", EDUCATIONAL_ATTAINMENT_OPTIONS) ||
-    cleanExtractedValue(educationLine) ||
-    (/(bachelor|bs\b|ba\b|college diploma|college)/i.test(`${degreeLine || ""} ${fullText}`)
-      ? "College Graduate"
-      : undefined);
-
-  const normalizedMiddleName = cleanExtractedValue(middleName);
-
-  return {
-    firstName: cleanExtractedValue(firstName),
-    middleName: normalizedMiddleName,
-    middleInitial: normalizedMiddleName
-      ? normalizedMiddleName.charAt(0).toUpperCase()
-      : undefined,
-    lastName: cleanExtractedValue(lastName),
-    suffix: cleanExtractedValue(suffixMatch?.[0]),
-    email: cleanExtractedValue(emailMatch?.[0]),
-    phone: cleanExtractedValue(phoneMatch?.[0]),
-    address: cleanExtractedValue(addressFromLine),
-    educationalAttainment: inferredAttainment,
-    courseDegree: cleanExtractedValue(degreeLine),
-    schoolGraduated: cleanExtractedValue(schoolLine),
-  };
-}
-
-function getSignalValueByIntent(signals: ResumeSignals, intent: SourceIntent): string | undefined {
-  switch (intent) {
-    case "first-name":
-      return signals.firstName;
-    case "middle-name":
-      return signals.middleName;
-    case "middle-initial":
-      return signals.middleInitial;
-    case "last-name":
-      return signals.lastName;
-    case "suffix":
-      return signals.suffix;
-    case "email":
-      return signals.email;
-    case "phone":
-      return signals.phone;
-    case "address":
-      return signals.address;
-    case "educational-attainment":
-      return signals.educationalAttainment;
-    case "course-degree":
-      return signals.courseDegree;
-    case "school-graduated":
-      return signals.schoolGraduated;
-    default:
-      return undefined;
-  }
-}
-
-function parsePersonalDataFromTextWithMatchers(
-  text: string,
-  sourceMatchers: SourceMatcher[],
-): ParsedPersonalData {
-  const cleaned = compactSpacedCaps(text.replace(/\r/g, ""));
-  const lines = cleaned
-    .split("\n")
-    .map((line) => cleanExtractedValue(line))
-    .filter((line): line is string => Boolean(line));
-
-  const fullText = lines.join("\n");
-  const extractedLabelPairs = extractLabelValuePairs(fullText);
-  const values: Record<string, string> = {};
-  const resumeSignals = deriveResumeSignals(lines, fullText);
-
-  const allLabels = Array.from(
-    new Set(
-      sourceMatchers
-        .flatMap((matcher) => matcher.labels)
-        .map((label) => normalizeText(label)),
-    ),
-  );
-
-  let matchedSourceCount = 0;
-
-  for (const matcher of sourceMatchers) {
-    const sourceKey = normalizeFieldKey(matcher.sourceKey);
-    if (!sourceKey) continue;
-
-    if (values[sourceKey]) {
-      matchedSourceCount += 1;
-      continue;
-    }
-
-    const ownLabels = new Set(matcher.labels.map((label) => normalizeText(label)));
-    const stopLabels = allLabels.filter((label) => !ownLabels.has(label));
-
-    const fromLabelLine = parseLabelValue(fullText, matcher.labels);
-    const fromInline = parseInlineLabelValue(fullText, matcher.labels, stopLabels, 140);
-
-    const fromExistingMap = Object.entries(extractedLabelPairs).find(([key]) =>
-      key === sourceKey || key.includes(sourceKey) || sourceKey.includes(key),
-    )?.[1];
-
-    const intent = inferMatcherIntent(matcher);
-    const fromSignal = intent ? getSignalValueByIntent(resumeSignals, intent) : undefined;
-
-    const value = cleanExtractedValue(fromLabelLine || fromInline || fromExistingMap || fromSignal);
-    if (!value) continue;
-
-    values[sourceKey] = value;
-    matchedSourceCount += 1;
-  }
-
-  const confidence = sourceMatchers.length > 0
-    ? Number((matchedSourceCount / sourceMatchers.length).toFixed(2))
-    : Object.keys(values).length > 0
-      ? 0.5
-      : 0;
-
-  return {
-    values,
-    confidence,
-  };
-}
-
-function countPopulatedFields(data: ParsedPersonalData): number {
-  return Object.keys(data.values).length;
-}
-
-function shouldUseGeminiFallback(data: ParsedPersonalData, documentType: DocumentKind): boolean {
-  if (documentType !== "unknown") return false;
-
-  const populated = countPopulatedFields(data);
-  return populated <= 1;
-}
-
-function mergeParsedPersonalData(
-  primary: ParsedPersonalData,
-  secondary: ParsedPersonalData,
-): ParsedPersonalData {
-  const mergedValues: Record<string, string> = { ...primary.values };
-
-  for (const [key, value] of Object.entries(secondary.values)) {
-    if (!mergedValues[key] && value) {
-      mergedValues[key] = value;
-    }
-  }
-
-  const primaryCount = Object.keys(primary.values).length;
-  const secondaryCount = Object.keys(secondary.values).length;
-  const maxCount = Math.max(primaryCount, secondaryCount, 1);
-  const confidence = Number((Object.keys(mergedValues).length / maxCount).toFixed(2));
-
-  return {
-    values: mergedValues,
-    confidence,
-  };
-}
-
-function getValueBySourceKey(data: ParsedPersonalData, sourceKey: string): string | undefined {
-  const normalized = normalizeFieldKey(sourceKey);
-  if (!normalized) return undefined;
-
-  const direct = data.values[normalized];
-  if (direct) return direct;
-
-  return Object.entries(data.values).find(([key]) =>
-    key === normalized || key.includes(normalized) || normalized.includes(key),
-  )?.[1];
+function countPopulatedFields(values: Record<string, string>, sourceMatchers: SourceMatcher[]): number {
+	let matched = 0;
+	for (const matcher of sourceMatchers) {
+		if (getBestMatchedValue(values, matcher.sourceKey)) {
+			matched += 1;
+		}
+	}
+	return matched;
 }
 
 function formatPrefillValueByItemType(
-  item: ApplicationFormItem,
-  rawValue: string,
+	item: ApplicationFormItem,
+	rawValue: string,
 ): string | string[] | undefined {
-  if (item.type === "text" || item.type === "textarea") {
-    return rawValue;
-  }
+	if (item.type === "text" || item.type === "textarea") {
+		return rawValue;
+	}
 
-  if (item.type === "radio") {
-    return findBestOptionMatch(rawValue, item.options || []);
-  }
+	if (item.type === "radio") {
+		return findBestOptionMatch(rawValue, item.options || []);
+	}
 
-  if (item.type === "multiCheckbox") {
-    const matched = findBestOptionMatch(rawValue, item.options || []);
-    return matched ? [matched] : undefined;
-  }
+	if (item.type === "multiCheckbox") {
+		const parts = rawValue
+			.split(/[,;/]/)
+			.map((part) => part.trim())
+			.filter(Boolean);
 
-  return undefined;
+		const matched = Array.from(
+			new Set(
+				parts
+					.map((part) => findBestOptionMatch(part, item.options || []))
+					.filter((part): part is string => Boolean(part)),
+			),
+		);
+
+		return matched.length > 0 ? matched : undefined;
+	}
+
+	return undefined;
 }
 
 function mergeExtractedDocuments(extractedDocuments: ExtractedDocument[]): ParsedPersonalData {
-  const merged: ParsedPersonalData = { values: {}, confidence: 0 };
+	const merged: ParsedPersonalData = { values: {}, confidence: 0 };
 
-  for (const document of extractedDocuments) {
-    merged.values = {
-      ...document.parsed.values,
-      ...merged.values,
-    };
-  }
+	for (const document of extractedDocuments) {
+		merged.values = {
+			...document.parsed.values,
+			...merged.values,
+		};
+	}
 
-  const confidences = extractedDocuments
-    .map((document) => document.parsed.confidence)
-    .filter((value) => Number.isFinite(value));
+	const confidences = extractedDocuments
+		.map((document) => document.parsed.confidence)
+		.filter((value) => Number.isFinite(value));
 
-  merged.confidence = confidences.length
-    ? Number((confidences.reduce((sum, value) => sum + value, 0) / confidences.length).toFixed(2))
-    : 0;
+	merged.confidence = confidences.length
+		? Number((confidences.reduce((sum, value) => sum + value, 0) / confidences.length).toFixed(2))
+		: 0;
 
-  return merged;
+	return merged;
+}
+
+function extractBasicDetails(values: Record<string, string>) {
+	const pick = (...aliases: string[]) => {
+		for (const alias of aliases) {
+			const resolved = getBestMatchedValue(values, alias);
+			if (resolved) return resolved;
+		}
+		return "";
+	};
+
+	return {
+		firstName: pick("first_name", "firstname", "given_name"),
+		middleInitial: pick("middle_initial", "middle_name", "middlename"),
+		lastName: pick("last_name", "lastname", "surname", "family_name"),
+		email: pick("email", "email_address"),
+		phone: pick("phone", "mobile", "contact_number", "mobile_number"),
+	};
 }
 
 function resolveItemPrefillValue(
-  item: ApplicationFormItem,
-  extractedDocuments: ExtractedDocument[],
+	item: ApplicationFormItem,
+	extractedDocuments: ExtractedDocument[],
 ): string | string[] | undefined {
-  if (item.type === "consent") return undefined;
+	if (item.type === "consent") return undefined;
+	if (item.autoFillEnabled === false) return undefined;
+	if (extractedDocuments.length === 0) return undefined;
 
-  if (item.autoFillEnabled === false) return undefined;
+	const sourceKey = canonicalizeContactFieldKey(item.fieldKey || item.label || "");
+	if (!sourceKey) return undefined;
 
-  if (extractedDocuments.length === 0) return undefined;
+	const selectedRequirementKey = normalizeRequirementKey(item.autoFillRequirementName || "");
+	const prioritizedDocuments = selectedRequirementKey
+		? extractedDocuments.filter(
+				(document) => document.requirementKey === selectedRequirementKey,
+			)
+		: extractedDocuments;
 
-  const sourceKey = normalizeFieldKey(item.fieldKey || item.label || "");
-  if (!sourceKey) return undefined;
+	const candidateDocuments = prioritizedDocuments.length > 0
+		? prioritizedDocuments
+		: extractedDocuments;
 
-  const selectedRequirementKey = normalizeRequirementKey(item.autoFillRequirementName || "");
-  if (!selectedRequirementKey) return undefined;
+	for (const document of candidateDocuments) {
+		const rawValue = getBestMatchedValue(document.parsed.values, sourceKey);
+		if (!rawValue) continue;
 
-  const prioritizedDocuments = extractedDocuments.filter(
-    (document) => document.requirementKey === selectedRequirementKey,
-  );
+		const formattedValue = formatPrefillValueByItemType(item, rawValue);
+		if (formattedValue !== undefined) {
+			return formattedValue;
+		}
+	}
 
-  if (prioritizedDocuments.length === 0) return undefined;
-
-  for (const document of prioritizedDocuments) {
-    const rawValue = getValueBySourceKey(document.parsed, sourceKey);
-    if (!rawValue) continue;
-
-    const formattedValue = formatPrefillValueByItemType(item, rawValue);
-    if (formattedValue !== undefined) {
-      return formattedValue;
-    }
-  }
-
-  return undefined;
+	return undefined;
 }
 
 function buildDynamicFormPrefill(
-  schema: ApplicationFormGroup[],
-  extractedDocuments: ExtractedDocument[],
-  mode: PrefillMode,
+	schema: ApplicationFormGroup[],
+	extractedDocuments: ExtractedDocument[],
+	mode: PrefillMode,
 ): {
-  prefillValues: Record<string, string | string[]>;
-  targetedGroupIds: string[];
+	prefillValues: Record<string, string | string[]>;
+	targetedGroupIds: string[];
 } {
-  const sorted = [...schema].sort((a, b) => (a.order || 0) - (b.order || 0));
-  const targetGroups = mode === "all-groups" ? sorted : sorted.slice(0, 1);
+	const sorted = [...schema].sort((a, b) => (a.order || 0) - (b.order || 0));
+	const targetGroups = mode === "all-groups" ? sorted : sorted.slice(0, 1);
 
-  const values: Record<string, string | string[]> = {};
+	const values: Record<string, string | string[]> = {};
+	const seenCanonicalContacts = new Set<string>();
 
-  for (const group of targetGroups) {
-    for (const item of group.items || []) {
-      const value = resolveItemPrefillValue(item, extractedDocuments);
-      if (value === undefined) continue;
+	for (const group of targetGroups) {
+		for (const item of group.items || []) {
+			const value = resolveItemPrefillValue(item, extractedDocuments);
+			if (value === undefined) continue;
 
-      const fieldKey = normalizeFieldKey(item.fieldKey || item.label || "");
-      if (!fieldKey) continue;
-      values[fieldKey] = value;
-    }
-  }
+			const fieldKey = normalizeFieldKey(item.fieldKey || item.label || "");
+			if (!fieldKey) continue;
 
-  return {
-    prefillValues: values,
-    targetedGroupIds: targetGroups.map((group) => group.id),
-  };
+			const canonicalContactKey = CONTACT_CANONICAL_MAP[fieldKey];
+			if (canonicalContactKey) {
+				if (seenCanonicalContacts.has(canonicalContactKey)) {
+					continue;
+				}
+				seenCanonicalContacts.add(canonicalContactKey);
+			}
+
+			values[fieldKey] = value;
+		}
+	}
+
+	return {
+		prefillValues: values,
+		targetedGroupIds: targetGroups.map((group) => group.id),
+	};
 }
 
 function mapSchemaFromTables(
-  groups: Array<typeof applicationFormGroup.$inferSelect>,
-  items: Array<typeof applicationFormItem.$inferSelect>,
+	groups: Array<typeof applicationFormGroup.$inferSelect>,
+	items: Array<typeof applicationFormItem.$inferSelect>,
 ): ApplicationFormGroup[] {
-  const itemsByGroup = new Map<string, typeof items>();
-  for (const item of items) {
-    const current = itemsByGroup.get(item.groupId) || [];
-    current.push(item);
-    itemsByGroup.set(item.groupId, current);
-  }
+	const itemsByGroup = new Map<string, typeof items>();
+	for (const item of items) {
+		const current = itemsByGroup.get(item.groupId) || [];
+		current.push(item);
+		itemsByGroup.set(item.groupId, current);
+	}
 
-  return groups
-    .map((group, groupIndex) => {
-      const groupItems = (itemsByGroup.get(group.id) || [])
-        .sort((a, b) => (a.order || 0) - (b.order || 0))
-        .map((item) => ({
-          id: item.id,
-          label: item.label,
-          fieldKey: item.fieldKey,
-          type: item.type,
-          isMandatory: item.isMandatory,
-          description: item.description || "",
-          placeholder: item.placeholder || "",
-          options: Array.isArray(item.options) ? item.options : [],
-          allowOther: item.allowOther,
-          autoFillEnabled: item.autoFillEnabled,
-          autoFillRequirementName: item.autoFillRequirementName || "",
-        }));
+	return groups
+		.map((group, groupIndex) => {
+			const groupItems = (itemsByGroup.get(group.id) || [])
+				.sort((a, b) => (a.order || 0) - (b.order || 0))
+				.map((item) => ({
+					id: item.id,
+					label: item.label,
+					fieldKey: item.fieldKey,
+					type: item.type,
+					isMandatory: item.isMandatory,
+					description: item.description || "",
+					placeholder: item.placeholder || "",
+					options: Array.isArray(item.options) ? item.options : [],
+					allowOther: item.allowOther,
+					autoFillEnabled: item.autoFillEnabled,
+					autoFillRequirementName: item.autoFillRequirementName || "",
+				}));
 
-      if (groupItems.length === 0) return null;
+			if (groupItems.length === 0) return null;
 
-      return {
-        id: group.id,
-        title: group.title,
-        description: group.description || "",
-        pageTitle: group.pageTitle || "",
-        order: Number.isFinite(group.order) ? Number(group.order) : groupIndex,
-        items: groupItems,
-      } as ApplicationFormGroup;
-    })
-    .filter((group): group is ApplicationFormGroup => Boolean(group));
+			return {
+				id: group.id,
+				title: group.title,
+				description: group.description || "",
+				pageTitle: group.pageTitle || "",
+				order: Number.isFinite(group.order) ? Number(group.order) : groupIndex,
+				items: groupItems,
+			} as ApplicationFormGroup;
+		})
+		.filter((group): group is ApplicationFormGroup => Boolean(group));
 }
 
 function corsHeaders() {
-  return {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-  };
+	return {
+		"Access-Control-Allow-Origin": "*",
+		"Access-Control-Allow-Methods": "POST, OPTIONS",
+		"Access-Control-Allow-Headers": "Content-Type, Authorization",
+	};
 }
 
 export async function OPTIONS() {
-  return NextResponse.json({}, { headers: corsHeaders() });
+	return NextResponse.json({}, { headers: corsHeaders() });
 }
 
 export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json();
-    const {
-      fileUrl,
-      requirementName,
-      documents,
-      jobId,
-      prefillMode = "first-group",
-    } = body as {
-      fileUrl?: string;
-      requirementName?: string;
-      documents?: PrefillDocumentInput[];
-      jobId?: string;
-      prefillMode?: PrefillMode;
-    };
+	try {
+		const body = await req.json();
+		const {
+			fileUrl,
+			requirementName,
+			documents,
+			jobId,
+			prefillMode = "first-group",
+		} = body as {
+			fileUrl?: string;
+			requirementName?: string;
+			documents?: PrefillDocumentInput[];
+			jobId?: string;
+			prefillMode?: PrefillMode;
+		};
 
-    const normalizedDocuments = Array.isArray(documents)
-      ? documents
-          .map((document) => ({
-            requirementName: (document.requirementName || "").trim(),
-            fileUrl: (document.fileUrl || "").trim(),
-          }))
-          .filter((document) => Boolean(document.fileUrl))
-      : [];
+		const normalizedDocuments = Array.isArray(documents)
+			? documents
+					.map((document) => ({
+						requirementName: (document.requirementName || "").trim(),
+						fileUrl: (document.fileUrl || "").trim(),
+					}))
+					.filter((document) => Boolean(document.fileUrl))
+			: [];
 
-    if (normalizedDocuments.length === 0 && fileUrl) {
-      normalizedDocuments.push({
-        requirementName: (requirementName || "").trim(),
-        fileUrl: fileUrl.trim(),
-      });
-    }
+		if (normalizedDocuments.length === 0 && fileUrl) {
+			normalizedDocuments.push({
+				requirementName: (requirementName || "").trim(),
+				fileUrl: fileUrl.trim(),
+			});
+		}
 
-    if (normalizedDocuments.length === 0) {
-      return NextResponse.json(
-        { error: "Missing required field: fileUrl or documents[].fileUrl" },
-        { status: 400, headers: corsHeaders() },
-      );
-    }
+		if (normalizedDocuments.length === 0) {
+			return NextResponse.json(
+				{ error: "Missing required field: fileUrl or documents[].fileUrl" },
+				{ status: 400, headers: corsHeaders() },
+			);
+		}
 
-    if (!jobId || !String(jobId).trim()) {
-      return NextResponse.json(
-        { error: "Missing required field: jobId" },
-        { status: 400, headers: corsHeaders() },
-      );
-    }
+		if (!jobId || !String(jobId).trim()) {
+			return NextResponse.json(
+				{ error: "Missing required field: jobId" },
+				{ status: 400, headers: corsHeaders() },
+			);
+		}
 
-    const normalizedJobId = String(jobId).trim();
+		const normalizedJobId = String(jobId).trim();
 
-    const formGroups = await db
-      .select()
-      .from(applicationFormGroup)
-      .where(eq(applicationFormGroup.jobPostingId, normalizedJobId))
-      .orderBy(applicationFormGroup.order);
+		const [posting] = await db
+			.select({ id: jobPosting.id })
+			.from(jobPosting)
+			.where(eq(jobPosting.id, normalizedJobId))
+			.limit(1);
 
-    const formItems = formGroups.length
-      ? await db
-          .select()
-          .from(applicationFormItem)
-          .where(inArray(applicationFormItem.groupId, formGroups.map((group) => group.id)))
-          .orderBy(applicationFormItem.order)
-      : [];
+		if (!posting) {
+			return NextResponse.json(
+				{ error: "Job posting not found." },
+				{ status: 404, headers: corsHeaders() },
+			);
+		}
 
-    const schema = mapSchemaFromTables(formGroups, formItems);
+		const formGroups = await db
+			.select()
+			.from(applicationFormGroup)
+			.where(eq(applicationFormGroup.jobPostingId, normalizedJobId))
+			.orderBy(applicationFormGroup.order);
 
-    if (schema.length === 0) {
-      return NextResponse.json(
-        { error: "No normalized application form schema found for this job posting." },
-        { status: 404, headers: corsHeaders() },
-      );
-    }
+		const formItems = formGroups.length
+			? await db
+					.select()
+					.from(applicationFormItem)
+					.where(inArray(applicationFormItem.groupId, formGroups.map((group) => group.id)))
+					.orderBy(applicationFormItem.order)
+			: [];
 
-    const sourceMatchers = buildSourceMatchersFromSchema(schema);
+		const schema = mapSchemaFromTables(formGroups, formItems);
 
-    if (sourceMatchers.length === 0) {
-      return NextResponse.json(
-        { error: "No auto-fill enabled fields configured for this job posting." },
-        { status: 422, headers: corsHeaders() },
-      );
-    }
+		if (schema.length === 0) {
+			return NextResponse.json(
+				{ error: "No normalized application form schema found for this job posting." },
+				{ status: 404, headers: corsHeaders() },
+			);
+		}
 
-    const extractedDocuments = (
-      await Promise.all(
-        normalizedDocuments.map(async (document) => {
-          const extracted = await extractTextFromDocumentUrl(document.fileUrl);
-          const text = extracted.text.trim();
-          if (!text) return null;
+		const sourceMatchers = buildSourceMatchersFromSchema(schema);
 
-          const parsedByParser = parsePersonalDataFromTextWithMatchers(text, sourceMatchers);
+		if (sourceMatchers.length === 0) {
+			return NextResponse.json(
+				{ error: "No auto-fill enabled fields configured for this job posting." },
+				{ status: 422, headers: corsHeaders() },
+			);
+		}
 
-          let parsed = parsedByParser;
-          let usedGeminiFallback = false;
+		const extractedDocuments = (
+			await Promise.all(
+				normalizedDocuments.map(async (document) => {
+					const text = (await extractTextFromURL(document.fileUrl)).trim();
+					if (!text) return null;
 
-          if (shouldUseGeminiFallback(parsedByParser, extracted.documentType)) {
-            const geminiText = (await extractTextFromImageUrl(document.fileUrl)).trim();
-            if (geminiText) {
-              const parsedByGeminiText = parsePersonalDataFromTextWithMatchers(geminiText, sourceMatchers);
-              parsed = mergeParsedPersonalData(parsedByParser, parsedByGeminiText);
-              usedGeminiFallback = true;
-            }
-          }
+					const parsedByGemini = await extractValuesWithGemini(text, sourceMatchers);
+					const inferredCore = inferCoreFieldsFromText(text);
 
-          return {
-            requirementName: document.requirementName,
-            requirementKey: normalizeRequirementKey(document.requirementName),
-            fileUrl: document.fileUrl,
-            documentType: extracted.documentType,
-            textLength: text.length,
-            usedGeminiFallback,
-            parsed,
-          } as ExtractedDocument;
-        }),
-      )
-    ).filter((document): document is ExtractedDocument => Boolean(document));
+					const mergedValues: Record<string, string> = {};
+					for (const [key, value] of Object.entries(parsedByGemini)) {
+						if (!value) continue;
+						mergedValues[canonicalizeContactFieldKey(key)] = value;
+					}
+					for (const [key, value] of Object.entries(inferredCore)) {
+						const canonical = canonicalizeContactFieldKey(key);
+						if (!mergedValues[canonical] && value) {
+							mergedValues[canonical] = value;
+						}
+					}
 
-    if (extractedDocuments.length === 0) {
-      return NextResponse.json(
-        { error: "No text could be extracted from the provided document(s)." },
-        { status: 422, headers: corsHeaders() },
-      );
-    }
+					const canonicalValues = ensureCanonicalCoreValues(mergedValues, text);
 
-    const mergedExtractedData = mergeExtractedDocuments(extractedDocuments);
+					const matchedSourceCount = countPopulatedFields(canonicalValues, sourceMatchers);
+					const confidence = sourceMatchers.length > 0
+						? Number((matchedSourceCount / sourceMatchers.length).toFixed(2))
+						: Object.keys(canonicalValues).length > 0
+							? 0.5
+							: 0;
 
-    let dynamicFormValues: Record<string, string | string[]> = {};
-    let targetedGroupIds: string[] = [];
+					return {
+						requirementName: document.requirementName,
+						requirementKey: normalizeRequirementKey(document.requirementName),
+						fileUrl: document.fileUrl,
+						documentType: detectDocumentKind(document.fileUrl),
+						textLength: text.length,
+						usedGeminiFallback: true,
+						parsed: {
+							values: canonicalValues,
+							confidence,
+						},
+					} as ExtractedDocument;
+				}),
+			)
+		).filter((document): document is ExtractedDocument => Boolean(document));
 
-    if (schema.length > 0) {
-      const built = buildDynamicFormPrefill(
-        schema,
-        extractedDocuments,
-        prefillMode === "all-groups" ? "all-groups" : "first-group",
-      );
+		if (extractedDocuments.length === 0) {
+			return NextResponse.json(
+				{ error: "No text could be extracted from the provided document(s)." },
+				{ status: 422, headers: corsHeaders() },
+			);
+		}
 
-      dynamicFormValues = built.prefillValues;
-      targetedGroupIds = built.targetedGroupIds;
-    }
+		const mergedExtractedData = mergeExtractedDocuments(extractedDocuments);
+		const basicDetails = extractBasicDetails(mergedExtractedData.values);
 
-    return NextResponse.json(
-      {
-        success: true,
-        data: {
-          ...mergedExtractedData.values,
-          confidence: mergedExtractedData.confidence,
-        },
-        extractedTextLength: extractedDocuments.reduce(
-          (sum, document) => sum + document.textLength,
-          0,
-        ),
-        extractedDocuments: extractedDocuments.map((document) => ({
-          requirementName: document.requirementName,
-          requirementKey: document.requirementKey,
-          fileUrl: document.fileUrl,
-          documentType: document.documentType,
-          textLength: document.textLength,
-          usedGeminiFallback: Boolean(document.usedGeminiFallback),
-          confidence: document.parsed.confidence,
-          extractedKeys: Object.keys(document.parsed.values),
-        })),
-        dynamicFormValues,
-        prefillMeta: {
-          mode: prefillMode === "all-groups" ? "all-groups" : "first-group",
-          targetedGroupIds,
-          extractedDocumentCount: extractedDocuments.length,
-          note:
-            prefillMode === "all-groups"
-              ? "Prefilled all groups."
-              : "Prefilled first group only (recommended for personal details page).",
-        },
-      },
-      { headers: corsHeaders() },
-    );
-  } catch (error) {
-    console.error("Error in extract-personal-data API:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error", details: error instanceof Error ? error.message : String(error) },
-      { status: 500, headers: corsHeaders() },
-    );
-  }
+		const built = buildDynamicFormPrefill(
+			schema,
+			extractedDocuments,
+			prefillMode === "all-groups" ? "all-groups" : "first-group",
+		);
+
+		return NextResponse.json(
+			{
+				success: true,
+				data: {
+					...mergedExtractedData.values,
+					basicDetails,
+					confidence: mergedExtractedData.confidence,
+				},
+				extractedTextLength: extractedDocuments.reduce(
+					(sum, document) => sum + document.textLength,
+					0,
+				),
+				extractedDocuments: extractedDocuments.map((document) => ({
+					requirementName: document.requirementName,
+					requirementKey: document.requirementKey,
+					fileUrl: document.fileUrl,
+					documentType: document.documentType,
+					textLength: document.textLength,
+					usedGeminiFallback: Boolean(document.usedGeminiFallback),
+					confidence: document.parsed.confidence,
+					extractedKeys: Object.keys(document.parsed.values),
+				})),
+				dynamicFormValues: built.prefillValues,
+				prefillMeta: {
+					mode: prefillMode === "all-groups" ? "all-groups" : "first-group",
+					targetedGroupIds: built.targetedGroupIds,
+					extractedDocumentCount: extractedDocuments.length,
+					note:
+						prefillMode === "all-groups"
+							? "Prefilled all groups using Gemini extraction."
+							: "Prefilled first group only using Gemini extraction.",
+				},
+			},
+			{ headers: corsHeaders() },
+		);
+	} catch (error) {
+		console.error("Error in extract-personal-data API:", error);
+		return NextResponse.json(
+			{
+				error: "Internal Server Error",
+				details: error instanceof Error ? error.message : String(error),
+			},
+			{ status: 500, headers: corsHeaders() },
+		);
+	}
 }

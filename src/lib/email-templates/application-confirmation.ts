@@ -12,21 +12,56 @@ export type ApplicantData = {
     phone: string;
     middleName?: string;
   };
-  step3: {
-    willingToBeAssignedInButuan: string;
-    willingToBeAssignedInButuanDetails?: string;
-    willingToStartASAP: string;
-    willingToStartASAPDetails?: string;
-    whyShouldWeHireYou: string;
-    dataPrivacyConsent: boolean;
-  };
+  step3?: Record<string, unknown>;
 };
+
+function formatScreeningLabel(key: string): string {
+  const withSpaces = key
+    .replace(/_/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .trim();
+
+  return withSpaces
+    .split(/\s+/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function formatScreeningValue(value: unknown): string {
+  if (value === null || value === undefined) return "N/A";
+
+  if (Array.isArray(value)) {
+    const cleaned = value
+      .map((entry) => String(entry || "").trim())
+      .filter(Boolean);
+    return cleaned.length > 0 ? cleaned.join(", ") : "N/A";
+  }
+
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+
+  if (typeof value === "number") return Number.isFinite(value) ? String(value) : "N/A";
+
+  if (typeof value === "string") {
+    const cleaned = value.trim();
+    return cleaned || "N/A";
+  }
+
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return "N/A";
+    }
+  }
+
+  return "N/A";
+}
 
 export function getApplicationConfirmationEmailHTML(
   jobTitle: string,
   data: ApplicantData
 ): string {
-  const { documents, step2, step3 } = data;
+  const { documents, step2, step3 = {} } = data;
   const name = `${step2.firstName} ${step2.lastName}`; // Keep it simple for email greeting
 
   // Build Personal Info Section
@@ -48,23 +83,26 @@ export function getApplicationConfirmationEmailHTML(
     </table>
   `;
 
-  // Build Screening Response Section
-  const willingButuan = step3.willingToBeAssignedInButuan === "Other" 
-    ? step3.willingToBeAssignedInButuanDetails 
-    : step3.willingToBeAssignedInButuan;
+  const screeningEntries = Object.entries(step3).filter(([, value]) => {
+    if (value === null || value === undefined) return false;
+    if (typeof value === "string") return value.trim().length > 0;
+    if (Array.isArray(value)) return value.length > 0;
+    return true;
+  });
 
-  const willingStart = step3.willingToStartASAP === "Other" 
-    ? step3.willingToStartASAPDetails 
-    : step3.willingToStartASAP;
-
-  const screeningHtml = `
-    <h3 style="color: #334155; font-size: 16px; margin-top: 24px; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">Screening Questions</h3>
-    <div style="font-size: 14px; color: #475569;">
-      <p style="margin-bottom: 8px;"><strong>Willing to be assigned in Butuan?</strong><br>${willingButuan}</p>
-      <p style="margin-bottom: 8px;"><strong>Willing to start ASAP?</strong><br>${willingStart}</p>
-      <p style="margin-bottom: 8px;"><strong>Why should we hire you?</strong><br>${step3.whyShouldWeHireYou}</p>
-    </div>
-  `;
+  const screeningHtml = screeningEntries.length > 0
+    ? `
+      <h3 style="color: #334155; font-size: 16px; margin-top: 24px; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">Screening Responses</h3>
+      <div style="font-size: 14px; color: #475569;">
+        ${screeningEntries
+          .map(
+            ([key, value]) =>
+              `<p style="margin-bottom: 8px;"><strong>${formatScreeningLabel(key)}:</strong><br>${formatScreeningValue(value)}</p>`,
+          )
+          .join("")}
+      </div>
+    `
+    : "";
 
   // Build Documents Section with Black Buttons
   let documentsHtml = "";

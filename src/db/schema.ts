@@ -211,34 +211,21 @@ export const jobApplication = pgTable("job_application", {
   middleInitial: text("middle_initial"),
   lastName: text("last_name").notNull(),
   email: text("email").notNull(),
-  phone: text("phone").notNull(), 
-  
-  // Additional Personal Info
-  suffix: text("suffix"),
-  address: text("address"),
-  
-  // Education
-  educationalAttainment: text("educational_attainment"),
-  courseDegree: text("course_degree"),
-  schoolGraduated: text("school_graduated"),
-  
-  // Referral
-  hearAboutUs: text("hear_about_us"),
-  hearAboutUsDetails: text("hear_about_us_details"), 
+  phone: text("phone").notNull(),
 
-  // Applicant Image
-  applicantImage: text("applicant_image"), // URL to applicant's photo/profile picture
-  
-  // Based on "Applicant Step 4: One Last Step"
-  willingToBeAssignedInButuan: text("willing_to_be_assigned_in_butuan").notNull(), // "Yes", "No", "Nasipit", or custom
-  willingToStartASAP: text("willing_to_start_asap").notNull(), // "Yes", "No", or custom
-  whyShouldWeHireYou: text("why_should_we_hire_you").notNull(), // The textarea content
-  
-  // Consent
-  dataPrivacyConsent: boolean("data_privacy_consent").default(false).notNull(),
-  applicationFormResponses: jsonb("application_form_responses"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
 
-  resumeUrl: text("resume_url").notNull(), 
+export const applicationFormResponse = pgTable("application_form_response", {
+  id: text("id").primaryKey(),
+  jobApplicationId: text("job_application_id")
+    .notNull()
+    .references(() => jobApplication.id, { onDelete: "cascade" }),
+  applicationFormItemId: text("application_form_item_id")
+    .references(() => applicationFormItem.id, { onDelete: "set null" }),
+  fieldKey: text("field_key").notNull(),
+  value: jsonb("value").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
@@ -328,10 +315,22 @@ export const applicationFormGroupRelations = relations(applicationFormGroup, ({ 
   items: many(applicationFormItem),
 }));
 
-export const applicationFormItemRelations = relations(applicationFormItem, ({ one }) => ({
+export const applicationFormItemRelations = relations(applicationFormItem, ({ one, many }) => ({
   group: one(applicationFormGroup, {
     fields: [applicationFormItem.groupId],
     references: [applicationFormGroup.id],
+  }),
+  responses: many(applicationFormResponse),
+}));
+
+export const applicationFormResponseRelations = relations(applicationFormResponse, ({ one }) => ({
+  application: one(jobApplication, {
+    fields: [applicationFormResponse.jobApplicationId],
+    references: [jobApplication.id],
+  }),
+  item: one(applicationFormItem, {
+    fields: [applicationFormResponse.applicationFormItemId],
+    references: [applicationFormItem.id],
   }),
 }));
 
@@ -348,6 +347,7 @@ export const jobApplicationRelations = relations(jobApplication, ({ one, many })
   }),
   aiAnalysis: one(aiAnalysis),
   attachments: many(applicationAttachment),
+  formResponses: many(applicationFormResponse),
   interviews: many(interviews),
 }));
 
@@ -402,6 +402,7 @@ export const schema = {
   jobRequirement,
   applicationFormGroup,
   applicationFormItem,
+  applicationFormResponse,
   jobApplication,
   applicationAttachment,
   aiAnalysis,
@@ -416,6 +417,7 @@ export const schema = {
   jobRequirementRelations,
   applicationFormGroupRelations,
   applicationFormItemRelations,
+  applicationFormResponseRelations,
   jobApplicationRelations,
   applicationAttachmentRelations,
   aiAnalysisRelations,

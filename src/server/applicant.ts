@@ -28,11 +28,21 @@ export const getAllUniqueApplicants = async () => {
     });
     
     // Group by email
-    const applicantMap = new Map<string, typeof applicants[0] & { totalApplications: number }>();
+    const applicantMap = new Map<
+      string,
+      (typeof applicants)[number] & {
+        applicantImage: string | null;
+        totalApplications: number;
+      }
+    >();
     
     for (const app of applicants) {
         if (!applicantMap.has(app.email)) {
-            applicantMap.set(app.email, { ...app, totalApplications: 0 });
+            applicantMap.set(app.email, {
+              ...app,
+              applicantImage: null,
+              totalApplications: 0,
+            });
         }
         const existing = applicantMap.get(app.email)!;
         existing.totalApplications += 1;
@@ -65,7 +75,7 @@ export const getApplicantDetails = async (email: string) => {
         middleInitial: jobApplication.middleInitial,
         phone: jobApplication.phone,
         email: jobApplication.email,
-        image: jobApplication.applicantImage,
+        image: sql<string | null>`NULL`,
       })
       .from(jobApplication)
       .leftJoin(jobPosting, eq(jobApplication.jobPostingId, jobPosting.id))

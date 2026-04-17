@@ -11,12 +11,30 @@ import type {
   ApplicationFormItem,
 } from "@/types/application-form";
 import { ChevronDown, ChevronRight, Copy, GripVertical, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type ApplicationFormBuilderProps = {
   groups: ApplicationFormGroup[];
   onChange: (groups: ApplicationFormGroup[]) => void;
   requirementOptions?: string[];
+};
+
+const LOCKED_NAME_FIELD_KEYS = new Set(["first_name", "middle_initial", "last_name"]);
+const PRIMARY_CONTACT_FIELDS = [
+  { key: "email", label: "Email" },
+  { key: "phone", label: "Phone Number" },
+] as const;
+
+const PRIMARY_CONTACT_ALIAS_MAP: Record<string, "email" | "phone"> = {
+  email: "email",
+  email_address: "email",
+  e_mail: "email",
+  phone: "phone",
+  phone_number: "phone",
+  mobile: "phone",
+  mobile_number: "phone",
+  contact: "phone",
+  contact_number: "phone",
 };
 
 const FIELD_TYPE_OPTIONS: { value: ApplicationFormFieldType; label: string }[] = [
@@ -51,6 +69,44 @@ function createEmptyGroup(order: number): ApplicationFormGroup {
     pageTitle: "",
     order,
     items: [createEmptyItem()],
+  };
+}
+
+function normalizeFieldKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\s-]/g, "")
+    .replace(/[\s-]+/g, "_");
+}
+
+function canonicalizePrimaryContactFieldKey(value: string): string {
+  const normalized = normalizeFieldKey(value);
+  return PRIMARY_CONTACT_ALIAS_MAP[normalized] || normalized;
+}
+
+function getItemFieldKey(item: ApplicationFormItem): string {
+  return canonicalizePrimaryContactFieldKey(item.fieldKey || item.label || "");
+}
+
+function createPrimaryContactItem(
+  fieldKey: "email" | "phone",
+  label: string,
+  requirementOptions: string[],
+): ApplicationFormItem {
+  const fallbackRequirement = requirementOptions[0] || "";
+  return {
+    id: crypto.randomUUID(),
+    label,
+    fieldKey,
+    type: "text",
+    isMandatory: true,
+    description: "",
+    placeholder: "",
+    options: [],
+    allowOther: false,
+    autoFillEnabled: Boolean(fallbackRequirement),
+    autoFillRequirementName: fallbackRequirement,
   };
 }
 
@@ -94,6 +150,8 @@ function SortableContainer({
 
 export function ApplicationFormBuilder({ groups, onChange, requirementOptions = [] }: ApplicationFormBuilderProps) {
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<string[]>([]);
+  const [hasAppliedPrimaryContactDefaults, setHasAppliedPrimaryContactDefaults] =
+    useState(false);
 
   const availableRequirementOptions = Array.from(
     new Set(
@@ -107,11 +165,55 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
     onChange(next.map((g, idx) => ({ ...g, order: idx })));
   };
 
+  useEffect(() => {
+    if (hasAppliedPrimaryContactDefaults) return;
+    const firstGroup = groups[0];
+    if (!firstGroup) return;
+
+    const hasEmail = firstGroup.items.some((item) => getItemFieldKey(item) === "email");
+    const hasPhone = firstGroup.items.some((item) => getItemFieldKey(item) === "phone");
+
+    if (hasEmail && hasPhone) {
+      setHasAppliedPrimaryContactDefaults(true);
+      return;
+    }
+
+    setGroups(
+      groups.map((group, index) => {
+        if (index !== 0) return group;
+
+        const nextItems = [...group.items];
+        if (!hasEmail) {
+          nextItems.push(
+            createPrimaryContactItem("email", "Email", availableRequirementOptions),
+          );
+        }
+        if (!hasPhone) {
+          nextItems.push(
+            createPrimaryContactItem("phone", "Phone Number", availableRequirementOptions),
+          );
+        }
+
+        return {
+          ...group,
+          items: nextItems,
+        };
+      }),
+    );
+
+    setHasAppliedPrimaryContactDefaults(true);
+  }, [
+    availableRequirementOptions,
+    groups,
+    hasAppliedPrimaryContactDefaults,
+  ]);
+
   const addGroup = () => {
     setGroups([...groups, createEmptyGroup(groups.length)]);
   };
 
   const removeGroup = (groupId: string) => {
+    if (groups.length <= 1) return;
     setCollapsedGroupIds((prev) => prev.filter((id) => id !== groupId));
     setGroups(groups.filter((group) => group.id !== groupId));
   };
@@ -142,7 +244,15 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
     );
   };
 
-  const removeItem = (groupId: string, itemId: string) => {
+  const removeItem = (groupId: string, itemId: string, groupIndex: number) => {
+    const group = groups.find((entry) => entry.id === groupId);
+    const item = group?.items.find((entry) => entry.id === itemId);
+    const itemKey = item ? getItemFieldKey(item) : "";
+
+    if (groupIndex === 0 && LOCKED_NAME_FIELD_KEYS.has(itemKey)) {
+      return;
+    }
+
     setGroups(
       groups.map((group) => {
         if (group.id !== groupId) return group;
@@ -265,12 +375,83 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
     );
   };
 
+  const togglePrimaryContactField = (
+    groupId: string,
+    groupIndex: number,
+    fieldKey: "email" | "phone",
+    label: string,
+    enabled: boolean,
+  ) => {
+    if (groupIndex !== 0) return;
+
+    setGroups(
+      groups.map((group) => {
+        if (group.id !== groupId) return group;
+
+        const existingIndex = group.items.findIndex(
+          (item) => canonicalizePrimaryContactFieldKey(item.fieldKey || item.label || "") === fieldKey,
+        );
+
+        if (enabled) {
+          if (existingIndex >= 0) {
+            const existing = group.items[existingIndex];
+            const fallbackRequirement = availableRequirementOptions[0] || "";
+
+            const updatedItems = [...group.items];
+            updatedItems[existingIndex] = {
+              ...existing,
+              label,
+              fieldKey,
+              type: "text",
+              isMandatory: true,
+              autoFillEnabled:
+                existing.autoFillEnabled === undefined
+                  ? Boolean(fallbackRequirement)
+                  : Boolean(existing.autoFillEnabled),
+              autoFillRequirementName:
+                (existing.autoFillEnabled ?? Boolean(fallbackRequirement)) &&
+                !(existing.autoFillRequirementName || "").trim()
+                  ? fallbackRequirement
+                  : String(existing.autoFillRequirementName || "").trim(),
+            };
+
+            return {
+              ...group,
+              items: updatedItems,
+            };
+          }
+
+          return {
+            ...group,
+            items: [
+              ...group.items,
+              createPrimaryContactItem(fieldKey, label, availableRequirementOptions),
+            ],
+          };
+        }
+
+        if (existingIndex < 0) return group;
+
+        return {
+          ...group,
+          items: group.items.filter(
+            (item) =>
+              canonicalizePrimaryContactFieldKey(item.fieldKey || item.label || "") !== fieldKey,
+          ),
+        };
+      }),
+    );
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <div>
         <h3 className="text-lg font-semibold">Application Form Builder</h3>
         <p className="text-sm text-gray-600">
           Define dynamic groups (pages) and fields for applicants. Each field supports a required flag.
+        </p>
+        <p className="text-xs text-slate-500 mt-1">
+          Group #1 keeps Name fields protected and non-deletable. Email and Phone can be toggled on or off.
         </p>
       </div>
 
@@ -355,6 +536,41 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                             onChange={(e) => updateGroup(group.id, { description: e.target.value })}
                           />
 
+                          {groupIndex === 0 && (
+                            <div className="rounded-md border border-slate-200 p-3 bg-slate-50">
+                              <p className="text-sm font-medium text-slate-700">Basic Details Controls</p>
+                              <p className="text-xs text-slate-500 mt-1 mb-2">
+                                Name fields are required and cannot be removed. Contact fields can be toggled.
+                              </p>
+                              <div className="flex flex-wrap gap-6 text-sm">
+                                {PRIMARY_CONTACT_FIELDS.map((contactField) => {
+                                  const isEnabled = group.items.some(
+                                    (item) => getItemFieldKey(item) === contactField.key,
+                                  );
+
+                                  return (
+                                    <label key={contactField.key} className="flex items-center gap-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={isEnabled}
+                                        onChange={(e) =>
+                                          togglePrimaryContactField(
+                                            group.id,
+                                            groupIndex,
+                                            contactField.key,
+                                            contactField.label,
+                                            e.target.checked,
+                                          )
+                                        }
+                                      />
+                                      Include {contactField.label}
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
                           <p className="text-sm font-medium">Form Items</p>
 
                           <DndContext
@@ -367,6 +583,15 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                             >
                               <div className="flex flex-col gap-4">
                                 {group.items.map((item, itemIndex) => {
+                                  const itemFieldKey = getItemFieldKey(item);
+                                  const isLockedNameField =
+                                    groupIndex === 0 && LOCKED_NAME_FIELD_KEYS.has(itemFieldKey);
+                                  const isPrimaryContactField =
+                                    groupIndex === 0 &&
+                                    PRIMARY_CONTACT_FIELDS.some((contactField) => contactField.key === itemFieldKey);
+                                  const isProtectedPrimaryField =
+                                    isLockedNameField || isPrimaryContactField;
+
                                   const visibleOptions = getVisibleOptions(item);
                                   const optionIds = visibleOptions.map((_, optionIndex) => `${item.id}-option-${optionIndex}`);
 
@@ -392,6 +617,7 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                                 variant="ghost"
                                                 onClick={() => cloneItem(group.id, item.id)}
                                                 rightIcon={<Copy className="w-4 h-4" />}
+                                                disabled={isProtectedPrimaryField}
                                               >
                                                 Clone
                                               </Button>
@@ -399,8 +625,9 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                                 type="button"
                                                 variant="ghost"
                                                 iconOnly
-                                                onClick={() => removeItem(group.id, item.id)}
+                                                onClick={() => removeItem(group.id, item.id, groupIndex)}
                                                 rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+                                                disabled={isProtectedPrimaryField}
                                               />
                                             </div>
                                           </div>
@@ -416,6 +643,7 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                               label="Field Key (Internal)"
                                               value={item.fieldKey}
                                               onChange={(e) => updateItem(group.id, item.id, { fieldKey: e.target.value })}
+                                              disabled={isProtectedPrimaryField}
                                             />
                                             <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
                                               Type
@@ -443,6 +671,7 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                                   });
                                                 }}
                                                 className="border border-slate-300 rounded px-3 py-2"
+                                                disabled={isProtectedPrimaryField}
                                               >
                                                 {FIELD_TYPE_OPTIONS.map((option) => (
                                                   <option key={option.value} value={option.value}>
@@ -456,6 +685,17 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                           <p className="text-xs text-gray-500">
                                             Field key is an internal identifier used by the system and API; applicants do not see it. If left blank, it will be auto-generated from the label.
                                           </p>
+
+                                          {isLockedNameField && (
+                                            <p className="text-xs text-amber-700">
+                                              This Name field is protected in Group #1 and cannot be deleted.
+                                            </p>
+                                          )}
+                                          {isPrimaryContactField && (
+                                            <p className="text-xs text-slate-600">
+                                              Use Basic Details Controls above to toggle this contact field on or off.
+                                            </p>
+                                          )}
 
                                           {item.type !== "consent" && (
                                             <div className="flex flex-col gap-2 rounded-md border border-slate-200 p-3 bg-white">
@@ -599,6 +839,7 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                                 type="checkbox"
                                                 checked={item.isMandatory}
                                                 onChange={(e) => updateItem(group.id, item.id, { isMandatory: e.target.checked })}
+                                                disabled={isProtectedPrimaryField}
                                               />
                                               Mandatory
                                             </label>

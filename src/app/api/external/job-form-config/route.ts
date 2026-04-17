@@ -4,6 +4,77 @@ import { applicationFormGroup, applicationFormItem, jobPosting, jobRequirement }
 import { eq, inArray } from "drizzle-orm";
 import type { ApplicationFormGroup } from "@/types/application-form";
 
+const CONTACT_FIELD_CANONICAL_MAP: Record<string, "email" | "phone"> = {
+  email: "email",
+  email_address: "email",
+  e_mail: "email",
+  phone: "phone",
+  phone_number: "phone",
+  mobile: "phone",
+  mobile_number: "phone",
+  contact: "phone",
+  contact_number: "phone",
+};
+
+const SYSTEM_FIELD_LABELS: Record<string, string> = {
+  first_name: "First Name",
+  middle_initial: "Middle Initial",
+  last_name: "Last Name",
+  email: "Email",
+  phone: "Phone Number",
+};
+
+const SYSTEM_FIELD_KEYS = new Set(Object.keys(SYSTEM_FIELD_LABELS));
+
+function normalizeFieldKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\s-]/g, "")
+    .replace(/[\s-]+/g, "_");
+}
+
+function toCanonicalFieldKey(value: string): string {
+  const normalized = normalizeFieldKey(value);
+  return CONTACT_FIELD_CANONICAL_MAP[normalized] || normalized;
+}
+
+function normalizeAndDedupeFirstGroupSystemFields(
+  schema: ApplicationFormGroup[],
+): ApplicationFormGroup[] {
+  if (schema.length === 0) return schema;
+
+  const firstGroup = schema[0];
+  const seenSystemKeys = new Set<string>();
+
+  const normalizedItems = (firstGroup.items || [])
+    .map((item) => {
+      const canonicalFieldKey = toCanonicalFieldKey(item.fieldKey || item.label || "");
+      if (!canonicalFieldKey) return null;
+
+      return {
+        ...item,
+        fieldKey: canonicalFieldKey,
+        label: SYSTEM_FIELD_LABELS[canonicalFieldKey] || item.label,
+      };
+    })
+    .filter((item): item is ApplicationFormGroup["items"][number] => Boolean(item))
+    .filter((item) => {
+      if (!SYSTEM_FIELD_KEYS.has(item.fieldKey)) return true;
+      if (seenSystemKeys.has(item.fieldKey)) return false;
+      seenSystemKeys.add(item.fieldKey);
+      return true;
+    });
+
+  return [
+    {
+      ...firstGroup,
+      items: normalizedItems,
+    },
+    ...schema.slice(1),
+  ];
+}
+
 function corsHeaders() {
   return {
     "Access-Control-Allow-Origin": "*",
@@ -89,7 +160,7 @@ export async function GET(req: NextRequest) {
           .map((item) => ({
             id: item.id,
             label: item.label,
-            fieldKey: item.fieldKey,
+            fieldKey: toCanonicalFieldKey(item.fieldKey),
             type: item.type,
             isMandatory: item.isMandatory,
             description: item.description || "",
@@ -113,12 +184,14 @@ export async function GET(req: NextRequest) {
       })
       .filter((group): group is ApplicationFormGroup => Boolean(group));
 
+    const normalizedSchema = normalizeAndDedupeFirstGroupSystemFields(schemaFromTables);
+
     return NextResponse.json(
       {
         success: true,
         job: {
           ...job,
-          applicationFormSchema: schemaFromTables,
+          applicationFormSchema: normalizedSchema,
           documentRequirements: requirements.map((requirement) => ({
             ...requirement,
             fileTypes:

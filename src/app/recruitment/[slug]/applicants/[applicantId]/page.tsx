@@ -27,12 +27,69 @@ import { ScoreBar } from "@/components/ui/score-bar";
 import { formatBatchUrl } from "@/lib/batch-utils";
 import { InterviewDetails } from "@/components/applicant/interview-details";
 
+function normalizeFieldKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\s-]/g, "")
+    .replace(/[\s-]+/g, "_");
+}
+
+function formatResponseValue(value: unknown): string {
+  if (value === null || value === undefined) return "N/A";
+
+  if (Array.isArray(value)) {
+    const cleaned = value
+      .map((entry) => (typeof entry === "string" ? entry.trim() : String(entry).trim()))
+      .filter(Boolean);
+    return cleaned.length > 0 ? cleaned.join(", ") : "N/A";
+  }
+
+  if (typeof value === "boolean") {
+    return value ? "Yes" : "No";
+  }
+
+  if (typeof value === "number") {
+    return Number.isFinite(value) ? String(value) : "N/A";
+  }
+
+  if (typeof value === "string") {
+    const cleaned = value.trim();
+    return cleaned || "N/A";
+  }
+
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return "N/A";
+    }
+  }
+
+  return "N/A";
+}
+
+function findFirstStringByPattern(
+  values: Record<string, unknown>,
+  pattern: RegExp,
+): string {
+  for (const value of Object.values(values)) {
+    if (typeof value !== "string") continue;
+    const cleaned = value.trim();
+    if (!cleaned) continue;
+    if (pattern.test(cleaned)) return cleaned;
+  }
+
+  return "N/A";
+}
+
 export default async function ApplicantDetailPage({
   params,
 }: {
   params: Promise<{ slug: string; applicantId: string }>;
 }) {
-  const { slug, applicantId } = await params;
+  const { slug, applicantId: rawApplicantId } = await params;
+  const applicantId = decodeURIComponent(rawApplicantId).split(":")[0].trim();
 
   // Fetch job and application data
   const [jobResult, applicationResult, interviewResult] = await Promise.all([
@@ -42,16 +99,57 @@ export default async function ApplicantDetailPage({
   ]);
 
   if (!jobResult.success || !jobResult.job) {
-    notFound();
+    if (jobResult.message === "Job not found") {
+      notFound();
+    }
+    throw new Error(jobResult.message || "Failed to load job");
   }
 
   if (!applicationResult.success || !applicationResult.application) {
-    notFound();
+    if (applicationResult.message === "Application not found") {
+      notFound();
+    }
+    throw new Error(applicationResult.message || "Failed to load application");
   }
 
   const job = jobResult.job;
   const app = applicationResult.application;
+
+  // Guard against URL tampering/mismatched slugs.
+  if (app.jobPostingId && app.jobPostingId !== job.id) {
+    notFound();
+  }
+
   const interview = interviewResult.success ? interviewResult.interview : null;
+
+  const schemaGroups = Array.isArray(job.applicationFormSchema)
+    ? [...job.applicationFormSchema].sort((a, b) => (a.order || 0) - (b.order || 0))
+    : [];
+
+  const dynamicResponsesRaw =
+    app.applicationFormResponses &&
+    typeof app.applicationFormResponses === "object" &&
+    !Array.isArray(app.applicationFormResponses)
+      ? (app.applicationFormResponses as Record<string, unknown>)
+      : {};
+
+  const responseValuesByKey: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(dynamicResponsesRaw)) {
+    const normalized = normalizeFieldKey(key);
+    if (!normalized) continue;
+    responseValuesByKey[normalized] = value;
+  }
+
+  const resolvedEmail = findFirstStringByPattern(
+    responseValuesByKey,
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+  );
+  const resolvedPhone = findFirstStringByPattern(
+    responseValuesByKey,
+    /^\+?[\d\s()\-]{7,}$/,
+  );
+  const hasEmailForMessaging = resolvedEmail !== "N/A";
 
   // Format date
   const formatDate = (date: Date) => {
@@ -76,22 +174,31 @@ export default async function ApplicantDetailPage({
   // Compute AI summary stats
   let aiSummaryStats = null;
   if (analysisData) {
-    const documentAnalysis = analysisData.documentAnalysis || [];
-    const redFlagAnalysis = analysisData.redFlagAnalysis || [];
+    const documentAnalysis: Array<{ authenticityScore?: number }> = Array.isArray(
+      analysisData.documentAnalysis,
+    )
+      ? analysisData.documentAnalysis
+      : [];
+
+    const redFlagAnalysis: Array<{ detected?: boolean; severity?: string }> = Array.isArray(
+      analysisData.redFlagAnalysis,
+    )
+      ? analysisData.redFlagAnalysis
+      : [];
 
     const avgAuthenticityScore =
       documentAnalysis.length > 0
         ? documentAnalysis.reduce(
-            (sum: number, doc: any) => sum + (doc.authenticityScore || 0),
+            (sum: number, doc) => sum + (doc.authenticityScore || 0),
             0,
           ) / documentAnalysis.length
         : undefined;
 
     const redFlagsDetected = redFlagAnalysis.filter(
-      (flag: any) => flag.detected,
+      (flag) => Boolean(flag.detected),
     ).length;
     const highSeverityFlags = redFlagAnalysis.filter(
-      (flag: any) => flag.detected && flag.severity === "HIGH",
+      (flag) => Boolean(flag.detected) && flag.severity === "HIGH",
     ).length;
 
     aiSummaryStats = {
@@ -202,21 +309,29 @@ export default async function ApplicantDetailPage({
                 <div className="flex flex-col gap-[1rem]">
                   <div className="flex items-center gap-3 text-slate-600">
                     <Mail className="w-5 h-5 flex-shrink-0" />
-                    <a
-                      href={`mailto:${app.email}`}
-                      className="hover:text-slate-900 break-all"
-                    >
-                      {app.email}
-                    </a>
+                    {resolvedEmail !== "N/A" ? (
+                      <a
+                        href={`mailto:${resolvedEmail}`}
+                        className="hover:text-slate-900 break-all"
+                      >
+                        {resolvedEmail}
+                      </a>
+                    ) : (
+                      <span>N/A</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 text-slate-600">
                     <Phone className="w-5 h-5 flex-shrink-0" />
-                    <a
-                      href={`tel:${app.phone}`}
-                      className="hover:text-slate-900"
-                    >
-                      {app.phone}
-                    </a>
+                    {resolvedPhone !== "N/A" ? (
+                      <a
+                        href={`tel:${resolvedPhone}`}
+                        className="hover:text-slate-900"
+                      >
+                        {resolvedPhone}
+                      </a>
+                    ) : (
+                      <span>N/A</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-3 text-slate-600">
                     <Calendar className="w-5 h-5 flex-shrink-0" />
@@ -238,13 +353,15 @@ export default async function ApplicantDetailPage({
                   </div>
                 )}
 
-                <ApplicantMessageButton
-                  applicantId={applicantId}
-                  applicantEmail={app.email}
-                  applicantName={app.name}
-                  currentStatus={app.status}
-                  jobTitle={job.title}
-                />
+                {hasEmailForMessaging && (
+                  <ApplicantMessageButton
+                    applicantId={app.id}
+                    applicantEmail={resolvedEmail}
+                    applicantName={app.name}
+                    currentStatus={app.status}
+                    jobTitle={job.title}
+                  />
+                )}
               </div>
             </div>
 
@@ -256,116 +373,55 @@ export default async function ApplicantDetailPage({
                 status={app.status}
               />
 
-              {/* Personal Information */}
-              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900">
-                  Personal Information
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-sm font-medium text-slate-600">
-                      First Name
-                    </label>
-                    <p className="text-slate-900">{app.firstName}</p>
-                  </div>
-                  {app.middleInitial && (
-                    <div>
-                      <label className="text-sm font-medium text-slate-600">
-                        Middle Initial
-                      </label>
-                      <p className="text-slate-900">{app.middleInitial}</p>
-                    </div>
-                  )}
-                  <div>
-                    <label className="text-sm font-medium text-slate-600">
-                      Last Name
-                    </label>
-                    <p className="text-slate-900">{app.lastName}</p>
-                  </div>
-                  {/* Suffix */}
-                  {app.suffix && (
-                    <div>
-                      <label className="text-sm font-medium text-slate-600">
-                        Suffix
-                      </label>
-                      <p className="text-slate-900">{app.suffix}</p>
-                    </div>
-                  )}
-                  {/* Address */}
-                  <div className="md:col-span-2">
-                    <label className="text-sm font-medium text-slate-600">
-                      Address
-                    </label>
-                    <p className="text-slate-900">{app.address || "N/A"}</p>
-                  </div>
-                  {/* Education */}
-                  <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-4 mt-2 pt-4 border-t border-slate-100">
-                    <div>
-                        <label className="text-sm font-medium text-slate-600">
-                        Educational Attainment
-                        </label>
-                        <p className="text-slate-900">{app.educationalAttainment || "N/A"}</p>
-                    </div>
-                     <div>
-                        <label className="text-sm font-medium text-slate-600">
-                        Course/Degree
-                        </label>
-                        <p className="text-slate-900">{app.courseDegree || "N/A"}</p>
-                    </div>
-                     <div className="md:col-span-2">
-                        <label className="text-sm font-medium text-slate-600">
-                        School Graduated
-                        </label>
-                        <p className="text-slate-900">{app.schoolGraduated || "N/A"}</p>
-                    </div>
-                  </div>
-                   {/* Referral */}
-                  <div className="md:col-span-2 mt-2 pt-4 border-t border-slate-100">
-                    <label className="text-sm font-medium text-slate-600">
-                      How did you hear about us?
-                    </label>
-                    <p className="text-slate-900">
-                        {app.hearAboutUs}
-                        {app.hearAboutUsDetails ? ` - ${app.hearAboutUsDetails}` : ""}
-                    </p>
-                  </div>
-                </div>
-              </div>
+                {schemaGroups.length > 0 ? (
+                  schemaGroups.map((group) => (
+                    <div
+                      key={group.id}
+                      className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]"
+                    >
+                      <h2 className="text-xl font-bold text-slate-900">
+                        {group.pageTitle || group.title}
+                      </h2>
+                      {group.description && (
+                        <p className="text-sm text-slate-600">{group.description}</p>
+                      )}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {(group.items || []).map((item) => {
+                          const itemKey = normalizeFieldKey(item.fieldKey || item.label || "");
+                          const rawValue = itemKey ? responseValuesByKey[itemKey] : undefined;
+                          const displayValue = formatResponseValue(rawValue);
+                          const isWide = item.type === "textarea" || displayValue.length > 100;
 
-              {/* Application Responses */}
-              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900 mb-[0.5rem]">
-                  Application Responses
-                </h2>
-                <div className="flex flex-col gap-[1rem]">
-                  <div className="flex flex-col md:flex-row gap-[1rem] gap-x-[1.5rem]">
-                    <div>
-                      <label className="text-sm font-medium text-slate-600">
-                        Willing to be assigned in Butuan?
-                      </label>
-                      <p className="text-slate-900">
-                        {app.willingToBeAssignedInButuan}
-                      </p>
+                          return (
+                            <div
+                              key={item.id}
+                              className={isWide ? "md:col-span-2" : undefined}
+                            >
+                              <label className="text-sm font-medium text-slate-600">
+                                {item.label}
+                                {item.isMandatory ? " *" : " (optional)"}
+                              </label>
+                              <p
+                                className={`text-slate-900 ${
+                                  item.type === "textarea" ? "whitespace-pre-wrap" : ""
+                                }`}
+                              >
+                                {displayValue}
+                              </p>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div>
-                      <label className="text-sm font-medium text-slate-600">
-                        Willing to start ASAP?
-                      </label>
-                      <p className="text-slate-900">
-                        {String(app.willingToStartASAP)}
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium text-slate-600">
-                      Why should we hire you?
-                    </label>
-                    <p className="text-slate-900 whitespace-pre-wrap">
-                      {String(app.whyShouldWeHireYou)}
+                  ))
+                ) : (
+                  <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
+                    <h2 className="text-xl font-bold text-slate-900">Application Details</h2>
+                    <p className="text-slate-600">
+                      No form schema is available for this posting.
                     </p>
                   </div>
-                </div>
-              </div>
+                )}
               {/* AI Analysis */}
               <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <h2 className="text-xl font-bold text-slate-900">
@@ -545,7 +601,7 @@ export default async function ApplicantDetailPage({
                 <h2 className="text-xl font-bold text-slate-900">Documents</h2>
                 {app.attachments && app.attachments.length > 0 ? (
                   <div className="space-y-3">
-                    {app.attachments.map((attachment, index) => {
+                    {app.attachments.map((attachment) => {
                       // Find AI analysis for this document if it exists
                       // The AI analysis fileName format: "RequirementName - OriginalFileName" for multiple files
                       // or just "RequirementName" for single files
