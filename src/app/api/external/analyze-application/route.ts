@@ -136,14 +136,17 @@ export async function POST(req: NextRequest) {
             label: item.label,
             fieldKey: item.fieldKey,
             type: item.type,
+            isEnabled: item.isEnabled,
             isMandatory: item.isMandatory,
             description: item.description || "",
             placeholder: item.placeholder || "",
+            aiIndicators: Array.isArray(item.aiIndicators) ? item.aiIndicators : [],
             options: Array.isArray(item.options) ? item.options : [],
             allowOther: item.allowOther,
             autoFillEnabled: item.autoFillEnabled,
             autoFillRequirementName: item.autoFillRequirementName || "",
-          }));
+          }))
+          .filter((item) => item.isEnabled !== false);
 
         if (items.length === 0) return null;
 

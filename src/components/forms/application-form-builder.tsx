@@ -4,6 +4,7 @@ import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/buttons/button";
+import { Switch } from "@/components/buttons/switch";
 import { Input } from "@/components/forms/input";
 import type {
   ApplicationFormFieldType,
@@ -11,7 +12,7 @@ import type {
   ApplicationFormItem,
 } from "@/types/application-form";
 import { ChevronDown, ChevronRight, Copy, GripVertical, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 type ApplicationFormBuilderProps = {
   groups: ApplicationFormGroup[];
@@ -20,9 +21,20 @@ type ApplicationFormBuilderProps = {
 };
 
 const LOCKED_NAME_FIELD_KEYS = new Set(["first_name", "middle_initial", "last_name"]);
-const PRIMARY_CONTACT_FIELDS = [
-  { key: "email", label: "Email" },
-  { key: "phone", label: "Phone Number" },
+const PRIMARY_CONTACT_FIELD_KEYS = new Set(["email", "phone"]);
+const PROTECTED_PRIMARY_FIELD_KEYS = new Set([
+  "first_name",
+  "middle_initial",
+  "last_name",
+  "email",
+  "phone",
+]);
+const FIRST_GROUP_FIXED_FIELD_ORDER = [
+  "first_name",
+  "middle_initial",
+  "last_name",
+  "email",
+  "phone",
 ] as const;
 
 const PRIMARY_CONTACT_ALIAS_MAP: Record<string, "email" | "phone"> = {
@@ -51,9 +63,11 @@ function createEmptyItem(): ApplicationFormItem {
     label: "",
     fieldKey: "",
     type: "text",
+    isEnabled: true,
     isMandatory: true,
     description: "",
     placeholder: "",
+    aiIndicators: [],
     options: [],
     allowOther: false,
     autoFillEnabled: false,
@@ -89,29 +103,26 @@ function getItemFieldKey(item: ApplicationFormItem): string {
   return canonicalizePrimaryContactFieldKey(item.fieldKey || item.label || "");
 }
 
-function createPrimaryContactItem(
-  fieldKey: "email" | "phone",
-  label: string,
-  requirementOptions: string[],
-): ApplicationFormItem {
-  const fallbackRequirement = requirementOptions[0] || "";
-  return {
-    id: crypto.randomUUID(),
-    label,
-    fieldKey,
-    type: "text",
-    isMandatory: true,
-    description: "",
-    placeholder: "",
-    options: [],
-    allowOther: false,
-    autoFillEnabled: Boolean(fallbackRequirement),
-    autoFillRequirementName: fallbackRequirement,
-  };
-}
-
 function getVisibleOptions(item: ApplicationFormItem): string[] {
   return item.options && item.options.length > 0 ? item.options : ["", ""];
+}
+
+function reorderFirstGroupPrimaryFields(items: ApplicationFormItem[]): ApplicationFormItem[] {
+  const fixedOrder: Map<string, number> = new Map(
+    FIRST_GROUP_FIXED_FIELD_ORDER.map((fieldKey, index) => [fieldKey, index]),
+  );
+
+  return [...items].sort((a, b) => {
+    const aKey = canonicalizePrimaryContactFieldKey(a.fieldKey || a.label || "");
+    const bKey = canonicalizePrimaryContactFieldKey(b.fieldKey || b.label || "");
+    const aOrder = fixedOrder.get(aKey);
+    const bOrder = fixedOrder.get(bKey);
+
+    if (aOrder === undefined && bOrder === undefined) return 0;
+    if (aOrder === undefined) return 1;
+    if (bOrder === undefined) return -1;
+    return aOrder - bOrder;
+  });
 }
 
 function parseOptionIndex(optionId: string | number): number {
@@ -150,8 +161,7 @@ function SortableContainer({
 
 export function ApplicationFormBuilder({ groups, onChange, requirementOptions = [] }: ApplicationFormBuilderProps) {
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<string[]>([]);
-  const [hasAppliedPrimaryContactDefaults, setHasAppliedPrimaryContactDefaults] =
-    useState(false);
+  const [indicatorDraftByItemId, setIndicatorDraftByItemId] = useState<Record<string, string>>({});
 
   const availableRequirementOptions = Array.from(
     new Set(
@@ -162,51 +172,20 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
   );
 
   const setGroups = (next: ApplicationFormGroup[]) => {
-    onChange(next.map((g, idx) => ({ ...g, order: idx })));
+    const nextWithOrder = next.map((group, index) => {
+      if (index !== 0) {
+        return { ...group, order: index };
+      }
+
+      return {
+        ...group,
+        order: index,
+        items: reorderFirstGroupPrimaryFields(group.items || []),
+      };
+    });
+
+    onChange(nextWithOrder);
   };
-
-  useEffect(() => {
-    if (hasAppliedPrimaryContactDefaults) return;
-    const firstGroup = groups[0];
-    if (!firstGroup) return;
-
-    const hasEmail = firstGroup.items.some((item) => getItemFieldKey(item) === "email");
-    const hasPhone = firstGroup.items.some((item) => getItemFieldKey(item) === "phone");
-
-    if (hasEmail && hasPhone) {
-      setHasAppliedPrimaryContactDefaults(true);
-      return;
-    }
-
-    setGroups(
-      groups.map((group, index) => {
-        if (index !== 0) return group;
-
-        const nextItems = [...group.items];
-        if (!hasEmail) {
-          nextItems.push(
-            createPrimaryContactItem("email", "Email", availableRequirementOptions),
-          );
-        }
-        if (!hasPhone) {
-          nextItems.push(
-            createPrimaryContactItem("phone", "Phone Number", availableRequirementOptions),
-          );
-        }
-
-        return {
-          ...group,
-          items: nextItems,
-        };
-      }),
-    );
-
-    setHasAppliedPrimaryContactDefaults(true);
-  }, [
-    availableRequirementOptions,
-    groups,
-    hasAppliedPrimaryContactDefaults,
-  ]);
 
   const addGroup = () => {
     setGroups([...groups, createEmptyGroup(groups.length)]);
@@ -249,7 +228,7 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
     const item = group?.items.find((entry) => entry.id === itemId);
     const itemKey = item ? getItemFieldKey(item) : "";
 
-    if (groupIndex === 0 && LOCKED_NAME_FIELD_KEYS.has(itemKey)) {
+    if (groupIndex === 0 && PROTECTED_PRIMARY_FIELD_KEYS.has(itemKey)) {
       return;
     }
 
@@ -311,6 +290,40 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
     );
   };
 
+  const addAiIndicator = (groupId: string, itemId: string) => {
+    const draft = (indicatorDraftByItemId[itemId] || "").trim();
+    if (!draft) return;
+
+    const group = groups.find((entry) => entry.id === groupId);
+    const item = group?.items.find((entry) => entry.id === itemId);
+    const existingIndicators = Array.isArray(item?.aiIndicators) ? item.aiIndicators : [];
+
+    if (existingIndicators.some((indicator) => indicator.toLowerCase() === draft.toLowerCase())) {
+      setIndicatorDraftByItemId((prev) => ({ ...prev, [itemId]: "" }));
+      return;
+    }
+
+    updateItem(groupId, itemId, {
+      aiIndicators: [...existingIndicators, draft],
+    });
+
+    setIndicatorDraftByItemId((prev) => ({ ...prev, [itemId]: "" }));
+  };
+
+  const removeAiIndicator = (
+    groupId: string,
+    itemId: string,
+    indicatorIndex: number,
+  ) => {
+    const group = groups.find((entry) => entry.id === groupId);
+    const item = group?.items.find((entry) => entry.id === itemId);
+    const existingIndicators = Array.isArray(item?.aiIndicators) ? item.aiIndicators : [];
+
+    updateItem(groupId, itemId, {
+      aiIndicators: existingIndicators.filter((_, index) => index !== indicatorIndex),
+    });
+  };
+
   const isGroupCollapsed = (groupId: string) => collapsedGroupIds.includes(groupId);
 
   const toggleGroupCollapse = (groupId: string) => {
@@ -331,6 +344,23 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
 
   const handleItemDragEnd = (groupId: string, { active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
+
+    const groupIndex = groups.findIndex((group) => group.id === groupId);
+    const group = groups[groupIndex];
+    if (!group) return;
+
+    if (groupIndex === 0) {
+      const activeItem = group.items.find((item) => item.id === active.id);
+      const overItem = group.items.find((item) => item.id === over.id);
+      const activeKey = activeItem ? getItemFieldKey(activeItem) : "";
+      const overKey = overItem ? getItemFieldKey(overItem) : "";
+      if (
+        PROTECTED_PRIMARY_FIELD_KEYS.has(activeKey) ||
+        PROTECTED_PRIMARY_FIELD_KEYS.has(overKey)
+      ) {
+        return;
+      }
+    }
 
     setGroups(
       groups.map((group) => {
@@ -375,74 +405,6 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
     );
   };
 
-  const togglePrimaryContactField = (
-    groupId: string,
-    groupIndex: number,
-    fieldKey: "email" | "phone",
-    label: string,
-    enabled: boolean,
-  ) => {
-    if (groupIndex !== 0) return;
-
-    setGroups(
-      groups.map((group) => {
-        if (group.id !== groupId) return group;
-
-        const existingIndex = group.items.findIndex(
-          (item) => canonicalizePrimaryContactFieldKey(item.fieldKey || item.label || "") === fieldKey,
-        );
-
-        if (enabled) {
-          if (existingIndex >= 0) {
-            const existing = group.items[existingIndex];
-            const fallbackRequirement = availableRequirementOptions[0] || "";
-
-            const updatedItems = [...group.items];
-            updatedItems[existingIndex] = {
-              ...existing,
-              label,
-              fieldKey,
-              type: "text",
-              isMandatory: true,
-              autoFillEnabled:
-                existing.autoFillEnabled === undefined
-                  ? Boolean(fallbackRequirement)
-                  : Boolean(existing.autoFillEnabled),
-              autoFillRequirementName:
-                (existing.autoFillEnabled ?? Boolean(fallbackRequirement)) &&
-                !(existing.autoFillRequirementName || "").trim()
-                  ? fallbackRequirement
-                  : String(existing.autoFillRequirementName || "").trim(),
-            };
-
-            return {
-              ...group,
-              items: updatedItems,
-            };
-          }
-
-          return {
-            ...group,
-            items: [
-              ...group.items,
-              createPrimaryContactItem(fieldKey, label, availableRequirementOptions),
-            ],
-          };
-        }
-
-        if (existingIndex < 0) return group;
-
-        return {
-          ...group,
-          items: group.items.filter(
-            (item) =>
-              canonicalizePrimaryContactFieldKey(item.fieldKey || item.label || "") !== fieldKey,
-          ),
-        };
-      }),
-    );
-  };
-
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -451,7 +413,7 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
           Define dynamic groups (pages) and fields for applicants. Each field supports a required flag.
         </p>
         <p className="text-xs text-slate-500 mt-1">
-          Group #1 keeps Name fields protected and non-deletable. Email and Phone can be toggled on or off.
+          Group #1 keeps basic identity fields fixed in order. Names are always enabled.
         </p>
       </div>
 
@@ -536,41 +498,6 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                             onChange={(e) => updateGroup(group.id, { description: e.target.value })}
                           />
 
-                          {groupIndex === 0 && (
-                            <div className="rounded-md border border-slate-200 p-3 bg-slate-50">
-                              <p className="text-sm font-medium text-slate-700">Basic Details Controls</p>
-                              <p className="text-xs text-slate-500 mt-1 mb-2">
-                                Name fields are required and cannot be removed. Contact fields can be toggled.
-                              </p>
-                              <div className="flex flex-wrap gap-6 text-sm">
-                                {PRIMARY_CONTACT_FIELDS.map((contactField) => {
-                                  const isEnabled = group.items.some(
-                                    (item) => getItemFieldKey(item) === contactField.key,
-                                  );
-
-                                  return (
-                                    <label key={contactField.key} className="flex items-center gap-2">
-                                      <input
-                                        type="checkbox"
-                                        checked={isEnabled}
-                                        onChange={(e) =>
-                                          togglePrimaryContactField(
-                                            group.id,
-                                            groupIndex,
-                                            contactField.key,
-                                            contactField.label,
-                                            e.target.checked,
-                                          )
-                                        }
-                                      />
-                                      Include {contactField.label}
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          )}
-
                           <p className="text-sm font-medium">Form Items</p>
 
                           <DndContext
@@ -588,9 +515,13 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                     groupIndex === 0 && LOCKED_NAME_FIELD_KEYS.has(itemFieldKey);
                                   const isPrimaryContactField =
                                     groupIndex === 0 &&
-                                    PRIMARY_CONTACT_FIELDS.some((contactField) => contactField.key === itemFieldKey);
+                                    PRIMARY_CONTACT_FIELD_KEYS.has(itemFieldKey);
                                   const isProtectedPrimaryField =
                                     isLockedNameField || isPrimaryContactField;
+                                  const isItemEnabled = item.isEnabled !== false;
+                                  const aiIndicators = Array.isArray(item.aiIndicators)
+                                    ? item.aiIndicators
+                                    : [];
 
                                   const visibleOptions = getVisibleOptions(item);
                                   const optionIds = visibleOptions.map((_, optionIndex) => `${item.id}-option-${optionIndex}`);
@@ -598,20 +529,45 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                   return (
                                     <SortableContainer key={item.id} id={item.id}>
                                       {(itemDragHandleProps) => (
-                                        <div className="border border-slate-200 rounded-lg p-3 bg-slate-50 flex flex-col gap-3">
+                                        <div className={`border rounded-lg p-3 flex flex-col gap-3 ${
+                                          isItemEnabled
+                                            ? "border-slate-200 bg-slate-50"
+                                            : "border-slate-300 bg-slate-100"
+                                        }`}>
                                           <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <button
                                                 type="button"
-                                                className="text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing"
+                                                className={`text-slate-400 hover:text-slate-600 ${
+                                                  isProtectedPrimaryField
+                                                    ? "cursor-not-allowed opacity-50"
+                                                    : "cursor-grab active:cursor-grabbing"
+                                                }`}
                                                 aria-label="Drag item"
-                                                {...itemDragHandleProps}
+                                                {...(isProtectedPrimaryField ? {} : itemDragHandleProps)}
+                                                disabled={isProtectedPrimaryField}
                                               >
                                                 <GripVertical className="w-4 h-4" />
                                               </button>
                                               <p className="text-sm font-semibold">Item #{itemIndex + 1}</p>
                                             </div>
-                                            <div className="flex items-center gap-1">
+                                            <div className="flex items-center gap-3">
+                                              <div className="flex items-center gap-2">
+                                                <span className="text-xs font-medium text-slate-600">
+                                                  {isLockedNameField ? "Always On" : (isItemEnabled ? "Enabled" : "Disabled")}
+                                                </span>
+                                                <Switch
+                                                  checked={isLockedNameField ? true : isItemEnabled}
+                                                  disabled={isLockedNameField}
+                                                  onChange={(checked) =>
+                                                    updateItem(group.id, item.id, {
+                                                      isEnabled: checked,
+                                                    })
+                                                  }
+                                                />
+                                              </div>
+
+                                              <div className="flex items-center gap-1">
                                               <Button
                                                 type="button"
                                                 variant="ghost"
@@ -629,6 +585,7 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                                 rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
                                                 disabled={isProtectedPrimaryField}
                                               />
+                                              </div>
                                             </div>
                                           </div>
 
@@ -688,12 +645,12 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
 
                                           {isLockedNameField && (
                                             <p className="text-xs text-amber-700">
-                                              This Name field is protected in Group #1 and cannot be deleted.
+                                              This Name field is protected in Group #1. It is always enabled and cannot be deleted.
                                             </p>
                                           )}
                                           {isPrimaryContactField && (
                                             <p className="text-xs text-slate-600">
-                                              Use Basic Details Controls above to toggle this contact field on or off.
+                                              Contact fields stay in the fixed order and can be toggled using the switch on this card.
                                             </p>
                                           )}
 
@@ -755,6 +712,59 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                               value={item.placeholder || ""}
                                               onChange={(e) => updateItem(group.id, item.id, { placeholder: e.target.value })}
                                             />
+                                          )}
+
+                                          {item.type !== "consent" && (
+                                            <div className="flex flex-col gap-2 rounded-md border border-slate-200 p-3 bg-white">
+                                              <p className="text-sm font-medium text-slate-700">AI Indicators (Optional)</p>
+                                              <p className="text-xs text-slate-500">
+                                                Add extraction hints for this field (for example: starts with 09, has 11 digits, contains @).
+                                              </p>
+
+                                              {aiIndicators.length > 0 && (
+                                                <div className="flex flex-wrap gap-2">
+                                                  {aiIndicators.map((indicator, indicatorIndex) => (
+                                                    <span
+                                                      key={`${item.id}-indicator-${indicatorIndex}`}
+                                                      className="inline-flex items-center gap-2 px-2 py-1 rounded-md bg-slate-100 text-xs text-slate-700"
+                                                    >
+                                                      {indicator}
+                                                      <button
+                                                        type="button"
+                                                        className="text-slate-500 hover:text-red-600"
+                                                        onClick={() => removeAiIndicator(group.id, item.id, indicatorIndex)}
+                                                        aria-label="Remove AI indicator"
+                                                      >
+                                                        ×
+                                                      </button>
+                                                    </span>
+                                                  ))}
+                                                </div>
+                                              )}
+
+                                              <div className="flex gap-2 items-end">
+                                                <div className="flex-1">
+                                                  <Input
+                                                    label="Add Indicator"
+                                                    value={indicatorDraftByItemId[item.id] || ""}
+                                                    onChange={(e) =>
+                                                      setIndicatorDraftByItemId((prev) => ({
+                                                        ...prev,
+                                                        [item.id]: e.target.value,
+                                                      }))
+                                                    }
+                                                    placeholder="e.g. starts with 09"
+                                                  />
+                                                </div>
+                                                <Button
+                                                  type="button"
+                                                  variant="outlined"
+                                                  onClick={() => addAiIndicator(group.id, item.id)}
+                                                >
+                                                  Add
+                                                </Button>
+                                              </div>
+                                            </div>
                                           )}
 
                                           {(item.type === "radio" || item.type === "multiCheckbox") && (

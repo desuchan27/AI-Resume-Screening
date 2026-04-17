@@ -20,6 +20,7 @@ type PrefillDocumentInput = {
 type SourceMatcher = {
 	sourceKey: string;
 	labels: string[];
+	indicators: string[];
 };
 
 type ParsedPersonalData = {
@@ -43,6 +44,11 @@ const CORE_KEY_ALIASES: Record<string, string[]> = {
 	last_name: ["last_name", "lastname", "last name", "surname", "family_name", "family name"],
 	email: ["email", "e-mail", "email_address", "email address"],
 	phone: ["phone", "phone_number", "phone number", "mobile", "mobile_number", "mobile number", "contact", "contact_number", "contact number"],
+};
+
+const DEFAULT_CORE_AI_INDICATORS: Record<string, string[]> = {
+	email: ["contains @ symbol", "contains valid email domain like gmail.com"],
+	phone: ["starts with 09", "has exactly 11 digits"],
 };
 
 const CONTACT_CANONICAL_MAP: Record<string, "email" | "phone"> = {
@@ -192,9 +198,17 @@ function parseEmailFromText(fullText: string): string | undefined {
 	if (strict) return cleanExtractedValue(strict);
 
 	const spaced = fullText.match(/[A-Z0-9._%+-]+\s*@\s*[A-Z0-9.-]+\s*\.\s*[A-Z]{2,}/i)?.[0];
-	if (!spaced) return undefined;
+	if (spaced) {
+		const normalized = spaced.replace(/\s+/g, "");
+		return cleanExtractedValue(normalized);
+	}
 
-	const normalized = spaced.replace(/\s+/g, "");
+	const missingAt = fullText.match(
+		/([A-Z0-9._%+-]+)\s*(gmail|yahoo|outlook|hotmail|icloud|protonmail)\s*\.\s*(com|net|org|ph)/i,
+	);
+	if (!missingAt) return undefined;
+
+	const normalized = `${missingAt[1]}@${missingAt[2]}.${missingAt[3]}`.replace(/\s+/g, "");
 	return cleanExtractedValue(normalized);
 }
 
@@ -299,7 +313,12 @@ async function extractValuesWithGemini(
 		]),
 	);
 	const matcherGuide = sourceMatchers
-		.map((matcher) => `- ${normalizeFieldKey(matcher.sourceKey)}: ${matcher.labels.join(", ")}`)
+		.map((matcher) => {
+			const indicators = matcher.indicators.length > 0
+				? ` | indicators: ${matcher.indicators.join("; ")}`
+				: "";
+			return `- ${normalizeFieldKey(matcher.sourceKey)}: ${matcher.labels.join(", ")}${indicators}`;
+		})
 		.join("\n");
 	const coreGuide = coreKeys
 		.map((key) => `- ${key}: ${(CORE_KEY_ALIASES[key] || [key]).join(", ")}`)
@@ -393,44 +412,65 @@ function ensureCanonicalCoreValues(values: Record<string, string>, fullText: str
 }
 
 function buildSourceMatchersFromSchema(schema: ApplicationFormGroup[]): SourceMatcher[] {
-	const bySource = new Map<string, Set<string>>();
+	const bySource = new Map<string, { labels: Set<string>; indicators: Set<string> }>();
 
 	for (const group of schema) {
 		for (const item of group.items || []) {
+			if (item.isEnabled === false) continue;
 			if (item.type === "consent" || item.autoFillEnabled === false) continue;
 
 			const sourceKey = normalizeFieldKey(item.fieldKey || item.label || "");
 			if (!sourceKey) continue;
 
-			const labels = bySource.get(sourceKey) || new Set<string>();
+			const existing = bySource.get(sourceKey) || {
+				labels: new Set<string>(),
+				indicators: new Set<string>(),
+			};
 			const label = String(item.label || "").trim();
 			const fieldKey = String(item.fieldKey || "").trim();
 
 			if (label) {
-				labels.add(label);
-				labels.add(label.replace(/_/g, " "));
+				existing.labels.add(label);
+				existing.labels.add(label.replace(/_/g, " "));
 			}
 
 			if (fieldKey) {
-				labels.add(fieldKey);
-				labels.add(fieldKey.replace(/_/g, " "));
+				existing.labels.add(fieldKey);
+				existing.labels.add(fieldKey.replace(/_/g, " "));
 			}
 
-			labels.add(sourceKey.replace(/_/g, " "));
+			existing.labels.add(sourceKey.replace(/_/g, " "));
+
+			if (Array.isArray(item.aiIndicators)) {
+				for (const indicator of item.aiIndicators) {
+					const cleanedIndicator = String(indicator || "").trim();
+					if (cleanedIndicator) {
+						existing.indicators.add(cleanedIndicator);
+					}
+				}
+			}
 
 			const aliases = CORE_KEY_ALIASES[sourceKey] || [];
 			for (const alias of aliases) {
-				labels.add(alias);
+				existing.labels.add(alias);
 			}
 
-			bySource.set(sourceKey, labels);
+			const defaultIndicators = DEFAULT_CORE_AI_INDICATORS[sourceKey] || [];
+			for (const indicator of defaultIndicators) {
+				existing.indicators.add(indicator);
+			}
+
+			bySource.set(sourceKey, existing);
 		}
 	}
 
-	return Array.from(bySource.entries()).map(([sourceKey, labels]) => ({
+	return Array.from(bySource.entries()).map(([sourceKey, data]) => ({
 		sourceKey,
-		labels: Array.from(labels)
+		labels: Array.from(data.labels)
 			.map((label) => label.trim())
+			.filter(Boolean),
+		indicators: Array.from(data.indicators)
+			.map((indicator) => indicator.trim())
 			.filter(Boolean),
 	}));
 }
@@ -520,12 +560,21 @@ function resolveItemPrefillValue(
 	item: ApplicationFormItem,
 	extractedDocuments: ExtractedDocument[],
 ): string | string[] | undefined {
+	if (item.isEnabled === false) return undefined;
 	if (item.type === "consent") return undefined;
-	if (item.autoFillEnabled === false) return undefined;
 	if (extractedDocuments.length === 0) return undefined;
 
 	const sourceKey = canonicalizeContactFieldKey(item.fieldKey || item.label || "");
 	if (!sourceKey) return undefined;
+
+	const isCanonicalCoreField =
+		sourceKey === "first_name" ||
+		sourceKey === "middle_initial" ||
+		sourceKey === "last_name" ||
+		sourceKey === "email" ||
+		sourceKey === "phone";
+
+	if (item.autoFillEnabled === false && !isCanonicalCoreField) return undefined;
 
 	const selectedRequirementKey = normalizeRequirementKey(item.autoFillRequirementName || "");
 	const prioritizedDocuments = selectedRequirementKey
@@ -558,19 +607,27 @@ function buildDynamicFormPrefill(
 ): {
 	prefillValues: Record<string, string | string[]>;
 	targetedGroupIds: string[];
+	targetedFieldKeys: string[];
 } {
 	const sorted = [...schema].sort((a, b) => (a.order || 0) - (b.order || 0));
 	const targetGroups = mode === "all-groups" ? sorted : sorted.slice(0, 1);
 
 	const values: Record<string, string | string[]> = {};
+	const targetedFieldKeys = new Set<string>();
 	const seenCanonicalContacts = new Set<string>();
 
 	for (const group of targetGroups) {
 		for (const item of group.items || []) {
+			if (item.isEnabled === false) continue;
+
+			const fieldKey = normalizeFieldKey(item.fieldKey || item.label || "");
+			if (fieldKey) {
+				targetedFieldKeys.add(fieldKey);
+			}
+
 			const value = resolveItemPrefillValue(item, extractedDocuments);
 			if (value === undefined) continue;
 
-			const fieldKey = normalizeFieldKey(item.fieldKey || item.label || "");
 			if (!fieldKey) continue;
 
 			const canonicalContactKey = CONTACT_CANONICAL_MAP[fieldKey];
@@ -588,6 +645,7 @@ function buildDynamicFormPrefill(
 	return {
 		prefillValues: values,
 		targetedGroupIds: targetGroups.map((group) => group.id),
+		targetedFieldKeys: Array.from(targetedFieldKeys),
 	};
 }
 
@@ -611,9 +669,11 @@ function mapSchemaFromTables(
 					label: item.label,
 					fieldKey: item.fieldKey,
 					type: item.type,
+					isEnabled: item.isEnabled,
 					isMandatory: item.isMandatory,
 					description: item.description || "",
 					placeholder: item.placeholder || "",
+					aiIndicators: Array.isArray(item.aiIndicators) ? item.aiIndicators : [],
 					options: Array.isArray(item.options) ? item.options : [],
 					allowOther: item.allowOther,
 					autoFillEnabled: item.autoFillEnabled,
@@ -802,6 +862,27 @@ export async function POST(req: NextRequest) {
 			prefillMode === "all-groups" ? "all-groups" : "first-group",
 		);
 
+		const dynamicFormValues: Record<string, string | string[]> = {
+			...built.prefillValues,
+		};
+
+		const targetedFieldKeySet = new Set(built.targetedFieldKeys);
+		const coreFallbackValues: Record<string, string> = {
+			first_name: basicDetails.firstName,
+			middle_initial: basicDetails.middleInitial,
+			last_name: basicDetails.lastName,
+			email: basicDetails.email,
+			phone: basicDetails.phone,
+		};
+
+		for (const [fieldKey, fallbackValue] of Object.entries(coreFallbackValues)) {
+			if (!targetedFieldKeySet.has(fieldKey)) continue;
+			if (!fallbackValue || !fallbackValue.trim()) continue;
+			if (dynamicFormValues[fieldKey] !== undefined) continue;
+
+			dynamicFormValues[fieldKey] = fallbackValue;
+		}
+
 		return NextResponse.json(
 			{
 				success: true,
@@ -824,7 +905,7 @@ export async function POST(req: NextRequest) {
 					confidence: document.parsed.confidence,
 					extractedKeys: Object.keys(document.parsed.values),
 				})),
-				dynamicFormValues: built.prefillValues,
+				dynamicFormValues,
 				prefillMeta: {
 					mode: prefillMode === "all-groups" ? "all-groups" : "first-group",
 					targetedGroupIds: built.targetedGroupIds,

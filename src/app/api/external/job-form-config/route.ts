@@ -25,6 +25,13 @@ const SYSTEM_FIELD_LABELS: Record<string, string> = {
 };
 
 const SYSTEM_FIELD_KEYS = new Set(Object.keys(SYSTEM_FIELD_LABELS));
+const FIRST_GROUP_FIXED_FIELD_ORDER = [
+  "first_name",
+  "middle_initial",
+  "last_name",
+  "email",
+  "phone",
+] as const;
 
 function normalizeFieldKey(value: string): string {
   return value
@@ -46,25 +53,38 @@ function normalizeAndDedupeFirstGroupSystemFields(
 
   const firstGroup = schema[0];
   const seenSystemKeys = new Set<string>();
+  const fixedOrderMap: Map<string, number> = new Map(
+    FIRST_GROUP_FIXED_FIELD_ORDER.map((fieldKey, index) => [fieldKey, index]),
+  );
 
-  const normalizedItems = (firstGroup.items || [])
-    .map((item) => {
-      const canonicalFieldKey = toCanonicalFieldKey(item.fieldKey || item.label || "");
-      if (!canonicalFieldKey) return null;
+  const normalizedItems: ApplicationFormGroup["items"] = [];
+  for (const item of firstGroup.items || []) {
+    if (item.isEnabled === false) continue;
 
-      return {
-        ...item,
-        fieldKey: canonicalFieldKey,
-        label: SYSTEM_FIELD_LABELS[canonicalFieldKey] || item.label,
-      };
-    })
-    .filter((item): item is ApplicationFormGroup["items"][number] => Boolean(item))
-    .filter((item) => {
-      if (!SYSTEM_FIELD_KEYS.has(item.fieldKey)) return true;
-      if (seenSystemKeys.has(item.fieldKey)) return false;
-      seenSystemKeys.add(item.fieldKey);
-      return true;
+    const canonicalFieldKey = toCanonicalFieldKey(item.fieldKey || item.label || "");
+    if (!canonicalFieldKey) continue;
+
+    if (SYSTEM_FIELD_KEYS.has(canonicalFieldKey)) {
+      if (seenSystemKeys.has(canonicalFieldKey)) continue;
+      seenSystemKeys.add(canonicalFieldKey);
+    }
+
+    normalizedItems.push({
+      ...item,
+      fieldKey: canonicalFieldKey,
+      isEnabled: item.isEnabled === undefined ? true : Boolean(item.isEnabled),
+      label: SYSTEM_FIELD_LABELS[canonicalFieldKey] || item.label,
     });
+  }
+
+  normalizedItems.sort((a, b) => {
+    const aOrder = fixedOrderMap.get(a.fieldKey);
+    const bOrder = fixedOrderMap.get(b.fieldKey);
+    if (aOrder === undefined && bOrder === undefined) return 0;
+    if (aOrder === undefined) return 1;
+    if (bOrder === undefined) return -1;
+    return aOrder - bOrder;
+  });
 
   return [
     {
@@ -162,14 +182,17 @@ export async function GET(req: NextRequest) {
             label: item.label,
             fieldKey: toCanonicalFieldKey(item.fieldKey),
             type: item.type,
+            isEnabled: item.isEnabled,
             isMandatory: item.isMandatory,
             description: item.description || "",
             placeholder: item.placeholder || "",
+            aiIndicators: Array.isArray(item.aiIndicators) ? item.aiIndicators : [],
             options: Array.isArray(item.options) ? item.options : [],
             allowOther: item.allowOther,
             autoFillEnabled: item.autoFillEnabled,
             autoFillRequirementName: item.autoFillRequirementName || "",
-          }));
+          }))
+          .filter((item) => item.isEnabled !== false);
 
         if (items.length === 0) return null;
 

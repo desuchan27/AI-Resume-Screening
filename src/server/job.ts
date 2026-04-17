@@ -48,6 +48,14 @@ const SYSTEM_FIELD_LABELS: Record<string, string> = {
 };
 
 const SYSTEM_FIELD_KEYS = new Set(Object.keys(SYSTEM_FIELD_LABELS));
+const LOCKED_NAME_FIELD_KEYS = new Set(["first_name", "middle_initial", "last_name"]);
+const FIRST_GROUP_FIXED_FIELD_ORDER = [
+  "first_name",
+  "middle_initial",
+  "last_name",
+  "email",
+  "phone",
+] as const;
 
 const toCanonicalFieldKey = (value: string) => {
   const normalized = normalizeFieldKey(value);
@@ -61,6 +69,9 @@ const normalizeAndDedupeFirstGroupSystemFields = (
 
   const firstGroup = schema[0];
   const seenSystemKeys = new Set<string>();
+  const fixedOrderMap: Map<string, number> = new Map(
+    FIRST_GROUP_FIXED_FIELD_ORDER.map((fieldKey, index) => [fieldKey, index]),
+  );
 
   const normalizedItems: ApplicationFormGroup["items"] = [];
 
@@ -72,6 +83,11 @@ const normalizeAndDedupeFirstGroupSystemFields = (
       ...item,
       fieldKey: canonicalFieldKey,
       label: SYSTEM_FIELD_LABELS[canonicalFieldKey] || item.label,
+      isEnabled: LOCKED_NAME_FIELD_KEYS.has(canonicalFieldKey)
+        ? true
+        : item.isEnabled === undefined
+          ? true
+          : Boolean(item.isEnabled),
     };
 
     if (SYSTEM_FIELD_KEYS.has(normalizedItem.fieldKey)) {
@@ -83,6 +99,15 @@ const normalizeAndDedupeFirstGroupSystemFields = (
 
     normalizedItems.push(normalizedItem);
   }
+
+  normalizedItems.sort((a, b) => {
+    const aOrder = fixedOrderMap.get(a.fieldKey);
+    const bOrder = fixedOrderMap.get(b.fieldKey);
+    if (aOrder === undefined && bOrder === undefined) return 0;
+    if (aOrder === undefined) return 1;
+    if (bOrder === undefined) return -1;
+    return aOrder - bOrder;
+  });
 
   return [
     {
@@ -124,9 +149,17 @@ const normalizeApplicationFormSchemaForStorage = (
         label,
         fieldKey,
         type,
+        isEnabled: LOCKED_NAME_FIELD_KEYS.has(fieldKey)
+          ? true
+          : item.isEnabled === undefined
+            ? true
+            : Boolean(item.isEnabled),
         isMandatory: Boolean(item.isMandatory),
         description: String(item.description || "").trim(),
         placeholder: String(item.placeholder || "").trim(),
+        aiIndicators: Array.isArray(item.aiIndicators)
+          ? item.aiIndicators.map((indicator) => String(indicator || "").trim()).filter(Boolean)
+          : [],
         options: Array.isArray(item.options)
           ? item.options.map((option) => String(option || "").trim()).filter(Boolean)
           : [],
@@ -262,9 +295,11 @@ export const createJob = async (
             label: item.label,
             fieldKey: item.fieldKey,
             type: item.type,
+            isEnabled: item.isEnabled === undefined ? true : Boolean(item.isEnabled),
             isMandatory: Boolean(item.isMandatory),
             description: item.description,
             placeholder: item.placeholder,
+            aiIndicators: item.aiIndicators || [],
             options: item.options || [],
             allowOther: Boolean(item.allowOther),
             autoFillEnabled: Boolean(item.autoFillEnabled),
@@ -502,9 +537,11 @@ export const updateJob = async (
               label: item.label,
               fieldKey: item.fieldKey,
               type: item.type,
+              isEnabled: item.isEnabled === undefined ? true : Boolean(item.isEnabled),
               isMandatory: Boolean(item.isMandatory),
               description: item.description,
               placeholder: item.placeholder,
+              aiIndicators: item.aiIndicators || [],
               options: item.options || [],
               allowOther: Boolean(item.allowOther),
               autoFillEnabled: Boolean(item.autoFillEnabled),
@@ -657,9 +694,11 @@ export const getJobBySlug = async (slug: string) => {
             label: item.label,
             fieldKey: toCanonicalFieldKey(item.fieldKey),
             type: item.type,
+            isEnabled: item.isEnabled,
             isMandatory: item.isMandatory,
             description: item.description || "",
             placeholder: item.placeholder || "",
+            aiIndicators: Array.isArray(item.aiIndicators) ? item.aiIndicators : [],
             options: Array.isArray(item.options) ? item.options : [],
             allowOther: item.allowOther,
             autoFillEnabled: item.autoFillEnabled,

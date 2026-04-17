@@ -113,6 +113,26 @@ const TOGGLEABLE_CONTACT_FIELDS: BasicPersonalFieldDefinition[] = [
   { fieldKey: "phone", label: "Phone Number", isMandatory: true },
 ];
 
+const FIRST_GROUP_FIXED_FIELD_ORDER = [
+  "first_name",
+  "middle_initial",
+  "last_name",
+  "email",
+  "phone",
+] as const;
+
+const LOCKED_NAME_FIELD_KEY_SET = new Set(LOCKED_NAME_FIELDS.map((field) => field.fieldKey));
+
+const DEFAULT_AI_INDICATORS_BY_FIELD_KEY: Record<string, string[]> = {
+  email: ["contains @ symbol", "contains valid email domain like gmail.com"],
+  phone: ["starts with 09", "has exactly 11 digits"],
+};
+
+const getDefaultAiIndicators = (fieldKey: string): string[] =>
+  DEFAULT_AI_INDICATORS_BY_FIELD_KEY[fieldKey]
+    ? [...DEFAULT_AI_INDICATORS_BY_FIELD_KEY[fieldKey]]
+    : [];
+
 const CONTACT_FIELD_CANONICAL_MAP: Record<string, "email" | "phone"> = {
   email: "email",
   email_address: "email",
@@ -141,9 +161,11 @@ const createSystemFieldItem = (
     label: field.label,
     fieldKey: field.fieldKey,
     type: "text",
+    isEnabled: true,
     isMandatory: field.isMandatory,
     description: "",
     placeholder: "",
+    aiIndicators: getDefaultAiIndicators(field.fieldKey),
     options: [],
     allowOther: false,
     autoFillEnabled: Boolean(fallbackRequirement),
@@ -170,8 +192,12 @@ const ensureApplicationFormSchema = (
           id: item.id || crypto.randomUUID(),
           label: String(item.label || "").trim(),
           fieldKey: toCanonicalFieldKey(String(item.fieldKey || item.label || "")),
+          isEnabled: item.isEnabled === undefined ? true : Boolean(item.isEnabled),
           description: String(item.description || "").trim(),
           placeholder: String(item.placeholder || "").trim(),
+          aiIndicators: Array.isArray(item.aiIndicators)
+            ? item.aiIndicators.map((indicator) => String(indicator || "").trim()).filter(Boolean)
+            : getDefaultAiIndicators(toCanonicalFieldKey(String(item.fieldKey || item.label || ""))),
           options: Array.isArray(item.options)
             ? item.options.map((option) => String(option || "").trim()).filter(Boolean)
             : [],
@@ -179,8 +205,6 @@ const ensureApplicationFormSchema = (
         } as ApplicationFormItem))
       : [],
   }));
-
-  const wasEmpty = next.length === 0;
 
   if (next.length === 0) {
     next.push({
@@ -226,6 +250,14 @@ const ensureApplicationFormSchema = (
       label: item.label || systemField.label,
       fieldKey: systemField.fieldKey,
       type: "text",
+      isEnabled:
+        systemField.fieldKey === "first_name" ||
+        systemField.fieldKey === "middle_initial" ||
+        systemField.fieldKey === "last_name"
+          ? true
+          : item.isEnabled === undefined
+            ? true
+            : Boolean(item.isEnabled),
       isMandatory: systemField.isMandatory,
     });
   }
@@ -253,7 +285,19 @@ const ensureApplicationFormSchema = (
       label: existing.label || field.label,
       fieldKey: field.fieldKey,
       type: "text",
+      isEnabled:
+        field.fieldKey === "first_name" ||
+        field.fieldKey === "middle_initial" ||
+        field.fieldKey === "last_name"
+          ? true
+          : existing.isEnabled === undefined
+            ? true
+            : Boolean(existing.isEnabled),
       isMandatory: field.isMandatory,
+      aiIndicators:
+        Array.isArray(existing.aiIndicators) && existing.aiIndicators.length > 0
+          ? existing.aiIndicators
+          : getDefaultAiIndicators(field.fieldKey),
       autoFillEnabled: nextAutoFillEnabled,
       autoFillRequirementName:
         nextAutoFillEnabled && !existing.autoFillRequirementName
@@ -266,11 +310,24 @@ const ensureApplicationFormSchema = (
     upsertField(field);
   }
 
-  if (wasEmpty) {
-    for (const field of TOGGLEABLE_CONTACT_FIELDS) {
-      upsertField(field);
-    }
+  for (const field of TOGGLEABLE_CONTACT_FIELDS) {
+    upsertField(field);
   }
+
+  const fixedFieldOrder: Map<string, number> = new Map(
+    FIRST_GROUP_FIXED_FIELD_ORDER.map((fieldKey, index) => [fieldKey, index]),
+  );
+  firstGroup.items = [...(firstGroup.items || [])].sort((a, b) => {
+    const aKey = normalizeFieldKey(a.fieldKey || a.label || "");
+    const bKey = normalizeFieldKey(b.fieldKey || b.label || "");
+    const aOrder = fixedFieldOrder.get(aKey);
+    const bOrder = fixedFieldOrder.get(bKey);
+
+    if (aOrder === undefined && bOrder === undefined) return 0;
+    if (aOrder === undefined) return 1;
+    if (bOrder === undefined) return -1;
+    return aOrder - bOrder;
+  });
 
   return next.map((group, index) => ({
     ...group,
@@ -315,11 +372,20 @@ const normalizeApplicationFormSchema = (
               return {
                 id: String(parsedItem.id || crypto.randomUUID()),
                 label,
-                fieldKey,
+                fieldKey: toCanonicalFieldKey(fieldKey),
                 type,
+                isEnabled:
+                  parsedItem.isEnabled === undefined
+                    ? true
+                    : Boolean(parsedItem.isEnabled),
                 isMandatory: Boolean(parsedItem.isMandatory),
                 description: String(parsedItem.description || "").trim(),
                 placeholder: String(parsedItem.placeholder || "").trim(),
+                aiIndicators: Array.isArray(parsedItem.aiIndicators)
+                  ? parsedItem.aiIndicators
+                      .map((indicator) => String(indicator || "").trim())
+                      .filter(Boolean)
+                  : getDefaultAiIndicators(fieldKey),
                 options,
                 allowOther: Boolean(parsedItem.allowOther),
                 autoFillEnabled:
@@ -686,6 +752,7 @@ export function JobForm({ type, slug }: JobFormProps) {
       formData.applicationFormSchema.some((group) =>
         group.items.some(
           (item) =>
+            item.isEnabled !== false &&
             item.type !== "consent" &&
             Boolean(item.autoFillEnabled) &&
             !(item.autoFillRequirementName || "").trim(),
@@ -780,11 +847,20 @@ export function JobForm({ type, slug }: JobFormProps) {
           .map((item) => ({
             id: item.id || crypto.randomUUID(),
             label: item.label.trim(),
-            fieldKey: normalizeFieldKey(item.fieldKey || item.label),
+            fieldKey: toCanonicalFieldKey(item.fieldKey || item.label),
             type: item.type,
+            isEnabled:
+              LOCKED_NAME_FIELD_KEY_SET.has(
+                toCanonicalFieldKey(item.fieldKey || item.label),
+              )
+                ? true
+                : item.isEnabled === undefined
+                  ? true
+                  : Boolean(item.isEnabled),
             isMandatory: Boolean(item.isMandatory),
             description: (item.description || "").trim(),
             placeholder: (item.placeholder || "").trim(),
+            aiIndicators: (item.aiIndicators || []).map((indicator) => indicator.trim()).filter(Boolean),
             options: (item.options || []).map((option) => option.trim()).filter(Boolean),
             allowOther: Boolean(item.allowOther),
             autoFillEnabled:

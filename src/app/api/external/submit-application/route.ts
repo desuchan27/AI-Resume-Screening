@@ -210,6 +210,7 @@ export async function POST(req: NextRequest) {
         .select({
           id: applicationFormItem.id,
           fieldKey: applicationFormItem.fieldKey,
+          isEnabled: applicationFormItem.isEnabled,
         })
         .from(applicationFormItem)
         .innerJoin(
@@ -219,7 +220,9 @@ export async function POST(req: NextRequest) {
         .where(eq(applicationFormGroup.jobPostingId, jobId));
 
       const formItemIdByFieldKey = new Map(
-        formItems.map((item) => [normalizeFieldKey(item.fieldKey), item.id]),
+        formItems
+          .filter((item) => item.isEnabled !== false)
+          .map((item) => [normalizeFieldKey(item.fieldKey), item.id]),
       );
 
       // Check for existing application with same email for this job IN THE CURRENT BATCH

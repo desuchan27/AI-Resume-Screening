@@ -10,9 +10,11 @@ export interface ApplicationFormItem {
   label: string;
   fieldKey: string;
   type: ApplicationFormFieldType;
+  isEnabled?: boolean;
   isMandatory: boolean;
   description?: string;
   placeholder?: string;
+  aiIndicators?: string[];
   options?: string[];
   allowOther?: boolean;
   autoFillEnabled?: boolean;
