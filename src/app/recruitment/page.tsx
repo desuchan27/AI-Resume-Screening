@@ -27,13 +27,17 @@ function RecruitmentPage() {
     }>
   >([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     async function fetchJobs() {
       setLoading(true);
+      setError("");
       const response = await getJobs();
       if (response.success && response.jobs) {
         setJobs(response.jobs);
+      } else {
+        setError(response.message || "Failed to load recruitment jobs.");
       }
       setLoading(false);
     }
@@ -65,6 +69,10 @@ function RecruitmentPage() {
       <Separator />
       {loading ? (
         <JobListTableSkeleton />
+      ) : error ? (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {error}
+        </div>
       ) : (
         <JobListTable jobs={jobs} />
       )}

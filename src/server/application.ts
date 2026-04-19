@@ -13,6 +13,7 @@ import {
 } from "@/db/schema";
 import { eq, desc, and } from "drizzle-orm";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
+import { resolveActiveAnalysisPromptTemplate } from "@/lib/analysis-prompt-template";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
   try {
@@ -492,7 +493,11 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
             documents: applicantDocuments
         },
         jobRequirementPreferences: processedPreferences,
-        customPromptTemplate: process.env.GEMINI_ANALYSIS_PROMPT_TEMPLATE,
+        customPromptTemplate: resolveActiveAnalysisPromptTemplate({
+          templates: job.aiPromptTemplates,
+          activeTemplateId: job.activeAiPromptTemplateId,
+          fallbackTemplate: job.aiPromptTemplate,
+        }),
     });
 
     // 6. Save Result (Update or Insert)

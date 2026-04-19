@@ -9,6 +9,7 @@ import {
   real,
 } from "drizzle-orm/pg-core";
 import type { ApplicationFormFieldType, ApplicationFormGroup } from "@/types/application-form";
+import type { AnalysisPromptTemplateItem } from "@/types/job";
 
 // --- ENUMS ---
 export const userRoleEnum = pgEnum("user_role", ["ADMIN", "SUPERADMIN"]);
@@ -113,6 +114,13 @@ export const jobPosting = pgTable("job_posting", {
   title: text("title").notNull(),
   slug: text("slug").notNull().unique(), // URL-friendly version of title
   description: text("description").notNull(), 
+  aiPromptTemplate: text("ai_prompt_template"),
+  aiPromptTemplateDraft: text("ai_prompt_template_draft"),
+  aiPromptTemplates: jsonb("ai_prompt_templates")
+    .$type<AnalysisPromptTemplateItem[]>()
+    .notNull()
+    .default([]),
+  activeAiPromptTemplateId: text("ai_active_prompt_template_id"),
   
   status: jobStatusEnum("status").default("DRAFT").notNull(),
   deadline: timestamp("deadline"),  

@@ -15,6 +15,7 @@ import { eq, and, isNull } from "drizzle-orm";
 import { 
   analyzeApplication
 } from "@/lib/gemini";
+import { resolveActiveAnalysisPromptTemplate } from "@/lib/analysis-prompt-template";
 import { AIScreeningResult } from "@/types/job";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 
@@ -481,7 +482,11 @@ export async function POST(req: NextRequest) {
                 },
                 applicantPhotoUrl: applicantImage || undefined,
                 jobRequirementPreferences: processedPreferences,
-                customPromptTemplate: process.env.GEMINI_ANALYSIS_PROMPT_TEMPLATE,
+                customPromptTemplate: resolveActiveAnalysisPromptTemplate({
+                  templates: job.aiPromptTemplates,
+                  activeTemplateId: job.activeAiPromptTemplateId,
+                  fallbackTemplate: job.aiPromptTemplate,
+                }),
             });
 
             // SAVE ANALYSIS TO DB

@@ -1,7 +1,7 @@
 "use client";
 
 import { createJob, getJobBySlug, updateJob, deleteJob } from "@/server/job";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Input } from "./input";
 import { ApplicationFormBuilder } from "./application-form-builder";
 import { Button } from "../buttons/button";
@@ -34,6 +34,18 @@ import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import { StatusDropdown } from "@/components/ui/status-dropdown";
 import Separator from "../layout/separator";
 import { Switch } from "../buttons/switch";
+import {
+  ANALYSIS_PROMPT_TEMPLATE_PLACEHOLDER_LABELS,
+  autocorrectAnalysisPromptTemplatePlaceholdersDetailed,
+  type AnalysisPromptPlaceholderCorrection,
+  DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID,
+  DEFAULT_ANALYSIS_PROMPT_TEMPLATE_NAME,
+  DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+  ensureAnalysisPromptTemplateSet,
+  organizeAnalysisPromptTemplate,
+  type AnalysisPromptTemplateItem,
+  normalizeAnalysisPromptTemplate,
+} from "@/lib/analysis-prompt-template";
 import type {
   ApplicationFormGroup,
   ApplicationFormItem,
@@ -60,6 +72,8 @@ type QualificationInput = {
   weight: number;
 };
 
+type PromptTemplateInput = AnalysisPromptTemplateItem;
+
 type EditableStatus = "DRAFT" | "ACTIVE" | "CLOSED";
 
 type FetchedQualification = {
@@ -81,6 +95,10 @@ type FetchedRequirement = {
 
 type FetchedJob = {
   passingScore?: number | null;
+  aiPromptTemplate?: string | null;
+  aiPromptTemplateDraft?: string | null;
+  aiPromptTemplates?: PromptTemplateInput[] | null;
+  activeAiPromptTemplateId?: string | null;
 };
 
 type FetchedApplicationFormItem = Partial<ApplicationFormItem>;
@@ -459,6 +477,17 @@ export function JobForm({ type, slug }: JobFormProps) {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
+    analysisPromptTemplate: DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+    analysisPromptTemplateDraft: DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+    analysisPromptTemplates: [
+      {
+        id: DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID,
+        name: DEFAULT_ANALYSIS_PROMPT_TEMPLATE_NAME,
+        template: DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+      },
+    ] as PromptTemplateInput[],
+    activeAnalysisPromptTemplateId: DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID,
+    selectedAnalysisPromptTemplateId: DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID,
     passingScore: "75",
     qualifications: [] as QualificationInput[],
     postingRequirements: [] as RequirementInput[],
@@ -486,6 +515,17 @@ export function JobForm({ type, slug }: JobFormProps) {
   const [isQualificationsCollapsed, setIsQualificationsCollapsed] = useState(false);
   const [isRequirementsCollapsed, setIsRequirementsCollapsed] = useState(false);
   const [isApplicationBuilderCollapsed, setIsApplicationBuilderCollapsed] = useState(false);
+  const [isAiPromptTemplatesCollapsed, setIsAiPromptTemplatesCollapsed] = useState(true);
+  const [placeholderSuggestions, setPlaceholderSuggestions] = useState<string[]>([]);
+  const [isPlaceholderSuggestionOpen, setIsPlaceholderSuggestionOpen] = useState(false);
+  const [activePlaceholderSuggestionIndex, setActivePlaceholderSuggestionIndex] = useState(0);
+  const [placeholderSuggestionRange, setPlaceholderSuggestionRange] = useState<{
+    start: number;
+    end: number;
+  } | null>(null);
+
+  const templateEditorTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const templateEditorHighlightRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const fetchJob = async () => {
@@ -523,9 +563,27 @@ export function JobForm({ type, slug }: JobFormProps) {
             ),
           );
 
+          const promptSet = ensureAnalysisPromptTemplateSet({
+            templates: fetchedJob.aiPromptTemplates,
+            activeTemplateId: fetchedJob.activeAiPromptTemplateId,
+            fallbackTemplate: fetchedJob.aiPromptTemplate,
+          });
+
+          const selectedPromptTemplateId =
+            promptSet.activeTemplateId || DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID;
+          const selectedPromptTemplate =
+            promptSet.templates.find(
+              (template) => template.id === selectedPromptTemplateId,
+            ) || promptSet.templates[0];
+
           const mappedData = {
             title: result.job.title || "",
             description: result.job.description || "",
+            analysisPromptTemplate: promptSet.activeTemplate,
+            analysisPromptTemplateDraft: selectedPromptTemplate?.template || promptSet.activeTemplate,
+            analysisPromptTemplates: promptSet.templates,
+            activeAnalysisPromptTemplateId: promptSet.activeTemplateId,
+            selectedAnalysisPromptTemplateId: selectedPromptTemplateId,
             passingScore: String(
               clampPercentage(fetchedPassingScore),
             ),
@@ -564,6 +622,161 @@ export function JobForm({ type, slug }: JobFormProps) {
     fetchJob();
   }, [isEditMode, slug]);
 
+  const syncTemplateEditorScroll = () => {
+    if (!templateEditorTextareaRef.current || !templateEditorHighlightRef.current) {
+      return;
+    }
+
+    templateEditorHighlightRef.current.scrollTop =
+      templateEditorTextareaRef.current.scrollTop;
+    templateEditorHighlightRef.current.scrollLeft =
+      templateEditorTextareaRef.current.scrollLeft;
+  };
+
+  const closePlaceholderSuggestions = () => {
+    setIsPlaceholderSuggestionOpen(false);
+    setPlaceholderSuggestions([]);
+    setActivePlaceholderSuggestionIndex(0);
+    setPlaceholderSuggestionRange(null);
+  };
+
+  const updateSelectedPromptTemplateContent = (content: string) => {
+    setFormData((prev) => {
+      const selectedId = prev.selectedAnalysisPromptTemplateId;
+      const nextTemplates = prev.analysisPromptTemplates.map((template) =>
+        template.id === selectedId
+          ? {
+              ...template,
+              template: content,
+            }
+          : template,
+      );
+
+      const next = {
+        ...prev,
+        analysisPromptTemplateDraft: content,
+        analysisPromptTemplates: nextTemplates,
+      };
+
+      if (selectedId === prev.activeAnalysisPromptTemplateId) {
+        next.analysisPromptTemplate = content;
+      }
+
+      return next;
+    });
+  };
+
+  const updatePlaceholderSuggestions = (content: string, cursorPosition: number) => {
+    const beforeCursor = content.slice(0, cursorPosition);
+    const partial = beforeCursor.match(/\{\{[a-zA-Z0-9_]*$/);
+
+    if (!partial) {
+      closePlaceholderSuggestions();
+      return;
+    }
+
+    const typed = partial[0].slice(2).toLowerCase();
+    const filtered = ANALYSIS_PROMPT_TEMPLATE_PLACEHOLDER_LABELS.filter((token) =>
+      token.slice(2, -2).toLowerCase().startsWith(typed),
+    );
+
+    if (filtered.length === 0) {
+      closePlaceholderSuggestions();
+      return;
+    }
+
+    setPlaceholderSuggestions(filtered);
+    setActivePlaceholderSuggestionIndex(0);
+    setIsPlaceholderSuggestionOpen(true);
+    setPlaceholderSuggestionRange({
+      start: cursorPosition - partial[0].length,
+      end: cursorPosition,
+    });
+  };
+
+  const adjustCursorForPlaceholderCorrections = (
+    cursorPosition: number,
+    corrections: AnalysisPromptPlaceholderCorrection[],
+  ) => {
+    let adjustedCursor = cursorPosition;
+
+    for (const correction of corrections) {
+      const originalLength = correction.end - correction.start;
+      const delta = correction.replacement.length - originalLength;
+
+      if (correction.end <= adjustedCursor) {
+        adjustedCursor += delta;
+        continue;
+      }
+
+      if (correction.start < adjustedCursor) {
+        adjustedCursor = correction.start + correction.replacement.length;
+      }
+    }
+
+    return Math.max(0, adjustedCursor);
+  };
+
+  const applyPlaceholderSuggestion = (token: string) => {
+    if (!placeholderSuggestionRange) return;
+
+    const current = formData.analysisPromptTemplateDraft;
+    const nextValue =
+      current.slice(0, placeholderSuggestionRange.start) +
+      token +
+      current.slice(placeholderSuggestionRange.end);
+
+    updateSelectedPromptTemplateContent(nextValue);
+    closePlaceholderSuggestions();
+
+    const nextCursor = placeholderSuggestionRange.start + token.length;
+    requestAnimationFrame(() => {
+      if (!templateEditorTextareaRef.current) return;
+      templateEditorTextareaRef.current.focus();
+      templateEditorTextareaRef.current.setSelectionRange(nextCursor, nextCursor);
+      updatePlaceholderSuggestions(nextValue, nextCursor);
+    });
+  };
+
+  const handleTemplateEditorKeyDown = (
+    event: React.KeyboardEvent<HTMLTextAreaElement>,
+  ) => {
+    if (!isPlaceholderSuggestionOpen || placeholderSuggestions.length === 0) {
+      return;
+    }
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActivePlaceholderSuggestionIndex((prev) =>
+        prev + 1 >= placeholderSuggestions.length ? 0 : prev + 1,
+      );
+      return;
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActivePlaceholderSuggestionIndex((prev) =>
+        prev - 1 < 0 ? placeholderSuggestions.length - 1 : prev - 1,
+      );
+      return;
+    }
+
+    if (event.key === "Enter" || event.key === "Tab") {
+      event.preventDefault();
+      applyPlaceholderSuggestion(
+        placeholderSuggestions[
+          Math.max(0, Math.min(activePlaceholderSuggestionIndex, placeholderSuggestions.length - 1))
+        ],
+      );
+      return;
+    }
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closePlaceholderSuggestions();
+    }
+  };
+
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
@@ -581,6 +794,33 @@ export function JobForm({ type, slug }: JobFormProps) {
         ...prev,
         passingScore: String(clampPercentage(parsed)),
       }));
+      return;
+    }
+
+    if (name === "analysisPromptTemplateDraft") {
+      const textarea = e.target as HTMLTextAreaElement;
+      const cursorPosition = textarea.selectionStart ?? value.length;
+      const { template: correctedTemplate, corrections } =
+        autocorrectAnalysisPromptTemplatePlaceholdersDetailed(value);
+      const nextCursorPosition = adjustCursorForPlaceholderCorrections(
+        cursorPosition,
+        corrections,
+      );
+
+      updateSelectedPromptTemplateContent(correctedTemplate);
+      updatePlaceholderSuggestions(correctedTemplate, nextCursorPosition);
+
+      if (correctedTemplate !== value) {
+        requestAnimationFrame(() => {
+          if (!templateEditorTextareaRef.current) return;
+          templateEditorTextareaRef.current.setSelectionRange(
+            nextCursorPosition,
+            nextCursorPosition,
+          );
+        });
+      }
+
+      syncTemplateEditorScroll();
       return;
     }
 
@@ -799,12 +1039,242 @@ export function JobForm({ type, slug }: JobFormProps) {
     !hasInvalidAutoFillRequirementMappings &&
     isQualificationWeightValid;
 
+  const selectedPromptTemplate = useMemo(
+    () =>
+      formData.analysisPromptTemplates.find(
+        (template) => template.id === formData.selectedAnalysisPromptTemplateId,
+      ) || formData.analysisPromptTemplates[0],
+    [formData.analysisPromptTemplates, formData.selectedAnalysisPromptTemplateId],
+  );
+
+  const activePromptTemplate = useMemo(
+    () =>
+      formData.analysisPromptTemplates.find(
+        (template) => template.id === formData.activeAnalysisPromptTemplateId,
+      ) || formData.analysisPromptTemplates[0],
+    [formData.analysisPromptTemplates, formData.activeAnalysisPromptTemplateId],
+  );
+
+  const highlightedPromptTemplateMarkup = useMemo(
+    () => buildPromptTemplateHighlightedHtml(formData.analysisPromptTemplateDraft),
+    [formData.analysisPromptTemplateDraft],
+  );
+
+  const isUsingDefaultSelectedPromptTemplate =
+    normalizeAnalysisPromptTemplate(selectedPromptTemplate?.template) ===
+    DEFAULT_ANALYSIS_PROMPT_TEMPLATE;
+
+  const isUsingDefaultActivePromptTemplate =
+    normalizeAnalysisPromptTemplate(activePromptTemplate?.template) ===
+      DEFAULT_ANALYSIS_PROMPT_TEMPLATE &&
+    (activePromptTemplate?.id || "") === DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID;
+
   const hasUnsavedChanges = isEditMode
     ? JSON.stringify(formData) !== JSON.stringify(originalData)
     : formData.title !== "" ||
       formData.description !== "" ||
+      formData.activeAnalysisPromptTemplateId !==
+        DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID ||
+      formData.analysisPromptTemplates.length > 1 ||
+      formData.analysisPromptTemplates.some((template) => {
+        if (template.id !== DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID) {
+          return true;
+        }
+
+        return (
+          normalizeAnalysisPromptTemplate(template.template) !==
+            DEFAULT_ANALYSIS_PROMPT_TEMPLATE ||
+          template.name.trim() !== DEFAULT_ANALYSIS_PROMPT_TEMPLATE_NAME
+        );
+      }) ||
       formData.qualifications.length > 0 ||
       formData.postingRequirements.length > 0;
+
+  useEffect(() => {
+    closePlaceholderSuggestions();
+  }, [formData.selectedAnalysisPromptTemplateId, isAiPromptTemplatesCollapsed]);
+
+  useEffect(() => {
+    syncTemplateEditorScroll();
+  }, [formData.analysisPromptTemplateDraft]);
+
+  const handleSelectPromptTemplate = (templateId: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      selectedAnalysisPromptTemplateId: templateId,
+      analysisPromptTemplateDraft:
+        prev.analysisPromptTemplates.find((template) => template.id === templateId)
+          ?.template || prev.analysisPromptTemplateDraft,
+    }));
+    closePlaceholderSuggestions();
+  };
+
+  const handleUpdateSelectedPromptTemplateName = (value: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      analysisPromptTemplates: prev.analysisPromptTemplates.map((template) =>
+        template.id === prev.selectedAnalysisPromptTemplateId
+          ? {
+              ...template,
+              name: value,
+            }
+          : template,
+      ),
+    }));
+  };
+
+  const handleSetActivePromptTemplate = (templateId: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      activeAnalysisPromptTemplateId: templateId,
+      analysisPromptTemplate:
+        prev.analysisPromptTemplates.find((template) => template.id === templateId)
+          ?.template || prev.analysisPromptTemplate,
+    }));
+  };
+
+  const handleAddPromptTemplate = () => {
+    const id = crypto.randomUUID();
+    const nextTemplate: PromptTemplateInput = {
+      id,
+      name: `Template ${formData.analysisPromptTemplates.length + 1}`,
+      template: DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+    };
+
+    setFormData((prev) => ({
+      ...prev,
+      analysisPromptTemplates: [...prev.analysisPromptTemplates, nextTemplate],
+      selectedAnalysisPromptTemplateId: id,
+      analysisPromptTemplateDraft: nextTemplate.template,
+    }));
+    closePlaceholderSuggestions();
+  };
+
+  const handleDeletePromptTemplate = (templateId: string) => {
+    if (templateId === DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID) {
+      setError("Default template cannot be deleted.");
+      return;
+    }
+
+    setFormData((prev) => {
+      const nextTemplates = prev.analysisPromptTemplates.filter(
+        (template) => template.id !== templateId,
+      );
+
+      if (nextTemplates.length === 0) {
+        return prev;
+      }
+
+      const nextActiveTemplateId =
+        prev.activeAnalysisPromptTemplateId === templateId
+          ? (nextTemplates.find(
+              (template) => template.id === DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID,
+            )?.id || nextTemplates[0].id)
+          : prev.activeAnalysisPromptTemplateId;
+
+      const nextSelectedTemplateId =
+        prev.selectedAnalysisPromptTemplateId === templateId
+          ? nextActiveTemplateId
+          : prev.selectedAnalysisPromptTemplateId;
+
+      const nextActiveTemplate =
+        nextTemplates.find((template) => template.id === nextActiveTemplateId) ||
+        nextTemplates[0];
+      const nextSelectedTemplate =
+        nextTemplates.find((template) => template.id === nextSelectedTemplateId) ||
+        nextActiveTemplate;
+
+      return {
+        ...prev,
+        analysisPromptTemplates: nextTemplates,
+        activeAnalysisPromptTemplateId: nextActiveTemplate.id,
+        selectedAnalysisPromptTemplateId: nextSelectedTemplate.id,
+        analysisPromptTemplate: nextActiveTemplate.template,
+        analysisPromptTemplateDraft: nextSelectedTemplate.template,
+      };
+    });
+    closePlaceholderSuggestions();
+  };
+
+  const handleResetSelectedPromptTemplate = () => {
+    setFormData((prev) => {
+      const selectedId = prev.selectedAnalysisPromptTemplateId;
+      const nextTemplates = prev.analysisPromptTemplates.map((template) => {
+        if (template.id !== selectedId) return template;
+
+        return {
+          ...template,
+          name:
+            template.id === DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID
+              ? DEFAULT_ANALYSIS_PROMPT_TEMPLATE_NAME
+              : template.name,
+          template: DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+        };
+      });
+
+      return {
+        ...prev,
+        analysisPromptTemplates: nextTemplates,
+        analysisPromptTemplateDraft: DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+        analysisPromptTemplate:
+          selectedId === prev.activeAnalysisPromptTemplateId
+            ? DEFAULT_ANALYSIS_PROMPT_TEMPLATE
+            : prev.analysisPromptTemplate,
+      };
+    });
+    closePlaceholderSuggestions();
+  };
+
+  const handleOrganizeSelectedPromptTemplate = () => {
+    const organized = organizeAnalysisPromptTemplate(
+      formData.analysisPromptTemplateDraft,
+    );
+
+    if (organized !== formData.analysisPromptTemplateDraft) {
+      updateSelectedPromptTemplateContent(organized);
+    }
+  };
+
+  const handleResetActivePromptTemplate = () => {
+    setFormData((prev) => {
+      let hasDefaultTemplate = false;
+
+      const nextTemplates = prev.analysisPromptTemplates.map((template) => {
+        if (template.id !== DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID) return template;
+
+        hasDefaultTemplate = true;
+        return {
+          id: DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID,
+          name: DEFAULT_ANALYSIS_PROMPT_TEMPLATE_NAME,
+          template: DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+        };
+      });
+
+      const withDefault = hasDefaultTemplate
+        ? nextTemplates
+        : [
+            {
+              id: DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID,
+              name: DEFAULT_ANALYSIS_PROMPT_TEMPLATE_NAME,
+              template: DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+            },
+            ...nextTemplates,
+          ];
+
+      return {
+        ...prev,
+        analysisPromptTemplates: withDefault,
+        activeAnalysisPromptTemplateId: DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID,
+        analysisPromptTemplate: DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+        selectedAnalysisPromptTemplateId:
+          prev.selectedAnalysisPromptTemplateId || DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID,
+        analysisPromptTemplateDraft:
+          prev.selectedAnalysisPromptTemplateId === DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID
+            ? DEFAULT_ANALYSIS_PROMPT_TEMPLATE
+            : prev.analysisPromptTemplateDraft,
+      };
+    });
+  };
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -914,6 +1384,14 @@ export function JobForm({ type, slug }: JobFormProps) {
         Number(formData.passingScore),
         formData.deadline ? new Date(formData.deadline) : null,
         forceDraft ? "DRAFT" : formData.status,
+        formData.analysisPromptTemplate,
+        formData.analysisPromptTemplateDraft,
+        formData.analysisPromptTemplates.map((template) => ({
+          id: template.id,
+          name: template.name,
+          template: template.template,
+        })),
+        formData.activeAnalysisPromptTemplateId,
       );
 
       if (result.success) {
@@ -968,6 +1446,14 @@ export function JobForm({ type, slug }: JobFormProps) {
         qualifications: buildQualificationsPayload(),
         postingRequirements: buildPostingRequirementsPayload(),
         applicationFormSchema: buildApplicationFormSchemaPayload(),
+        analysisPromptTemplate: formData.analysisPromptTemplate,
+        analysisPromptTemplateDraft: formData.analysisPromptTemplateDraft,
+        analysisPromptTemplates: formData.analysisPromptTemplates.map((template) => ({
+          id: template.id,
+          name: template.name,
+          template: template.template,
+        })),
+        activeAnalysisPromptTemplateId: formData.activeAnalysisPromptTemplateId,
         passingScore: Number(formData.passingScore),
         deadline: formData.deadline ? new Date(formData.deadline) : null,
         status: formData.status,
@@ -1272,6 +1758,270 @@ export function JobForm({ type, slug }: JobFormProps) {
         </div>
       )}
 
+      <div className="flex flex-col gap-3">
+        <button
+          type="button"
+          className="w-full flex items-start gap-2 rounded-lg border border-slate-700 bg-black px-4 py-3 text-left transition-colors hover:bg-slate-950"
+          aria-label={isAiPromptTemplatesCollapsed ? "Expand AI prompt templates" : "Collapse AI prompt templates"}
+          onClick={() => setIsAiPromptTemplatesCollapsed((prev) => !prev)}
+        >
+          <span className="text-slate-300 mt-1">
+            {isAiPromptTemplatesCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+          <div>
+            <h3 className="text-lg font-semibold text-slate-100">AI Analysis Prompt Template</h3>
+            <p className="text-sm text-slate-300">
+              Similar to email templates: edit selected template on the left, choose active template on the right.
+            </p>
+          </div>
+        </button>
+
+        {!isAiPromptTemplatesCollapsed && (
+          <div className="flex flex-col gap-3 rounded-lg border border-slate-700 p-4 bg-black">
+            <div className="flex items-center justify-end">
+              <Button
+                type="button"
+                variant="outlined"
+                size="sm"
+                onClick={handleResetActivePromptTemplate}
+                disabled={isUsingDefaultActivePromptTemplate}
+              >
+                Reset Active To Default
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 xl:grid-cols-[2fr_1fr] gap-3">
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-slate-200">Template Editor</span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      size="sm"
+                      onClick={handleOrganizeSelectedPromptTemplate}
+                    >
+                      Organize
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outlined"
+                      size="sm"
+                      onClick={handleResetSelectedPromptTemplate}
+                      disabled={isUsingDefaultSelectedPromptTemplate}
+                    >
+                      Reset Selected
+                    </Button>
+                  </div>
+                </div>
+
+                <Input
+                  label="Template Name"
+                  value={selectedPromptTemplate?.name || ""}
+                  onChange={(event) =>
+                    handleUpdateSelectedPromptTemplateName(event.target.value)
+                  }
+                  className="w-full"
+                />
+
+                <div className="relative">
+                  <div
+                    ref={templateEditorHighlightRef}
+                    aria-hidden
+                    className="pointer-events-none absolute inset-0 overflow-auto rounded-lg border border-slate-700 bg-slate-950 px-3 py-3 font-mono text-xs leading-6 text-slate-100 whitespace-pre-wrap break-words"
+                  >
+                    <div
+                      dangerouslySetInnerHTML={{
+                        __html: highlightedPromptTemplateMarkup,
+                      }}
+                    />
+                  </div>
+
+                  <textarea
+                    ref={templateEditorTextareaRef}
+                    id="analysisPromptTemplateDraft"
+                    name="analysisPromptTemplateDraft"
+                    rows={18}
+                    value={formData.analysisPromptTemplateDraft}
+                    onChange={handleInputChange}
+                    onKeyDown={handleTemplateEditorKeyDown}
+                    onKeyUp={(event) => {
+                      if (["ArrowUp", "ArrowDown", "Enter", "Tab", "Escape"].includes(event.key)) {
+                        return;
+                      }
+
+                      const cursorPosition =
+                        event.currentTarget.selectionStart ??
+                        event.currentTarget.value.length;
+                      updatePlaceholderSuggestions(
+                        event.currentTarget.value,
+                        cursorPosition,
+                      );
+                    }}
+                    onSelect={(event) => {
+                      const cursorPosition =
+                        event.currentTarget.selectionStart ??
+                        event.currentTarget.value.length;
+                      updatePlaceholderSuggestions(
+                        event.currentTarget.value,
+                        cursorPosition,
+                      );
+                    }}
+                    onClick={(event) => {
+                      const cursorPosition =
+                        event.currentTarget.selectionStart ??
+                        event.currentTarget.value.length;
+                      updatePlaceholderSuggestions(
+                        event.currentTarget.value,
+                        cursorPosition,
+                      );
+                    }}
+                    onBlur={() => {
+                      handleOrganizeSelectedPromptTemplate();
+
+                      setTimeout(() => {
+                        closePlaceholderSuggestions();
+                      }, 100);
+                    }}
+                    onScroll={syncTemplateEditorScroll}
+                    spellCheck={false}
+                    className="relative z-10 w-full rounded-lg border border-slate-700 bg-transparent px-3 py-3 font-mono text-xs leading-6 text-transparent caret-slate-100 selection:bg-cyan-500/30 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  />
+
+                  {isPlaceholderSuggestionOpen &&
+                    placeholderSuggestions.length > 0 && (
+                      <div className="absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-lg border border-slate-700 bg-slate-900 shadow-xl">
+                        <p className="border-b border-slate-700 px-3 py-2 text-[11px] uppercase tracking-wide text-slate-400">
+                          Placeholder Suggestions (Enter to insert)
+                        </p>
+                        <div className="max-h-44 overflow-y-auto p-1">
+                          {placeholderSuggestions.map((token, index) => {
+                            const isActive =
+                              index === activePlaceholderSuggestionIndex;
+
+                            return (
+                              <button
+                                key={token}
+                                type="button"
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={() => applyPlaceholderSuggestion(token)}
+                                className={`flex w-full items-center justify-between rounded-md px-2 py-2 text-left text-xs ${
+                                  isActive
+                                    ? "bg-cyan-500/20 text-cyan-200"
+                                    : "text-slate-200 hover:bg-slate-800"
+                                }`}
+                              >
+                                <span className="font-mono">{token}</span>
+                                <span className="text-[10px] text-slate-400">
+                                  Placeholder
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                </div>
+
+                <p className="text-[11px] text-slate-400">
+                  Type <span className="font-mono text-cyan-300">{"{{job"}</span> to trigger autocomplete. Placeholder typos auto-correct while typing, and Organize formats the JSON block.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2 rounded-lg border border-slate-700 bg-slate-950 p-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-300">
+                    Select Template
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outlined"
+                    size="sm"
+                    onClick={handleAddPromptTemplate}
+                  >
+                    Add
+                  </Button>
+                </div>
+
+                <div className="max-h-[30rem] overflow-y-auto space-y-2 pr-1">
+                  {formData.analysisPromptTemplates.map((template) => {
+                    const isSelected =
+                      template.id === formData.selectedAnalysisPromptTemplateId;
+                    const isActive =
+                      template.id === formData.activeAnalysisPromptTemplateId;
+
+                    return (
+                      <div
+                        key={template.id}
+                        className={`rounded-md border px-3 py-2 ${
+                          isSelected
+                            ? "border-cyan-500 bg-slate-900"
+                            : "border-slate-700 bg-slate-950"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectPromptTemplate(template.id)}
+                            className="text-left flex-1"
+                          >
+                            <p className="text-sm font-semibold text-slate-100">
+                              {template.name || "Untitled Template"}
+                            </p>
+                            <p className="mt-1 text-xs text-slate-400 line-clamp-2">
+                              {template.template.split("\n")[0] || "No prompt content"}
+                            </p>
+                          </button>
+
+                          <Button
+                            type="button"
+                            variant="outlined"
+                            size="sm"
+                            onClick={() => handleSetActivePromptTemplate(template.id)}
+                            disabled={isActive}
+                          >
+                            {isActive ? "Active" : "Set Active"}
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="outlined"
+                            size="sm"
+                            onClick={() => handleDeletePromptTemplate(template.id)}
+                            disabled={template.id === DEFAULT_ANALYSIS_PROMPT_TEMPLATE_ID}
+                            className="text-red-600 border-red-200 hover:bg-red-50 disabled:text-slate-400 disabled:border-slate-200"
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-slate-700 bg-slate-950 p-3">
+              <p className="text-[11px] uppercase tracking-wide text-slate-400">
+                Placeholders
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {ANALYSIS_PROMPT_TEMPLATE_PLACEHOLDER_LABELS.map((token) => (
+                  <PromptTokenPill key={token} token={token} />
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] text-slate-400">
+                Braces are highlighted separately for easier scanning.
+              </p>
+            </div>
+
+            <p className="text-[11px] text-slate-400">
+              Note: OCR prompt in extractTextFromURL remains static by design. Analysis prompt above is dynamic.
+            </p>
+          </div>
+        )}
+      </div>
+
       <Separator />
 
       {isEditMode ? (
@@ -1433,6 +2183,57 @@ export function JobForm({ type, slug }: JobFormProps) {
         </>
       )}
     </form>
+  );
+}
+
+function escapePromptEditorHtml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function buildPromptTemplateHighlightedHtml(template: string) {
+  if (!template) {
+    return "&nbsp;";
+  }
+
+  const pattern = /\{\{([a-zA-Z0-9_]+)\}\}/g;
+  let result = "";
+  let cursor = 0;
+  let match = pattern.exec(template);
+
+  while (match) {
+    if (match.index > cursor) {
+      result += escapePromptEditorHtml(template.slice(cursor, match.index));
+    }
+
+    result += `<span class="text-violet-400">{{</span><span class="text-cyan-300">${escapePromptEditorHtml(match[1])}</span><span class="text-violet-400">}}</span>`;
+
+    cursor = match.index + match[0].length;
+    match = pattern.exec(template);
+  }
+
+  if (cursor < template.length) {
+    result += escapePromptEditorHtml(template.slice(cursor));
+  }
+
+  return result;
+}
+
+function PromptTokenPill({ token }: { token: string }) {
+  const trimmed = token.trim();
+  const hasBraces = trimmed.startsWith("{{") && trimmed.endsWith("}}");
+  const inner = hasBraces ? trimmed.slice(2, -2) : trimmed;
+
+  return (
+    <span className="inline-flex items-center rounded-md border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-[11px]">
+      <span className="text-violet-400">{"{{"}</span>
+      <span className="text-cyan-300">{inner}</span>
+      <span className="text-violet-400">{"}}"}</span>
+    </span>
   );
 }
 

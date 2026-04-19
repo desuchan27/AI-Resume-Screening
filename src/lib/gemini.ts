@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import type { AIScreeningResult } from "@/types/job";
+import { renderAnalysisPromptTemplate } from "@/lib/analysis-prompt-template";
 
 type ApplicantDataInput = {
   personalInfo: Record<string, unknown>;
@@ -127,57 +128,54 @@ export async function analyzeApplication(params: {
           .join("\n\n")
       : "No submitted documents.";
 
-  const prompt = `You are evaluating one job application.
+  const expectedDocumentsText =
+    params.expectedDocuments.length > 0
+      ? params.expectedDocuments.map((name, index) => `${index + 1}. ${name}`).join("\n")
+      : "No expected documents provided.";
 
-IMPORTANT RULES:
-- Score ONLY against the provided qualifications.
-- Do NOT invent additional mandatory criteria, soft skills lists, or red flags.
-- For each qualification, assign rawScore from 0 to 100 and cite concrete evidence from submitted documents or answers.
-- Keep scoring objective and evidence-based.
-- The backend will apply SAW weighting and normalization; you only provide raw scores.
+  const documentRequirementsText =
+    params.documentRequirements && params.documentRequirements.length > 0
+      ? params.documentRequirements
+          .map((req, index) => {
+            const requirementName = String(req.name || "").trim() || "Unnamed requirement";
+            const requirementDescription = String(req.description || "").trim();
+            const mandatoryLabel = req.isMandatory ? "Mandatory" : "Optional";
+            return `${index + 1}. ${requirementName} (${mandatoryLabel})${
+              requirementDescription ? ` - ${requirementDescription}` : ""
+            }`;
+          })
+          .join("\n")
+      : "No document requirements provided.";
 
-JOB DESCRIPTION:
-${params.jobDescription}
+  const jobRequirementPreferencesText =
+    params.jobRequirementPreferences && params.jobRequirementPreferences.length > 0
+      ? params.jobRequirementPreferences
+          .map((pref, index) => `${index + 1}. ${pref.requirementName}`)
+          .join("\n")
+      : "No requirement preferences provided.";
 
-QUALIFICATIONS TO SCORE:
-${qualificationsText}
-
-APPLICANT PERSONAL INFO:
-${JSON.stringify(params.applicantData.personalInfo, null, 2)}
-
-APPLICANT SCREENING ANSWERS:
-${JSON.stringify(params.applicantData.screeningAnswers, null, 2)}
-
-SUBMITTED DOCUMENT CONTENT:
-${documentsText}
-
-Return ONLY valid JSON with this exact shape:
-{
-  "title": "short title",
-  "description": "2-3 sentence summary",
-  "qualificationAnalysis": [
-    {
-      "qualificationId": "id of qualification if provided",
-      "qualification": "exact qualification text",
-      "rawScore": 0,
-      "evidence": "specific evidence"
-    }
-  ],
-  "documentAnalysis": [
-    {
-      "fileName": "exact document label",
-      "analysis": "short document summary",
-      "authenticityScore": 0,
-      "authenticityIssues": []
-    }
-  ],
-  "overallAnalysis": "overall assessment",
-  "conclusion": "final recommendation summary"
-}`;
+  const prompt = renderAnalysisPromptTemplate({
+    template: params.customPromptTemplate,
+    values: {
+      jobDescription: params.jobDescription,
+      qualificationsText,
+      applicantPersonalInfoJson: JSON.stringify(params.applicantData.personalInfo, null, 2),
+      applicantScreeningAnswersJson: JSON.stringify(
+        params.applicantData.screeningAnswers,
+        null,
+        2,
+      ),
+      documentsText,
+      expectedDocumentsText,
+      documentRequirementsText,
+      jobRequirementPreferencesText,
+      applicantPhotoUrl: params.applicantPhotoUrl || "Not provided",
+    },
+  });
 
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: "gemini-2.5-pro",
       contents: prompt,
     });
 

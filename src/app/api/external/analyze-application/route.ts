@@ -11,6 +11,7 @@ import { eq, inArray } from "drizzle-orm";
 import { 
   analyzeApplication 
 } from "@/lib/gemini";
+import { resolveActiveAnalysisPromptTemplate } from "@/lib/analysis-prompt-template";
 import { AIScreeningResult } from "@/types/job";
 import type { ApplicationFormGroup } from "@/types/application-form";
 
@@ -203,6 +204,11 @@ export async function POST(req: NextRequest) {
       documentRequirements,
       applicantData: safeApplicantData,
       jobRequirementPreferences: processedPreferences,
+      customPromptTemplate: resolveActiveAnalysisPromptTemplate({
+        templates: job.aiPromptTemplates,
+        activeTemplateId: job.activeAiPromptTemplateId,
+        fallbackTemplate: job.aiPromptTemplate,
+      }),
     });
 
     const passingScore = Number.isFinite(job.passingScore)
