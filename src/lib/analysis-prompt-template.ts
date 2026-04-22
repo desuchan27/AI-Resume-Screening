@@ -15,14 +15,22 @@ APPLICANT SCREENING ANSWERS:
 SUBMITTED DOCUMENT CONTENT:
 {{documentsText}}`;
 
-export const DEFAULT_ANALYSIS_PROMPT_TEMPLATE = `You are evaluating one job application.
+const LEGACY_DEFAULT_ANALYSIS_PROMPT_TEMPLATE_V2 = `You are evaluating one job application.
 
 IMPORTANT RULES:
 - Score ONLY against the provided qualifications.
 - Do NOT invent additional mandatory criteria, soft skills lists, or red flags.
 - For each qualification, assign rawScore from 0 to 100 and cite concrete evidence from submitted documents or answers.
+- Assign each qualification rawScore using the QUALIFICATION SCORING RUBRIC (BARS-INSPIRED) below.
+- Treat rawScore as an integer from 0 to 100.
+- In qualificationAnalysis.evidence, begin with: "Band: <range and label>; Basis: ...; Gaps: ...".
 - Keep scoring objective and evidence-based.
 - The backend will apply SAW weighting and normalization; you only provide raw scores.
+- SAW backend applies r_ij = x_ij / max_i(x_ij) and V_i = sum_j(w_j * r_ij); you only output x_ij with evidence.
+- If APPLICANT PHOTO URL is provided, strictly compare visible identity cues in that photo against submitted documents (resume/CV, IDs, certificates, profile photos, signatures where applicable).
+- If identity cues appear inconsistent, record this clearly in documentAnalysis.authenticityIssues and reduce authenticityScore accordingly.
+- If APPLICANT PHOTO URL is not provided or inaccessible, do NOT invent photo-based findings; explicitly state photo verification was unavailable.
+- Do NOT fail authenticity just because a document lacks a face photo; focus on evidence present in provided content and files.
 
 JOB DESCRIPTION:
 {{jobDescription}}
@@ -70,7 +78,104 @@ Return ONLY valid JSON with this exact shape:
       "fileName": "exact document label",
       "analysis": "short document summary",
       "authenticityScore": 0,
-      "authenticityIssues": []
+      "authenticityIssues": ["clear issue descriptions; include photo-document inconsistency when observed"]
+    }
+  ],
+  "overallAnalysis": "overall assessment",
+  "conclusion": "final recommendation summary"
+}`;
+
+export const DEFAULT_ANALYSIS_PROMPT_TEMPLATE = `You are evaluating one job application.
+
+IMPORTANT RULES:
+- Score ONLY against the provided qualifications.
+- Do NOT invent additional mandatory criteria, soft skills lists, or red flags.
+- For each qualification, assign rawScore from 0 to 100 and cite concrete evidence from submitted documents or answers.
+- Keep scoring objective and evidence-based.
+- The backend will apply SAW weighting and normalization; you only provide raw scores.
+- If APPLICANT PHOTO URL is provided, strictly compare visible identity cues in that photo against submitted documents (resume/CV, IDs, certificates, profile photos, signatures where applicable).
+- If identity cues appear inconsistent, record this clearly in documentAnalysis.authenticityIssues and reduce authenticityScore accordingly.
+- If APPLICANT PHOTO URL is not provided or inaccessible, do NOT invent photo-based findings; explicitly state photo verification was unavailable.
+- Do NOT fail authenticity just because a document lacks a face photo; focus on evidence present in provided content and files.
+- Use SUBMITTED FILES BY REQUIREMENT to verify which uploaded files map to each requirement; mention requirement names when flagging authenticity issues.
+- If required documents appear missing, mismatched, or unmapped to any requirement, capture that in documentAnalysis.authenticityIssues.
+
+QUALIFICATION SCORING RUBRIC (BARS-INSPIRED FOR RAW SCORE x_ij):
+- 0-19 (No Evidence): Qualification not supported by submitted content.
+- 20-39 (Weak Evidence): Minimal or generic mention; weak relevance to qualification.
+- 40-59 (Partial Evidence): Some relevant evidence exists but key criteria are incomplete.
+- 60-79 (Meets Requirement): Clear and relevant evidence supports most expected criteria.
+- 80-89 (Strong Match): Strong, consistent evidence with above-average alignment.
+- 90-100 (Exceptional Match): Comprehensive, highly consistent, and verifiable evidence.
+
+SCORING CALIBRATION RULES:
+- Select the closest band first, then fine-tune inside that band based on evidence quality.
+- If evidence is contradictory, unverifiable, or conflicts with authenticity checks, cap score at 59 unless conflicts are resolved by stronger evidence.
+- If there is zero relevant evidence, score must be 0.
+
+BARS RAW SCORE FORMULA (PER APPLICANT i, QUALIFICATION j):
+- Select rubric band bounds [L_j, U_j] from the ranges above.
+- Assign internal evidence factors in [0,1]:
+  coverage_j = how much of qualification criteria are demonstrated by evidence.
+  quality_j = specificity/verifiability of cited evidence.
+  consistency_j = consistency across resume/documents/answers/photo checks (if available).
+- Compute raw score:
+  x_ij = round(L_j + (U_j - L_j) * (0.50 * coverage_j + 0.30 * quality_j + 0.20 * consistency_j))
+- Apply constraints:
+  x_ij must be an integer in [0,100].
+  if no relevant evidence exists, set x_ij = 0.
+  if material contradictions or authenticity concerns remain unresolved, enforce x_ij <= 59.
+
+JOB DESCRIPTION:
+{{jobDescription}}
+
+QUALIFICATIONS TO SCORE:
+{{qualificationsText}}
+
+APPLICANT PERSONAL INFO:
+{{applicantPersonalInfoJson}}
+
+APPLICANT SCREENING ANSWERS:
+{{applicantScreeningAnswersJson}}
+
+SUBMITTED DOCUMENT CONTENT:
+{{documentsText}}
+
+ADDITIONAL TECHNICAL CONTEXT:
+
+EXPECTED DOCUMENTS:
+{{expectedDocumentsText}}
+
+DOCUMENT REQUIREMENTS:
+{{documentRequirementsText}}
+
+SUBMITTED FILES BY REQUIREMENT:
+{{submittedDocumentsByRequirementText}}
+
+REQUIREMENT PREFERENCES:
+{{jobRequirementPreferencesText}}
+
+APPLICANT PHOTO URL:
+{{applicantPhotoUrl}}
+
+Return ONLY valid JSON with this exact shape:
+{
+  "title": "short title",
+  "description": "2-3 sentence summary",
+  "qualificationAnalysis": [
+    {
+      "qualificationId": "id of qualification if provided",
+      "qualification": "exact qualification text",
+      "rawScore": 0,
+      "evidence": "Band: 60-79 (Meets Requirement); Basis: ...; Gaps: ..."
+    }
+  ],
+  "documentAnalysis": [
+    {
+      "fileName": "exact document label",
+      "analysis": "short document summary",
+      "authenticityScore": 0,
+      "authenticityIssues": ["clear issue descriptions; include photo-document inconsistency when observed"]
     }
   ],
   "overallAnalysis": "overall assessment",
@@ -94,6 +199,7 @@ export const ANALYSIS_PROMPT_TEMPLATE_PLACEHOLDER_LABELS = [
   "{{documentsText}}",
   "{{expectedDocumentsText}}",
   "{{documentRequirementsText}}",
+  "{{submittedDocumentsByRequirementText}}",
   "{{jobRequirementPreferencesText}}",
   "{{applicantPhotoUrl}}",
 ] as const;
@@ -120,6 +226,7 @@ type AnalysisPromptTemplateValues = {
   documentsText: string;
   expectedDocumentsText: string;
   documentRequirementsText: string;
+  submittedDocumentsByRequirementText: string;
   jobRequirementPreferencesText: string;
   applicantPhotoUrl: string;
 };
@@ -227,6 +334,41 @@ function normalizeTemplateWhitespace(template: string): string {
     .map((line) => line.replace(/[ \t]+$/g, ""))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n");
+}
+
+function canonicalizeTemplateForComparison(template: string): string {
+  return normalizeTemplateWhitespace(template).trim();
+}
+
+function isKnownLegacyDefaultTemplate(template: string): boolean {
+  const candidate = canonicalizeTemplateForComparison(template);
+  if (!candidate) return false;
+
+  const lowerCandidate = candidate.toLowerCase();
+  const hasSubmittedFilesRule = lowerCandidate.includes(
+    "use submitted files by requirement",
+  );
+  const hasBarsRubric = lowerCandidate.includes(
+    "qualification scoring rubric (bars-inspired for raw score x_ij)",
+  );
+  const hasBarsFormula = lowerCandidate.includes(
+    "bars raw score formula (per applicant i, qualification j)",
+  );
+
+  if (hasSubmittedFilesRule && !hasBarsRubric) {
+    return true;
+  }
+
+  if (hasBarsRubric && !hasBarsFormula) {
+    return true;
+  }
+
+  return [
+    LEGACY_DEFAULT_ANALYSIS_PROMPT_TEMPLATE,
+    LEGACY_DEFAULT_ANALYSIS_PROMPT_TEMPLATE_V2,
+  ]
+    .map(canonicalizeTemplateForComparison)
+    .includes(candidate);
 }
 
 function findBalancedJsonObjectEnd(
@@ -364,6 +506,7 @@ const LEGACY_TOKEN_MAP: Record<keyof AnalysisPromptTemplateValues, string[]> = {
   documentsText: ["${documentsText}"],
   expectedDocumentsText: ["${expectedDocumentsText}"],
   documentRequirementsText: ["${documentRequirementsText}"],
+  submittedDocumentsByRequirementText: ["${submittedDocumentsByRequirementText}"],
   jobRequirementPreferencesText: ["${jobRequirementPreferencesText}"],
   applicantPhotoUrl: ["${params.applicantPhotoUrl || \"Not provided\"}"],
 };
@@ -372,7 +515,7 @@ export function normalizeAnalysisPromptTemplate(
   template: string | null | undefined,
 ): string {
   const trimmed = String(template || "").trim();
-  if (trimmed === LEGACY_DEFAULT_ANALYSIS_PROMPT_TEMPLATE.trim()) {
+  if (isKnownLegacyDefaultTemplate(trimmed)) {
     return DEFAULT_ANALYSIS_PROMPT_TEMPLATE;
   }
   if (!trimmed) {

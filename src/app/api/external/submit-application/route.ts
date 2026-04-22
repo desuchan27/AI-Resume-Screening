@@ -387,8 +387,16 @@ export async function POST(req: NextRequest) {
              }
 
              const [qualifications, requirements] = await Promise.all([
-               db.select().from(jobQualification).where(eq(jobQualification.jobPostingId, jobId)),
-               db.select().from(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId)),
+               db
+                 .select()
+                 .from(jobQualification)
+                 .where(eq(jobQualification.jobPostingId, jobId))
+                 .orderBy(jobQualification.order),
+               db
+                 .select()
+                 .from(jobRequirement)
+                 .where(eq(jobRequirement.jobPostingId, jobId))
+                 .orderBy(jobRequirement.order),
              ]);
 
             // Construct Applicant Data for AI

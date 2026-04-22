@@ -23,6 +23,44 @@ function normalizeFieldKey(value: string): string {
     .replace(/[\s-]+/g, "_");
 }
 
+function readOptionalUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function resolveApplicantPhotoUrl(params: {
+  applicantData: unknown;
+  personalInfo: Record<string, unknown>;
+}): string | undefined {
+  const root =
+    params.applicantData && typeof params.applicantData === "object"
+      ? (params.applicantData as Record<string, unknown>)
+      : {};
+
+  const candidates: unknown[] = [
+    root.applicantImage,
+    root.image,
+    root.applicantPhotoUrl,
+    root.photoUrl,
+    root.profileImage,
+    root.profileImageUrl,
+    params.personalInfo.applicantImage,
+    params.personalInfo.image,
+    params.personalInfo.applicantPhotoUrl,
+    params.personalInfo.photoUrl,
+    params.personalInfo.profileImage,
+    params.personalInfo.profileImageUrl,
+  ];
+
+  for (const candidate of candidates) {
+    const url = readOptionalUrl(candidate);
+    if (url) return url;
+  }
+
+  return undefined;
+}
+
 // CORS Helper
 function corsHeaders() {
   return {
@@ -91,23 +129,30 @@ export async function POST(req: NextRequest) {
       db
         .select()
         .from(jobQualification)
-        .where(eq(jobQualification.jobPostingId, jobId)),
+        .where(eq(jobQualification.jobPostingId, jobId))
+        .orderBy(jobQualification.order),
       db
         .select()
         .from(jobRequirement)
-        .where(eq(jobRequirement.jobPostingId, jobId)),
+        .where(eq(jobRequirement.jobPostingId, jobId))
+        .orderBy(jobRequirement.order),
     ]);
 
     // 3. Process requirements context
     const processedPreferences: { requirementName: string }[] = [];
     const expectedDocuments: string[] = [];
-    const documentRequirements: { name: string; isMandatory: boolean }[] = [];
+    const documentRequirements: {
+      name: string;
+      description?: string;
+      isMandatory: boolean;
+    }[] = [];
     
     for (const req of requirements) {
       const requirementName = req.name;
       expectedDocuments.push(requirementName);
       documentRequirements.push({
         name: req.name,
+        description: req.description || undefined,
         isMandatory: req.isMandatory || false,
       });
       processedPreferences.push({ requirementName });
@@ -191,6 +236,11 @@ export async function POST(req: NextRequest) {
     safeApplicantData.screeningAnswers.dynamicFormResponses = dynamicResponsesRaw;
     safeApplicantData.screeningAnswers.dynamicFormResponsesLabeled = dynamicResponsesLabeled;
 
+    const applicantPhotoUrl = resolveApplicantPhotoUrl({
+      applicantData,
+      personalInfo: safeApplicantData.personalInfo,
+    });
+
     // 4. Perform AI Analysis (SAW/WSM scoring)
     const result: AIScreeningResult = await analyzeApplication({
       jobDescription: job.description,
@@ -203,6 +253,7 @@ export async function POST(req: NextRequest) {
       expectedDocuments, 
       documentRequirements,
       applicantData: safeApplicantData,
+      applicantPhotoUrl,
       jobRequirementPreferences: processedPreferences,
       customPromptTemplate: resolveActiveAnalysisPromptTemplate({
         templates: job.aiPromptTemplates,

@@ -372,8 +372,16 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
     }
 
     // 2. Fetch scoring inputs and submission requirements
-    const jobQualificationsList = await db.select().from(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
-    const jobRequirementsList = await db.select().from(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
+    const jobQualificationsList = await db
+      .select()
+      .from(jobQualification)
+      .where(eq(jobQualification.jobPostingId, jobId))
+      .orderBy(jobQualification.order);
+    const jobRequirementsList = await db
+      .select()
+      .from(jobRequirement)
+      .where(eq(jobRequirement.jobPostingId, jobId))
+      .orderBy(jobRequirement.order);
 
     // 3. Process requirements context
     const processedPreferences: { requirementName: string }[] = [];
@@ -492,6 +500,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
           },
             documents: applicantDocuments
         },
+        applicantPhotoUrl: app.image || undefined,
         jobRequirementPreferences: processedPreferences,
         customPromptTemplate: resolveActiveAnalysisPromptTemplate({
           templates: job.aiPromptTemplates,

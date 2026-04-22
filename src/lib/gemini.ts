@@ -83,6 +83,10 @@ function extractJsonObject(text: string): string | null {
   return null;
 }
 
+function normalizeRequirementMatchKey(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
 /**
  * Analyze a job application using qualification-only raw scoring.
  * SAW normalization and weighted ranking are handled in backend logic.
@@ -147,6 +151,69 @@ export async function analyzeApplication(params: {
           .join("\n")
       : "No document requirements provided.";
 
+  const submittedDocumentsByRequirementText =
+    params.documentRequirements && params.documentRequirements.length > 0
+      ? (() => {
+          const usedDocumentIndexes = new Set<number>();
+          const lines: string[] = [];
+
+          params.documentRequirements.forEach((req, index) => {
+            const requirementName = String(req.name || "").trim() || "Unnamed requirement";
+            const requirementNameNormalized = normalizeRequirementMatchKey(requirementName);
+            const mandatoryLabel = req.isMandatory ? "Mandatory" : "Optional";
+
+            const matchedDocuments = params.applicantData.documents.filter((doc, docIndex) => {
+              const fileNameNormalized = normalizeRequirementMatchKey(doc.fileName || "");
+              const isMatch =
+                fileNameNormalized === requirementNameNormalized ||
+                fileNameNormalized.startsWith(`${requirementNameNormalized} -`) ||
+                fileNameNormalized.includes(requirementNameNormalized);
+
+              if (isMatch) {
+                usedDocumentIndexes.add(docIndex);
+              }
+
+              return isMatch;
+            });
+
+            lines.push(`${index + 1}. ${requirementName} (${mandatoryLabel})`);
+
+            if (matchedDocuments.length === 0) {
+              lines.push("   - No uploaded file mapped to this requirement.");
+              return;
+            }
+
+            matchedDocuments.forEach((doc) => {
+              lines.push(
+                `   - ${doc.fileName}${doc.fileUrl ? ` | URL: ${doc.fileUrl}` : ""}`,
+              );
+            });
+          });
+
+          const unmappedDocuments = params.applicantData.documents.filter(
+            (_, docIndex) => !usedDocumentIndexes.has(docIndex),
+          );
+
+          if (unmappedDocuments.length > 0) {
+            lines.push("UNMAPPED SUBMITTED FILES:");
+            unmappedDocuments.forEach((doc, index) => {
+              lines.push(
+                `${index + 1}. ${doc.fileName}${doc.fileUrl ? ` | URL: ${doc.fileUrl}` : ""}`,
+              );
+            });
+          }
+
+          return lines.join("\n");
+        })()
+      : params.applicantData.documents.length > 0
+        ? params.applicantData.documents
+            .map(
+              (doc, index) =>
+                `${index + 1}. ${doc.fileName}${doc.fileUrl ? ` | URL: ${doc.fileUrl}` : ""}`,
+            )
+            .join("\n")
+        : "No submitted files provided.";
+
   const jobRequirementPreferencesText =
     params.jobRequirementPreferences && params.jobRequirementPreferences.length > 0
       ? params.jobRequirementPreferences
@@ -168,6 +235,7 @@ export async function analyzeApplication(params: {
       documentsText,
       expectedDocumentsText,
       documentRequirementsText,
+      submittedDocumentsByRequirementText,
       jobRequirementPreferencesText,
       applicantPhotoUrl: params.applicantPhotoUrl || "Not provided",
     },
