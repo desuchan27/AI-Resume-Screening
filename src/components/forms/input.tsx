@@ -5,7 +5,7 @@ import { forwardRef } from "react";
 type InputProps = {
   label?: string;
   isMandatory?: boolean;
-  type?: "text" | "email" | "password" | "date" | "time";
+  type?: "text" | "email" | "password" | "date" | "time" | "number";
   variant?: "default" | "textarea";
   size?: "sm" | "md" | "lg";
   placeholder?: string;
@@ -27,6 +27,9 @@ type InputProps = {
   leftIcon?: React.ReactNode;
   autoFocus?: boolean;
   disabled?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
 };
 
 export const Input = forwardRef<
@@ -53,6 +56,9 @@ export const Input = forwardRef<
       autoFocus = false,
       disabled = false,
       required = false,
+      min,
+      max,
+      step,
     },
     ref
   ) => {
@@ -110,6 +116,9 @@ export const Input = forwardRef<
             autoFocus={autoFocus}
             disabled={disabled}
             required={required}
+            min={min}
+            max={max}
+            step={step}
             className={baseClasses}
           />
         ) : leftIcon ? (
@@ -130,6 +139,9 @@ export const Input = forwardRef<
               autoFocus={autoFocus}
               disabled={disabled}
               required={required}
+              min={min}
+              max={max}
+              step={step}
               className={`${baseClasses} pl-10`}
             />
           </div>
@@ -147,6 +159,9 @@ export const Input = forwardRef<
             autoFocus={autoFocus}
             disabled={disabled}
             required={required}
+            min={min}
+            max={max}
+            step={step}
             className={baseClasses}
           />
         )}

@@ -43,6 +43,7 @@ export const getAllRequirements = async () => {
  * Create a new requirement
  */
 export const createRequirement = async (
+  jobPostingId: string,
   name: string,
   isMandatory: boolean = true,
   acceptsMultiple: boolean = false,
@@ -77,6 +78,7 @@ export const createRequirement = async (
       .insert(jobRequirement)
       .values({
         id: crypto.randomUUID(),
+        jobPostingId,
         name: name.trim(),
         isMandatory,
         acceptsMultiple,

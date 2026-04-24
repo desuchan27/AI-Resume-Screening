@@ -43,8 +43,8 @@ type JobListTableProps = {
 export function JobListTable({ jobs }: JobListTableProps) {
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [currentPage, setCurrentPage] = useState(1);
-  const [sortBy, setSortBy] = useState<JobSortOption>("title");
-  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
+  const [sortBy, setSortBy] = useState<JobSortOption | null>(null);
+  const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
   const [pinnedJobIds, setPinnedJobIds] = useState<Set<string>>(new Set());
 
@@ -122,8 +122,69 @@ export function JobListTable({ jobs }: JobListTableProps) {
     return effectiveStatus === statusFilter;
   });
 
+  const STATUS_PRIORITY: Record<string, number> = {
+    ACTIVE: 0,
+    DEADLINE: 1,
+    CLOSED: 2,
+    DRAFT: 3,
+    ARCHIVED: 4,
+  };
+
+  const toTime = (date: Date | string | null | undefined) => {
+    if (!date) return Number.NaN;
+    const parsed = new Date(date).getTime();
+    return Number.isNaN(parsed) ? Number.NaN : parsed;
+  };
+
+  const compareByDeadlineAsc = (
+    aDate: Date | string | null | undefined,
+    bDate: Date | string | null | undefined,
+  ) => {
+    const aTime = toTime(aDate);
+    const bTime = toTime(bDate);
+
+    if (Number.isNaN(aTime) && Number.isNaN(bTime)) return 0;
+    if (Number.isNaN(aTime)) return 1;
+    if (Number.isNaN(bTime)) return -1;
+    return aTime - bTime;
+  };
+
+  const compareByUpdatedDesc = (
+    aDate: Date | string | null | undefined,
+    bDate: Date | string | null | undefined,
+  ) => {
+    const aTime = toTime(aDate);
+    const bTime = toTime(bDate);
+
+    if (Number.isNaN(aTime) && Number.isNaN(bTime)) return 0;
+    if (Number.isNaN(aTime)) return 1;
+    if (Number.isNaN(bTime)) return -1;
+    return bTime - aTime;
+  };
+
   // Sort filtered jobs
   const sortedJobs = [...filteredJobs].sort((a, b) => {
+    if (!sortBy) {
+      const statusA = getEffectiveJobStatus(a);
+      const statusB = getEffectiveJobStatus(b);
+      const statusDelta =
+        (STATUS_PRIORITY[statusA] ?? Number.MAX_SAFE_INTEGER) -
+        (STATUS_PRIORITY[statusB] ?? Number.MAX_SAFE_INTEGER);
+
+      if (statusDelta !== 0) return statusDelta;
+
+      // For active pipeline jobs, prioritize nearer deadlines.
+      if (statusA === "ACTIVE" || statusA === "DEADLINE") {
+        const byDeadline = compareByDeadlineAsc(a.deadline, b.deadline);
+        if (byDeadline !== 0) return byDeadline;
+      }
+
+      const byUpdated = compareByUpdatedDesc(a.updatedAt, b.updatedAt);
+      if (byUpdated !== 0) return byUpdated;
+
+      return a.title.localeCompare(b.title);
+    }
+
     let comparison = 0;
 
     switch (sortBy) {

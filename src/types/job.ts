@@ -1,11 +1,25 @@
+import type { ApplicationFormGroup } from "@/types/application-form";
+
 export type JobStatus = "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
 export type ApplicationStatus = "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW";
+
+export interface JobScoringBand {
+  id: string;
+  minScore: number;
+  maxScore: number;
+  label: string;
+  description: string;
+  order: number;
+}
 
 export interface Job {
   id: string;
   title: string;
   slug: string;
   description: string;
+  scoringBands?: JobScoringBand[];
+  passingScore: number;
+  applicationFormSchema?: ApplicationFormGroup[] | null;
   status: JobStatus;
   deadline?: Date | null;
   createdBy?: string | null;
@@ -41,6 +55,7 @@ export interface JobRequirement {
   id: string;
   jobPostingId: string;
   name: string;
+  description?: string | null;
   isMandatory?: boolean | null;
   createdAt: Date;
   updatedAt: Date;
@@ -55,18 +70,6 @@ export interface Application {
   lastName: string;
   email: string;
   phone: string;
-  suffix?: string | null;
-  address?: string | null;
-  educationalAttainment?: string | null;
-  courseDegree?: string | null;
-  schoolGraduated?: string | null;
-  hearAboutUs?: string | null;
-  hearAboutUsDetails?: string | null;
-  willingToBeAssignedInButuan: string;
-  willingToStartASAP: string;
-  whyShouldWeHireYou: string;
-  dataPrivacyConsent: boolean;
-  resumeUrl: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -104,6 +107,13 @@ export interface RedFlagAnalysis {
   severity: "LOW" | "MEDIUM" | "HIGH";
 }
 
+export interface QualificationAnalysis {
+  qualificationId?: string;
+  qualification: string;
+  rawScore: number;
+  evidence: string;
+}
+
 export interface AIScreeningResult {
   score: number;
   status: "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED";
@@ -114,7 +124,20 @@ export interface AIScreeningResult {
     mandatoryCriteria: CriteriaAnalysis[];
     softSkills: SoftSkillAnalysis[];
   };
+  qualificationAnalysis?: QualificationAnalysis[];
   redFlagAnalysis: RedFlagAnalysis[]; // NEW: Analysis of red flag traits
   overallAnalysis: string;
   conclusion: string;
+  saw?: {
+    method: "SAW";
+    normalization: string;
+    rawScores: Record<string, number>;
+    normalizedScores: Record<string, number>;
+    weightedScores: Record<string, number>;
+    preferenceValue: number;
+    thresholds?: {
+      passingScore: number;
+      waitlistThreshold: number;
+    };
+  };
 }

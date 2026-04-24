@@ -2,23 +2,205 @@
 
 import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
-import { jobPosting, jobQualifications, mandatoryCriteria, softSkills, redFlagTraits, jobRequirementPreference, jobRequirementPreferenceFile, hiringBatch, jobApplication } from "@/db/schema";
+import {
+  jobPosting,
+  jobQualification,
+  jobScoringBand,
+  jobRequirement,
+  hiringBatch,
+  jobApplication,
+  applicationAttachment,
+  applicationFormGroup,
+  applicationFormItem,
+} from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { eq, like, and, isNull } from "drizzle-orm";
+import { eq, like, and, isNull, inArray } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
+import type { ApplicationFormGroup } from "@/types/application-form";
+import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/analysis-prompt-template";
+
+const clampPassingScore = (value: number) =>
+  Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 75;
+
+const normalizeFieldKey = (value: string) =>
+  value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\s-]/g, "")
+    .replace(/[\s-]+/g, "_");
+
+const CONTACT_FIELD_CANONICAL_MAP: Record<string, "email" | "phone"> = {
+  email: "email",
+  email_address: "email",
+  e_mail: "email",
+  phone: "phone",
+  phone_number: "phone",
+  mobile: "phone",
+  mobile_number: "phone",
+  contact: "phone",
+  contact_number: "phone",
+};
+
+const SYSTEM_FIELD_LABELS: Record<string, string> = {
+  first_name: "First Name",
+  middle_initial: "Middle Initial",
+  last_name: "Last Name",
+  email: "Email",
+  phone: "Phone Number",
+};
+
+const SYSTEM_FIELD_KEYS = new Set(Object.keys(SYSTEM_FIELD_LABELS));
+const LOCKED_NAME_FIELD_KEYS = new Set(["first_name", "middle_initial", "last_name"]);
+const FIRST_GROUP_FIXED_FIELD_ORDER = [
+  "first_name",
+  "middle_initial",
+  "last_name",
+  "email",
+  "phone",
+] as const;
+
+const toCanonicalFieldKey = (value: string) => {
+  const normalized = normalizeFieldKey(value);
+  return CONTACT_FIELD_CANONICAL_MAP[normalized] || normalized;
+};
+
+const normalizeAndDedupeFirstGroupSystemFields = (
+  schema: ApplicationFormGroup[],
+): ApplicationFormGroup[] => {
+  if (schema.length === 0) return schema;
+
+  const firstGroup = schema[0];
+  const seenSystemKeys = new Set<string>();
+  const fixedOrderMap: Map<string, number> = new Map(
+    FIRST_GROUP_FIXED_FIELD_ORDER.map((fieldKey, index) => [fieldKey, index]),
+  );
+
+  const normalizedItems: ApplicationFormGroup["items"] = [];
+
+  for (const item of firstGroup.items || []) {
+    const canonicalFieldKey = toCanonicalFieldKey(item.fieldKey || item.label || "");
+    if (!canonicalFieldKey) continue;
+
+    const normalizedItem: ApplicationFormGroup["items"][number] = {
+      ...item,
+      fieldKey: canonicalFieldKey,
+      label: SYSTEM_FIELD_LABELS[canonicalFieldKey] || item.label,
+      isEnabled: LOCKED_NAME_FIELD_KEYS.has(canonicalFieldKey)
+        ? true
+        : item.isEnabled === undefined
+          ? true
+          : Boolean(item.isEnabled),
+    };
+
+    if (SYSTEM_FIELD_KEYS.has(normalizedItem.fieldKey)) {
+      if (seenSystemKeys.has(normalizedItem.fieldKey)) {
+        continue;
+      }
+      seenSystemKeys.add(normalizedItem.fieldKey);
+    }
+
+    normalizedItems.push(normalizedItem);
+  }
+
+  normalizedItems.sort((a, b) => {
+    const aOrder = fixedOrderMap.get(a.fieldKey);
+    const bOrder = fixedOrderMap.get(b.fieldKey);
+    if (aOrder === undefined && bOrder === undefined) return 0;
+    if (aOrder === undefined) return 1;
+    if (bOrder === undefined) return -1;
+    return aOrder - bOrder;
+  });
+
+  return [
+    {
+      ...firstGroup,
+      items: normalizedItems,
+    },
+    ...schema.slice(1),
+  ];
+};
+
+const normalizeApplicationFormSchemaForStorage = (
+  value: ApplicationFormGroup[] | undefined,
+): ApplicationFormGroup[] => {
+  if (!Array.isArray(value)) return [];
+
+  const normalized: ApplicationFormGroup[] = [];
+
+  for (const [groupIndex, group] of value.entries()) {
+    const title = String(group.title || "").trim();
+    if (!title) continue;
+
+    const items: ApplicationFormGroup["items"] = [];
+
+    for (const item of group.items || []) {
+      const label = String(item.label || "").trim();
+      const fieldKey = toCanonicalFieldKey(String(item.fieldKey || item.label || ""));
+      if (!label || !fieldKey) continue;
+
+      const type: ApplicationFormGroup["items"][number]["type"] =
+        item.type === "textarea" ||
+        item.type === "radio" ||
+        item.type === "consent" ||
+        item.type === "multiCheckbox"
+          ? item.type
+          : "text";
+
+      items.push({
+        id: String(item.id || crypto.randomUUID()),
+        label,
+        fieldKey,
+        type,
+        isEnabled: LOCKED_NAME_FIELD_KEYS.has(fieldKey)
+          ? true
+          : item.isEnabled === undefined
+            ? true
+            : Boolean(item.isEnabled),
+        isMandatory: Boolean(item.isMandatory),
+        description: String(item.description || "").trim(),
+        placeholder: String(item.placeholder || "").trim(),
+        aiIndicators: Array.isArray(item.aiIndicators)
+          ? item.aiIndicators.map((indicator) => String(indicator || "").trim()).filter(Boolean)
+          : [],
+        options: Array.isArray(item.options)
+          ? item.options.map((option) => String(option || "").trim()).filter(Boolean)
+          : [],
+        allowOther: Boolean(item.allowOther),
+        autoFillEnabled: Boolean(item.autoFillEnabled),
+        autoFillRequirementName: String(item.autoFillRequirementName || "").trim(),
+      });
+    }
+
+    if (items.length === 0) continue;
+
+    normalized.push({
+      id: String(group.id || crypto.randomUUID()),
+      title,
+      description: String(group.description || "").trim(),
+      pageTitle: String(group.pageTitle || "").trim(),
+      order: groupIndex,
+      items,
+    });
+  }
+
+  return normalizeAndDedupeFirstGroupSystemFields(normalized);
+};
 
 export const createJob = async (
   title: string,
   description: string,
-  qualifications: string[],
-  mandatoryCriteriaList: string[],
-  softSkillsList: string[],
-  redFlagTraitsList: string[],
-  postingRequirements: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[] = [],
+  qualifications: { name: string; description?: string; weight?: number }[] = [],
+  postingRequirements: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; fileTypes?: ("image" | "pdf")[] }[] = [],
+  applicationFormSchema: ApplicationFormGroup[] = [],
+  passingScore: number = 75,
   deadline: Date | null,
-  status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT"
+  status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT",
+  scoringBands?: { minScore: number; maxScore: number; label: string; description: string }[],
 ) => {
   try {
+    const normalizedPassingScore = clampPassingScore(passingScore);
+    const normalizedFormSchema = normalizeApplicationFormSchemaForStorage(applicationFormSchema);
+
     const session = await auth.api.getSession({ headers: await headers() });
 
     if (!session) {
@@ -54,79 +236,97 @@ export const createJob = async (
           description,
           status,
           deadline,
+          passingScore: normalizedPassingScore,
           createdBy: session.user.id,
         })
         .returning();
 
-      // 2. Insert qualifications
+      // Insert BARS scoring bands (custom or default)
+      const bands = scoringBands && scoringBands.length > 0 ? scoringBands : DEFAULT_BARS_SCORING_BANDS;
+      await tx.insert(jobScoringBand).values(
+        bands.map((band, index) => ({
+          id: crypto.randomUUID(),
+          jobPostingId: jobId,
+          minScore: band.minScore,
+          maxScore: band.maxScore,
+          label: band.label,
+          description: band.description,
+          order: index,
+        })),
+      );
+
+      // 2. Insert weighted qualifications
       if (qualifications.length > 0) {
-        await tx.insert(jobQualifications).values(
-          qualifications.map((qual) => ({
+        let qOrder = 0;
+        await tx.insert(jobQualification).values(
+          qualifications.map((q) => ({
             id: crypto.randomUUID(),
             jobPostingId: jobId,
-            qualification: qual,
-          }))
+            name: q.name,
+            description: q.description,
+            weight: q.weight ?? 0,
+            order: qOrder++,
+          })),
         );
       }
 
-      // 3. Insert mandatory criteria
-      if (mandatoryCriteriaList.length > 0) {
-        await tx.insert(mandatoryCriteria).values(
-          mandatoryCriteriaList.map((criteria) => ({
-            id: crypto.randomUUID(),
-            jobPostingId: jobId,
-            criteria: criteria,
-          }))
-        );
-      }
-
-      // 4. Insert soft skills
-      if (softSkillsList.length > 0) {
-        await tx.insert(softSkills).values(
-          softSkillsList.map((skill) => ({
-            id: crypto.randomUUID(),
-            jobPostingId: jobId,
-            skill: skill,
-          }))
-        );
-      }
-
-      // 5. Insert red flag traits
-      if (redFlagTraitsList.length > 0) {
-        await tx.insert(redFlagTraits).values(
-          redFlagTraitsList.map((trait) => ({
-            id: crypto.randomUUID(),
-            jobPostingId: jobId,
-            trait: trait,
-          }))
-        );
-      }
-      
-
-      // 6. Insert posting requirements (preferences)
+      // 3. Insert posting requirements
       if (postingRequirements.length > 0) {
+        let order = 0;
         for (const req of postingRequirements) {
-          const prefId = crypto.randomUUID();
-          await tx.insert(jobRequirementPreference).values({
-            id: prefId,
+          const newReqId = crypto.randomUUID();
+          const nextFileTypes = req.fileTypes && req.fileTypes.length > 0
+            ? req.fileTypes
+            : [req.fileType ?? "pdf"];
+          await tx.insert(jobRequirement).values({
+            id: newReqId,
             jobPostingId: jobId,
-            jobRequirementId: req.requirementId,
-            mustHave: req.mustHave || [],
-            mustAvoid: req.mustAvoid || [],
+            name: req.name,
+            description: req.description,
+            isMandatory: req.isMandatory ?? true,
+            acceptsMultiple: req.acceptsMultiple ?? false,
+            fileType: nextFileTypes[0] ?? "pdf",
+            fileTypes: nextFileTypes,
+            order: order++,
           });
+        }
+      }
 
-          if (req.referenceFiles && req.referenceFiles.length > 0) {
-            await tx.insert(jobRequirementPreferenceFile).values(
-              req.referenceFiles.map((file) => ({
-                id: crypto.randomUUID(),
-                jobRequirementPreferenceId: prefId,
-                fileUrl: file.url,
-                fileName: file.name,
-                fileType: file.type,
-                aiAnalysis: file.analysis,
-              }))
-            );
-          }
+      // 4. Insert normalized application form schema
+      if (normalizedFormSchema.length > 0) {
+        await tx.insert(applicationFormGroup).values(
+          normalizedFormSchema.map((group, groupIndex) => ({
+            id: group.id,
+            jobPostingId: jobId,
+            title: group.title,
+            description: group.description,
+            pageTitle: group.pageTitle,
+            order: groupIndex,
+          })),
+        );
+
+        const itemRows = normalizedFormSchema.flatMap((group) =>
+          (group.items || []).map((item, itemIndex) => ({
+            id: item.id,
+            groupId: group.id,
+            label: item.label,
+            fieldKey: item.fieldKey,
+            type: item.type,
+            isEnabled: item.isEnabled === undefined ? true : Boolean(item.isEnabled),
+            isMandatory: Boolean(item.isMandatory),
+            description: item.description,
+            placeholder: item.placeholder,
+            aiIndicators: item.aiIndicators || [],
+            options: item.options || [],
+            allowOther: Boolean(item.allowOther),
+            autoFillEnabled: Boolean(item.autoFillEnabled),
+            autoFillRequirementName: item.autoFillRequirementName || null,
+            order: itemIndex,
+          })),
+        );
+
+        if (itemRows.length > 0) {
+          await tx.insert(applicationFormItem).values(itemRows);
         }
       }
 
@@ -154,16 +354,21 @@ export const updateJob = async (
   data: {
     title?: string;
     description?: string;
-    qualifications?: string[];
-    mandatoryCriteria?: string[];
-    softSkills?: string[];
-    redFlagTraits?: string[];
-    postingRequirements?: { requirementId: string; mustHave?: string[]; mustAvoid?: string[]; referenceFiles?: { url: string; name: string; type: "image" | "pdf"; analysis?: any }[] }[];
+    qualifications?: { name: string; description?: string; weight?: number }[];
+    scoringBands?: { minScore: number; maxScore: number; label: string; description: string }[];
+    postingRequirements?: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; fileTypes?: ("image" | "pdf")[] }[];
+    applicationFormSchema?: ApplicationFormGroup[];
+    passingScore?: number;
     deadline?: Date | null;
     status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
   }
 ) => {
   try {
+    const normalizedFormSchema =
+      data.applicationFormSchema === undefined
+        ? undefined
+        : normalizeApplicationFormSchemaForStorage(data.applicationFormSchema);
+
     // Check if user is authenticated
     const session = await auth.api.getSession({ headers: await headers() });
 
@@ -193,11 +398,34 @@ export const updateJob = async (
       const [job] = await tx
         .update(jobPosting)
         .set({
-          ...data,
+          title: data.title,
+          description: data.description,
+          deadline: data.deadline,
+          passingScore:
+            data.passingScore === undefined
+              ? undefined
+              : clampPassingScore(data.passingScore),
           status: data.status,
         })
         .where(eq(jobPosting.id, jobId))
         .returning();
+
+      // Update scoring bands if provided
+      if (data.scoringBands) {
+        await tx.delete(jobScoringBand).where(eq(jobScoringBand.jobPostingId, jobId));
+        const bands = data.scoringBands.length > 0 ? data.scoringBands : DEFAULT_BARS_SCORING_BANDS;
+        await tx.insert(jobScoringBand).values(
+          bands.map((band, index) => ({
+            id: crypto.randomUUID(),
+            jobPostingId: jobId,
+            minScore: band.minScore,
+            maxScore: band.maxScore,
+            label: band.label,
+            description: band.description,
+            order: index,
+          })),
+        );
+      }
 
       // Handle Batch Logic on Status Change
       if (data.status && data.status !== currentJob.status) {
@@ -254,88 +482,103 @@ export const updateJob = async (
 
       // 2. Update qualifications
       if (data.qualifications) {
-        await tx.delete(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId));
+        await tx.delete(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
         if (data.qualifications.length > 0) {
-          await tx.insert(jobQualifications).values(
-            data.qualifications.map((qual) => ({
+          let qOrder = 0;
+          await tx.insert(jobQualification).values(
+            data.qualifications.map((q) => ({
               id: crypto.randomUUID(),
               jobPostingId: jobId,
-              qualification: qual,
-            }))
+              name: q.name,
+              description: q.description,
+              weight: q.weight ?? 0,
+              order: qOrder++,
+            })),
           );
         }
       }
 
-      // 3. Update mandatory criteria
-      if (data.mandatoryCriteria) {
-        await tx.delete(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId));
-        if (data.mandatoryCriteria.length > 0) {
-          await tx.insert(mandatoryCriteria).values(
-            data.mandatoryCriteria.map((criteria) => ({
-              id: crypto.randomUUID(),
-              jobPostingId: jobId,
-              criteria: criteria,
-            }))
-          );
-        }
-      }
-
-      // 4. Update soft skills
-      if (data.softSkills) {
-        await tx.delete(softSkills).where(eq(softSkills.jobPostingId, jobId));
-        if (data.softSkills.length > 0) {
-          await tx.insert(softSkills).values(
-            data.softSkills.map((skill) => ({
-              id: crypto.randomUUID(),
-              jobPostingId: jobId,
-              skill: skill,
-            }))
-          );
-        }
-      }
-
-      // 5. Update red flag traits
-      if (data.redFlagTraits) {
-        await tx.delete(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId));
-        if (data.redFlagTraits.length > 0) {
-          await tx.insert(redFlagTraits).values(
-            data.redFlagTraits.map((trait) => ({
-              id: crypto.randomUUID(),
-              jobPostingId: jobId,
-              trait: trait,
-            }))
-          );
-        }
-      }
-
-      // 6. Update posting requirements
+      // 3. Update posting requirements
       if (data.postingRequirements) {
-        // Delete existing preferences (cascade will delete files)
-        await tx.delete(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId));
+        const existingRequirementRows = await tx
+          .select({ id: jobRequirement.id })
+          .from(jobRequirement)
+          .where(eq(jobRequirement.jobPostingId, jobId));
+
+        const existingRequirementIds = existingRequirementRows.map((row) => row.id);
+
+        if (existingRequirementIds.length > 0) {
+          // Preserve historical applications by detaching requirement links before replacing requirements.
+          await tx
+            .update(applicationAttachment)
+            .set({ jobRequirementId: null })
+            .where(inArray(applicationAttachment.jobRequirementId, existingRequirementIds));
+        }
+
+        await tx.delete(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
         
         if (data.postingRequirements.length > 0) {
+          let order = 0;
           for (const req of data.postingRequirements) {
-            const prefId = crypto.randomUUID();
-            await tx.insert(jobRequirementPreference).values({
-              id: prefId,
+            const newReqId = crypto.randomUUID();
+            const nextFileTypes = req.fileTypes && req.fileTypes.length > 0
+              ? req.fileTypes
+              : [req.fileType ?? "pdf"];
+            await tx.insert(jobRequirement).values({
+              id: newReqId,
               jobPostingId: jobId,
-              jobRequirementId: req.requirementId,
-              mustHave: req.mustHave || [],
-              mustAvoid: req.mustAvoid || [],
+              name: req.name,
+              description: req.description,
+              isMandatory: req.isMandatory ?? true,
+              acceptsMultiple: req.acceptsMultiple ?? false,
+              fileType: nextFileTypes[0] ?? "pdf",
+              fileTypes: nextFileTypes,
+              order: order++,
             });
-  
-            if (req.referenceFiles && req.referenceFiles.length > 0) {
-              await tx.insert(jobRequirementPreferenceFile).values(
-                req.referenceFiles.map((file) => ({
-                  id: crypto.randomUUID(),
-                  jobRequirementPreferenceId: prefId,
-                  fileUrl: file.url,
-                  fileName: file.name,
-                  fileType: file.type,
-                  aiAnalysis: file.analysis,
-                }))
-              );
-            }
+          }
+        }
+      }
+
+      // 4. Update normalized application form schema tables
+      if (normalizedFormSchema !== undefined) {
+        await tx
+          .delete(applicationFormGroup)
+          .where(eq(applicationFormGroup.jobPostingId, jobId));
+
+        if (normalizedFormSchema.length > 0) {
+          await tx.insert(applicationFormGroup).values(
+            normalizedFormSchema.map((group, groupIndex) => ({
+              id: group.id,
+              jobPostingId: jobId,
+              title: group.title,
+              description: group.description,
+              pageTitle: group.pageTitle,
+              order: groupIndex,
+            })),
+          );
+
+          const itemRows = normalizedFormSchema.flatMap((group) =>
+            (group.items || []).map((item, itemIndex) => ({
+              id: item.id,
+              groupId: group.id,
+              label: item.label,
+              fieldKey: item.fieldKey,
+              type: item.type,
+              isEnabled: item.isEnabled === undefined ? true : Boolean(item.isEnabled),
+              isMandatory: Boolean(item.isMandatory),
+              description: item.description,
+              placeholder: item.placeholder,
+              aiIndicators: item.aiIndicators || [],
+              options: item.options || [],
+              allowOther: Boolean(item.allowOther),
+              autoFillEnabled: Boolean(item.autoFillEnabled),
+              autoFillRequirementName: item.autoFillRequirementName || null,
+              order: itemIndex,
+            })),
+          );
+
+          if (itemRows.length > 0) {
+            await tx.insert(applicationFormItem).values(itemRows);
           }
         }
       }
@@ -360,6 +603,18 @@ export const getJobs = async () => {
   try {
     // Get all job postings with creator information and application counts
     const jobs = await db.query.jobPosting.findMany({
+      columns: {
+        id: true,
+        title: true,
+        slug: true,
+        description: true,
+        status: true,
+        deadline: true,
+        passingScore: true,
+        createdBy: true,
+        createdAt: true,
+        updatedAt: true,
+      },
       with: {
         creator: {
           columns: {
@@ -392,6 +647,7 @@ export const getJobs = async () => {
       title: job.title,
       slug: job.slug,
       description: job.description,
+      passingScore: job.passingScore,
       status: job.status,
       deadline: job.deadline,
       createdBy: job.createdBy,
@@ -436,63 +692,118 @@ export const getJobBySlug = async (slug: string) => {
     // Get qualifications
     const qualifications = await db
       .select()
-      .from(jobQualifications)
-      .where(eq(jobQualifications.jobPostingId, job.id));
+      .from(jobQualification)
+      .where(eq(jobQualification.jobPostingId, job.id))
+      .orderBy(jobQualification.order);
 
-    // Get mandatory criteria
-    const criteria = await db
+    // Get posting requirements
+    const requirements = await db
       .select()
-      .from(mandatoryCriteria)
-      .where(eq(mandatoryCriteria.jobPostingId, job.id));
+      .from(jobRequirement)
+      .where(eq(jobRequirement.jobPostingId, job.id))
+      .orderBy(jobRequirement.order);
 
-    // Get soft skills
-    const skills = await db
+    const formGroups = await db
       .select()
-      .from(softSkills)
-      .where(eq(softSkills.jobPostingId, job.id));
+      .from(applicationFormGroup)
+      .where(eq(applicationFormGroup.jobPostingId, job.id))
+      .orderBy(applicationFormGroup.order);
 
-    // Get red flag traits
-    const redFlags = await db
-      .select()
-      .from(redFlagTraits)
-      .where(eq(redFlagTraits.jobPostingId, job.id));
-
-    // Get posting requirements (preferences)
-    const preferences = await db
-      .select()
-      .from(jobRequirementPreference)
-      .where(eq(jobRequirementPreference.jobPostingId, job.id));
-
-    const requirementsWithFiles = await Promise.all(
-      preferences.map(async (pref) => {
-        const files = await db
+    const formItems = formGroups.length
+      ? await db
           .select()
-          .from(jobRequirementPreferenceFile)
-          .where(eq(jobRequirementPreferenceFile.jobRequirementPreferenceId, pref.id));
-        
+          .from(applicationFormItem)
+          .where(inArray(applicationFormItem.groupId, formGroups.map((group) => group.id)))
+          .orderBy(applicationFormItem.order)
+      : [];
+
+    const itemsByGroup = new Map<string, typeof formItems>();
+    for (const item of formItems) {
+      const current = itemsByGroup.get(item.groupId) || [];
+      current.push(item);
+      itemsByGroup.set(item.groupId, current);
+    }
+
+    const normalizedSchemaFromTables: ApplicationFormGroup[] = formGroups
+      .map((group, groupIndex) => {
+        const items = (itemsByGroup.get(group.id) || [])
+          .sort((a, b) => (a.order || 0) - (b.order || 0))
+          .map((item) => ({
+            id: item.id,
+            label: item.label,
+            fieldKey: toCanonicalFieldKey(item.fieldKey),
+            type: item.type,
+            isEnabled: item.isEnabled,
+            isMandatory: item.isMandatory,
+            description: item.description || "",
+            placeholder: item.placeholder || "",
+            aiIndicators: Array.isArray(item.aiIndicators) ? item.aiIndicators : [],
+            options: Array.isArray(item.options) ? item.options : [],
+            allowOther: item.allowOther,
+            autoFillEnabled: item.autoFillEnabled,
+            autoFillRequirementName: item.autoFillRequirementName || "",
+          }));
+
+        if (items.length === 0) return null;
+
         return {
-          requirementId: pref.jobRequirementId,
-          mustHave: pref.mustHave,
-          mustAvoid: pref.mustAvoid,
-          referenceFiles: files.map(f => ({
-            url: f.fileUrl,
-            name: f.fileName || "",
-            type: f.fileType as "image" | "pdf",
-            analysis: f.aiAnalysis
-          }))
-        };
+          id: group.id,
+          title: group.title,
+          description: group.description || "",
+          pageTitle: group.pageTitle || "",
+          order: Number.isFinite(group.order) ? Number(group.order) : groupIndex,
+          items,
+        } as ApplicationFormGroup;
       })
+      .filter((group): group is ApplicationFormGroup => Boolean(group));
+
+    const normalizedSchema = normalizeAndDedupeFirstGroupSystemFields(
+      normalizedSchemaFromTables,
     );
+
+    // Get scoring bands (fall back to defaults if none stored yet)
+    const storedBands = await db
+      .select()
+      .from(jobScoringBand)
+      .where(eq(jobScoringBand.jobPostingId, job.id))
+      .orderBy(jobScoringBand.order);
+
+    const scoringBands = storedBands.length > 0
+      ? storedBands.map((b) => ({
+          id: b.id,
+          minScore: b.minScore,
+          maxScore: b.maxScore,
+          label: b.label,
+          description: b.description,
+          order: b.order,
+        }))
+      : DEFAULT_BARS_SCORING_BANDS.map((b, i) => ({ ...b, id: "", order: i }));
 
     return {
       success: true,
       job: {
         ...job,
-        qualifications: qualifications.map(q => q.qualification),
-        mandatoryCriteria: criteria.map(c => c.criteria),
-        softSkills: skills.map(s => s.skill),
-        redFlagTraits: redFlags.map(r => r.trait),
-        postingRequirements: requirementsWithFiles,
+        scoringBands,
+        passingScore: clampPassingScore(job.passingScore),
+        qualifications: qualifications.map((q) => ({
+          id: q.id,
+          name: q.name,
+          description: q.description,
+          weight: q.weight,
+        })),
+        postingRequirements: requirements.map((req) => ({
+          id: req.id,
+          name: req.name,
+          description: req.description,
+          isMandatory: req.isMandatory,
+          acceptsMultiple: req.acceptsMultiple,
+          fileTypes:
+            (Array.isArray(req.fileTypes) && req.fileTypes.length > 0
+              ? req.fileTypes
+              : [req.fileType]) as ("image" | "pdf")[],
+          fileType: req.fileType,
+        })),
+        applicationFormSchema: normalizedSchema,
       },
     };
   } catch (error) {
@@ -521,14 +832,9 @@ export const deleteJob = async (jobId: string) => {
 
     // Use transaction to ensure all-or-nothing operation
     await db.transaction(async (tx) => {
-      // Delete related data first (foreign key constraints)
-      await tx.delete(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId));
-      await tx.delete(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId));
-      await tx.delete(softSkills).where(eq(softSkills.jobPostingId, jobId));
-      await tx.delete(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId));
-      await tx.delete(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId));
-      
-      // Finally delete the job posting itself
+      // jobRequirement cascade handles files; jobPosting cascade handles requirements
+      await tx.delete(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
+      await tx.delete(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
       await tx.delete(jobPosting).where(eq(jobPosting.id, jobId));
     });
 

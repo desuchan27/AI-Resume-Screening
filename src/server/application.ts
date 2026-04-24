@@ -1,20 +1,19 @@
 "use server";
 
 import { db } from "@/db/drizzle";
-import { 
-  jobApplication, 
-  aiAnalysis, 
-  applicationAttachment, 
+import {
+  jobApplication,
+  aiAnalysis,
+  applicationAttachment,
+  applicationQualificationScore,
+  applicationFormResponse,
   jobRequirement,
+  jobQualification,
   jobPosting,
-  jobQualifications,
-  mandatoryCriteria,
-  softSkills,
-  redFlagTraits,
-  jobRequirementPreference,
-  jobRequirementPreferenceFile
+  jobScoringBand,
 } from "@/db/schema";
 import { eq, desc, and } from "drizzle-orm";
+import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
   try {
@@ -32,8 +31,8 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
         middleInitial: jobApplication.middleInitial,
         lastName: jobApplication.lastName,
         email: jobApplication.email,
+        image: jobApplication.image,
         status: jobApplication.status,
-        applicantImage: jobApplication.applicantImage,
         createdAt: jobApplication.createdAt,
         analysisScore: aiAnalysis.score,
         analysisText: aiAnalysis.analysis,
@@ -87,7 +86,7 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
           rank: index + 1, // Will be re-ranked after sorting by score
           name: `${row.firstName} ${row.lastName}`,
           email: row.email,
-          image: row.applicantImage,
+          image: row.image || null,
           grade: score,
           gradeLabel,
           remarks: row.analysisText || "No AI analysis available yet",
@@ -200,22 +199,9 @@ export const getApplicationById = async (applicationId: string) => {
         lastName: jobApplication.lastName,
         email: jobApplication.email,
         phone: jobApplication.phone,
-        applicantImage: jobApplication.applicantImage,
-        willingToBeAssignedInButuan: jobApplication.willingToBeAssignedInButuan,
-        willingToStartASAP: jobApplication.willingToStartASAP,
-        whyShouldWeHireYou: jobApplication.whyShouldWeHireYou,
-        dataPrivacyConsent: jobApplication.dataPrivacyConsent,
-        resumeUrl: jobApplication.resumeUrl,
+        image: jobApplication.image,
         createdAt: jobApplication.createdAt,
         updatedAt: jobApplication.updatedAt,
-        // Additional Personal Info
-        suffix: jobApplication.suffix,
-        address: jobApplication.address,
-        educationalAttainment: jobApplication.educationalAttainment,
-        courseDegree: jobApplication.courseDegree,
-        schoolGraduated: jobApplication.schoolGraduated,
-        hearAboutUs: jobApplication.hearAboutUs,
-        hearAboutUsDetails: jobApplication.hearAboutUsDetails,
         // AI Analysis fields
         analysisScore: aiAnalysis.score,
         analysisText: aiAnalysis.analysis,
@@ -268,6 +254,38 @@ export const getApplicationById = async (applicationId: string) => {
       .where(eq(applicationAttachment.jobApplicationId, applicationId))
       .orderBy(applicationAttachment.createdAt);
 
+    const responseRows = await db
+      .select({
+        fieldKey: applicationFormResponse.fieldKey,
+        value: applicationFormResponse.value,
+      })
+      .from(applicationFormResponse)
+      .where(eq(applicationFormResponse.jobApplicationId, applicationId));
+
+    const qualificationScores = await db
+      .select({
+        qualificationId: applicationQualificationScore.jobQualificationId,
+        qualification: jobQualification.name,
+        weight: jobQualification.weight,
+        rawScore: applicationQualificationScore.rawScore,
+        normalizedScore: applicationQualificationScore.normalizedScore,
+        weightedScore: applicationQualificationScore.weightedScore,
+        evidence: applicationQualificationScore.evidence,
+      })
+      .from(applicationQualificationScore)
+      .leftJoin(
+        jobQualification,
+        eq(applicationQualificationScore.jobQualificationId, jobQualification.id),
+      )
+      .where(eq(applicationQualificationScore.jobApplicationId, applicationId))
+      .orderBy(jobQualification.order);
+
+    const responseMap = responseRows.reduce<Record<string, unknown>>((acc, row) => {
+      if (!row.fieldKey) return acc;
+      acc[row.fieldKey] = row.value;
+      return acc;
+    }, {});
+
     const application = {
       id: app.id,
       jobPostingId: app.jobPostingId,
@@ -281,19 +299,9 @@ export const getApplicationById = async (applicationId: string) => {
       name: `${app.firstName} ${app.lastName}`,
       email: app.email,
       phone: app.phone,
-      suffix: app.suffix,
-      address: app.address,
-      educationalAttainment: app.educationalAttainment,
-      courseDegree: app.courseDegree,
-      schoolGraduated: app.schoolGraduated,
-      hearAboutUs: app.hearAboutUs,
-      hearAboutUsDetails: app.hearAboutUsDetails,
-      image: app.applicantImage,
-      willingToBeAssignedInButuan: app.willingToBeAssignedInButuan,
-      willingToStartASAP: app.willingToStartASAP,
-      whyShouldWeHireYou: app.whyShouldWeHireYou,
-      dataPrivacyConsent: app.dataPrivacyConsent,
-      resumeUrl: app.resumeUrl,
+      image: app.image || null,
+      applicationFormResponses:
+        Object.keys(responseMap).length > 0 ? responseMap : null,
       grade: score,
       gradeLabel,
       analysis: app.analysisText || "No AI analysis available yet",
@@ -306,6 +314,15 @@ export const getApplicationById = async (applicationId: string) => {
         fileName: att.fileName || "Unnamed Document",
         requirementName: att.requirementName || "Other Document",
         createdAt: att.createdAt,
+      })),
+      qualificationScores: qualificationScores.map((row) => ({
+        qualificationId: row.qualificationId,
+        qualification: row.qualification || "Unknown Qualification",
+        weight: row.weight,
+        rawScore: row.rawScore,
+        normalizedScore: row.normalizedScore,
+        weightedScore: row.weightedScore,
+        evidence: row.evidence || "",
       })),
     };
 
@@ -354,80 +371,37 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
       throw new Error("Job posting not found");
     }
 
-    // 2. Fetch Criteria & Preferences
-    const [jobQualificationsData, jobCriteria, jobSkills, jobRedFlags, jobPreferences] = await Promise.all([
-       db.select().from(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId)),
-       db.select().from(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId)),
-       db.select().from(softSkills).where(eq(softSkills.jobPostingId, jobId)),
-       db.select().from(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId)),
-       db.select().from(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId)),
-    ]);
+    // 2. Fetch scoring inputs and submission requirements
+    const jobQualificationsList = await db
+      .select()
+      .from(jobQualification)
+      .where(eq(jobQualification.jobPostingId, jobId))
+      .orderBy(jobQualification.order);
+    const jobRequirementsList = await db
+      .select()
+      .from(jobRequirement)
+      .where(eq(jobRequirement.jobPostingId, jobId))
+      .orderBy(jobRequirement.order);
 
-    // 3. Process Preferences & Reference Files (Context Construction)
-    const processedPreferences: any[] = [];
-    const processedReferences: any[] = [];
+    // 3. Process requirements context
+    const processedPreferences: { requirementName: string }[] = [];
     const expectedDocuments: string[] = [];
-    const documentRequirements: { name: string; isMandatory: boolean }[] = []; // NEW: Track mandatory status
+    const documentRequirements: { name: string; description?: string; isMandatory: boolean }[] = [];
 
     const { 
         analyzeApplication 
     } = await import("@/lib/gemini"); 
-    
-    // We need jobRequirement table queries
-    // const { jobRequirement, jobRequirementPreferenceFile } = await import("@/db/schema"); // Imported at top
 
-    for (const pref of jobPreferences) {
-        // Get Requirement Name
-        const reqDef = await db.query.jobRequirement.findFirst({
-           where: (jr, { eq }) => eq(jr.id, pref.jobRequirementId),
+    for (const reqDef of jobRequirementsList) {
+        expectedDocuments.push(reqDef.name);
+        documentRequirements.push({
+            name: reqDef.name,
+          description: reqDef.description || undefined,
+            isMandatory: reqDef.isMandatory || false,
         });
-
-        if (reqDef) {
-            expectedDocuments.push(reqDef.name);
-            documentRequirements.push({
-                name: reqDef.name,
-                isMandatory: reqDef.isMandatory || false
-            });
-            if ((pref.mustHave && pref.mustHave.length > 0) || (pref.mustAvoid && pref.mustAvoid.length > 0)) {
-               processedPreferences.push({
-                   requirementName: reqDef.name,
-                   mustHave: pref.mustHave || [],
-                   mustAvoid: pref.mustAvoid || [],
-               });
-            }
-        }
-
-        // Fetch Reference Files
-        const refFiles = await db
-          .select()
-          .from(jobRequirementPreferenceFile)
-          .where(eq(jobRequirementPreferenceFile.jobRequirementPreferenceId, pref.id));
-
-        for (const file of refFiles) {
-            let content = "";
-            if (file.aiAnalysis) {
-               const analysis = file.aiAnalysis as any;
-               const summary = analysis.summary || "No summary.";
-               const traits = Array.isArray(analysis.traits) ? analysis.traits.join(", ") : "";
-               content = `Summary: ${summary}\nKey Traits: ${traits}`;
-            } else {
-               // Extract on-the-fly
-               try {
-                  const { extractTextFromURL } = await import("@/lib/gemini");
-                  content = await extractTextFromURL(file.fileUrl);
-                  
-                  if (content.length > 5000) content = content.substring(0, 5000) + "... [Truncated]";
-               } catch (e) {
-                  // ignore
-               }
-            }
-            
-            processedReferences.push({
-               requirementName: reqDef?.name || "Requirement",
-               fileName: file.fileName || "Reference File",
-               content: content || "No content available"
-            });
-        }
+        processedPreferences.push({
+            requirementName: reqDef.name,
+        });
     }
 
     // 4. Fetch & Process Applicant Documents
@@ -441,6 +415,20 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
       .where(eq(applicationAttachment.jobApplicationId, applicationId));
 
     const applicantDocuments: { fileName: string; text: string; fileUrl: string }[] = [];
+
+    const responseRows = await db
+      .select({
+        fieldKey: applicationFormResponse.fieldKey,
+        value: applicationFormResponse.value,
+      })
+      .from(applicationFormResponse)
+      .where(eq(applicationFormResponse.jobApplicationId, applicationId));
+
+    const dynamicFormResponses = responseRows.reduce<Record<string, unknown>>((acc, row) => {
+      if (!row.fieldKey) return acc;
+      acc[row.fieldKey] = row.value;
+      return acc;
+    }, {});
 
     // Group attachments by requirement to handle multiple files per requirement
     const attachmentsByRequirement = new Map<string, typeof attachments>();
@@ -475,7 +463,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
          try {
              const { extractTextFromURL } = await import("@/lib/gemini");
              text = await extractTextFromURL(att.url);
-         } catch (e) {
+         } catch {
              console.error("Failed to extract text from attachment:", att.url);
              text = "Failed to extract text.";
          }
@@ -489,14 +477,17 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
          }
     }
 
-    // 5. Run Analysis
+    // 5. Run Analysis (SAW/WSM: AI provides rawScore per qualification, backend calculates weighted sum)
     const result = await analyzeApplication({
         jobDescription: job.description,
-        mandatoryCriteria: jobCriteria.map(c => c.criteria),
-        softSkills: jobSkills.map(s => s.skill),
-        redFlags: jobRedFlags.map(r => r.trait), // NEW: Pass red flags
+      qualifications: jobQualificationsList.map((q) => ({
+        id: q.id,
+        name: q.name,
+        description: q.description || undefined,
+        weight: q.weight || 0,
+      })),
         expectedDocuments,
-        documentRequirements, // NEW: Pass document requirements with mandatory status
+        documentRequirements,
         applicantData: {
             personalInfo: {
                 firstName: app.firstName,
@@ -504,16 +495,19 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
                 email: app.email,
                 phone: app.phone
             },
-            screeningAnswers: {
-                willingToBeAssignedInButuan: app.willingToBeAssignedInButuan,
-                willingToStartASAP: app.willingToStartASAP,
-                whyShouldWeHireYou: app.whyShouldWeHireYou
-            },
+          screeningAnswers: {
+            dynamicFormResponses,
+          },
             documents: applicantDocuments
         },
-        applicantPhotoUrl: app.applicantImage || undefined, // Pass applicant photo for identity verification
+        applicantPhotoUrl: app.image || undefined,
         jobRequirementPreferences: processedPreferences,
-        referenceFileContexts: processedReferences
+        scoringBands: await db
+          .select()
+          .from(jobScoringBand)
+          .where(eq(jobScoringBand.jobPostingId, job.id))
+          .orderBy(jobScoringBand.order)
+          .then((bands) => bands.map((b) => ({ minScore: b.minScore, maxScore: b.maxScore, label: b.label, description: b.description }))),
     });
 
     // 6. Save Result (Update or Insert)
@@ -526,7 +520,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
         await db
           .update(aiAnalysis)
           .set({
-              score: result.score,
+              score: 0,
               analysis: result.description + "\n\n" + result.overallAnalysis,
               resultJson: result,
               updatedAt: new Date()
@@ -536,11 +530,13 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
         await db.insert(aiAnalysis).values({
             id: crypto.randomUUID(),
             jobApplicationId: applicationId,
-            score: result.score,
+          score: 0,
             analysis: result.description + "\n\n" + result.overallAnalysis,
             resultJson: result,
         });
     }
+
+      await recomputeAndPersistSawScoresForJob(jobId);
 
     // 7. Revalidate
     if (revalidatePathUrl) {

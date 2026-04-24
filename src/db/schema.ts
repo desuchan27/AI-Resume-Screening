@@ -7,7 +7,9 @@ import {
   pgEnum,
   jsonb,
   real,
+  integer,
 } from "drizzle-orm/pg-core";
+import type { ApplicationFormFieldType, ApplicationFormGroup } from "@/types/application-form";
 
 // --- ENUMS ---
 export const userRoleEnum = pgEnum("user_role", ["ADMIN", "SUPERADMIN"]);
@@ -112,11 +114,37 @@ export const jobPosting = pgTable("job_posting", {
   title: text("title").notNull(),
   slug: text("slug").notNull().unique(), // URL-friendly version of title
   description: text("description").notNull(), 
-  
   status: jobStatusEnum("status").default("DRAFT").notNull(),
   deadline: timestamp("deadline"),  
+  passingScore: real("passing_score").notNull().default(75),
+  applicationFormSchema: jsonb("application_form_schema").$type<ApplicationFormGroup[]>(),
 
   createdBy: text("created_by").references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+// QUALIFICATIONS: Weighted role traits/criteria for SAW scoring
+export const jobQualification = pgTable("job_qualification", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  description: text("description"),
+  weight: real("weight").notNull().default(0),
+  order: real("order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+// BARS SCORING BANDS: Customizable rubric bands for AI qualification scoring
+export const jobScoringBand = pgTable("job_scoring_band", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  minScore: integer("min_score").notNull(),
+  maxScore: integer("max_score").notNull(),
+  label: text("label").notNull(),
+  description: text("description").notNull(),
+  order: real("order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
@@ -137,78 +165,50 @@ export const hiringBatch = pgTable("hiring_batch", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// QUALIFICATIONS: The bullet points for human-readable job qualifications
-export const jobQualifications = pgTable("job_qualifications", {
-  id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  qualification: text("qualification").notNull(), // e.g., "Graduate of Bachelor of Science in Medical Technology"
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-// MANDATORY CRITERIA: AI screening mandatory tags
-export const mandatoryCriteria = pgTable("mandatory_criteria", {
-  id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  criteria: text("criteria").notNull(), // e.g., "[Education] B.S. Medical Technology"
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-
-// SOFT SKILLS: AI screening soft skill tags
-export const softSkills = pgTable("soft_skills", {
-  id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  skill: text("skill").notNull(), // e.g., "[Skill] Computer Literate"
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-// RED FLAG TRAITS: AI screening negative indicators
-export const redFlagTraits = pgTable("red_flag_traits", {
-  id: text("id").primaryKey(),
-  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  trait: text("trait").notNull(), // e.g., "[Experience] Less than 1 year per job", "[Employment] Gaps longer than 6 months"
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
-
-
-// REQUIREMENTS: Global document requirement templates
+// REQUIREMENTS: Job posting document requirements (MCDA/SAW criteria)
 export const jobRequirement = pgTable("job_requirement", {
   id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
   name: text("name").notNull(), // e.g. "Application Letter", "Resume", "Diploma"
+  description: text("description"),
   isMandatory: boolean("is_mandatory").default(true),
-  acceptsMultiple: boolean("accepts_multiple").default(false), // Allow multiple file uploads
-  fileType: text("file_type").notNull().default("pdf").$type<"image" | "pdf">(), // File type accepted: image or pdf
-  order: real("order").notNull().default(0), // For drag-and-drop ordering
+  acceptsMultiple: boolean("accepts_multiple").default(false),
+  fileTypes: jsonb("file_types").$type<("image" | "pdf")[]>().default(["pdf"]).notNull(),
+  fileType: text("file_type").notNull().default("pdf").$type<"image" | "pdf">(),
+  order: real("order").notNull().default(0),
+
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
-// JOB REQUIREMENT PREFERENCES: Modifiers and prompts for specific job requirements
-export const jobRequirementPreference = pgTable("job_requirement_preference", {
+// NORMALIZED APPLICATION FORM BUILDER TABLES
+export const applicationFormGroup = pgTable("application_form_group", {
   id: text("id").primaryKey(),
   jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
-  jobRequirementId: text("job_requirement_id").notNull().references(() => jobRequirement.id, { onDelete: "cascade" }),
-  
-  // AI Guidelines
-  mustHave: text("must_have").array(),
-  mustAvoid: text("must_avoid").array(), 
-
+  title: text("title").notNull(),
+  description: text("description"),
+  pageTitle: text("page_title"),
+  order: real("order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
 
-// REFERENCE FILES: Files attached to a specific job requirement preference for AI context
-export const jobRequirementPreferenceFile = pgTable("job_requirement_preference_file", {
+export const applicationFormItem = pgTable("application_form_item", {
   id: text("id").primaryKey(),
-  jobRequirementPreferenceId: text("job_requirement_preference_id").notNull().references(() => jobRequirementPreference.id, { onDelete: "cascade" }),
-  fileUrl: text("file_url").notNull(),
-  fileName: text("file_name"),
-  fileType: text("file_type").notNull().$type<"image" | "pdf">(), 
-  aiAnalysis: jsonb("ai_analysis"),
+  groupId: text("group_id").notNull().references(() => applicationFormGroup.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),
+  fieldKey: text("field_key").notNull(),
+  type: text("type").$type<ApplicationFormFieldType>().notNull().default("text"),
+  isEnabled: boolean("is_enabled").notNull().default(true),
+  isMandatory: boolean("is_mandatory").notNull().default(true),
+  description: text("description"),
+  placeholder: text("placeholder"),
+  aiIndicators: jsonb("ai_indicators").$type<string[]>().notNull().default([]),
+  options: jsonb("options").$type<string[]>().notNull().default([]),
+  allowOther: boolean("allow_other").notNull().default(false),
+  autoFillEnabled: boolean("auto_fill_enabled").notNull().default(false),
+  autoFillRequirementName: text("auto_fill_requirement_name"),
+  order: real("order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
@@ -226,33 +226,22 @@ export const jobApplication = pgTable("job_application", {
   middleInitial: text("middle_initial"),
   lastName: text("last_name").notNull(),
   email: text("email").notNull(),
-  phone: text("phone").notNull(), 
-  
-  // Additional Personal Info
-  suffix: text("suffix"),
-  address: text("address"),
-  
-  // Education
-  educationalAttainment: text("educational_attainment"),
-  courseDegree: text("course_degree"),
-  schoolGraduated: text("school_graduated"),
-  
-  // Referral
-  hearAboutUs: text("hear_about_us"),
-  hearAboutUsDetails: text("hear_about_us_details"), 
+  phone: text("phone").notNull(),
+  image: text("image"),
 
-  // Applicant Image
-  applicantImage: text("applicant_image"), // URL to applicant's photo/profile picture
-  
-  // Based on "Applicant Step 4: One Last Step"
-  willingToBeAssignedInButuan: text("willing_to_be_assigned_in_butuan").notNull(), // "Yes", "No", "Nasipit", or custom
-  willingToStartASAP: text("willing_to_start_asap").notNull(), // "Yes", "No", or custom
-  whyShouldWeHireYou: text("why_should_we_hire_you").notNull(), // The textarea content
-  
-  // Consent
-  dataPrivacyConsent: boolean("data_privacy_consent").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
 
-  resumeUrl: text("resume_url").notNull(), 
+export const applicationFormResponse = pgTable("application_form_response", {
+  id: text("id").primaryKey(),
+  jobApplicationId: text("job_application_id")
+    .notNull()
+    .references(() => jobApplication.id, { onDelete: "cascade" }),
+  applicationFormItemId: text("application_form_item_id")
+    .references(() => applicationFormItem.id, { onDelete: "set null" }),
+  fieldKey: text("field_key").notNull(),
+  value: jsonb("value").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
@@ -273,6 +262,22 @@ export const aiAnalysis = pgTable("ai_analysis", {
   resultJson: jsonb("result_json").notNull(),
   analysis: text("analysis").notNull(), 
   score: real("score").notNull(), 
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+export const applicationQualificationScore = pgTable("application_qualification_score", {
+  id: text("id").primaryKey(),
+  jobApplicationId: text("job_application_id")
+    .notNull()
+    .references(() => jobApplication.id, { onDelete: "cascade" }),
+  jobQualificationId: text("job_qualification_id")
+    .notNull()
+    .references(() => jobQualification.id, { onDelete: "cascade" }),
+  rawScore: real("raw_score").notNull().default(0),
+  normalizedScore: real("normalized_score"),
+  weightedScore: real("weighted_score"),
+  evidence: text("evidence"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 });
@@ -308,11 +313,10 @@ export const hiringBatchRelations = relations(hiringBatch, ({ one, many }) => ({
 }));
 
 export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
-  qualifications: many(jobQualifications),
-  mandatoryCriteria: many(mandatoryCriteria),
-  softSkills: many(softSkills),
-  redFlags: many(redFlagTraits),
-  requirementPreferences: many(jobRequirementPreference),
+  qualifications: many(jobQualification),
+  scoringBands: many(jobScoringBand),
+  requirements: many(jobRequirement),
+  formGroups: many(applicationFormGroup),
   applications: many(jobApplication),
   batches: many(hiringBatch),
   creator: one(user, {
@@ -321,50 +325,63 @@ export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
   }),
 }));
 
-export const jobQualificationsRelations = relations(jobQualifications, ({ one }) => ({
+export const jobScoringBandRelations = relations(jobScoringBand, ({ one }) => ({
   posting: one(jobPosting, {
-    fields: [jobQualifications.jobPostingId],
+    fields: [jobScoringBand.jobPostingId],
     references: [jobPosting.id],
   }),
 }));
 
-export const mandatoryCriteriaRelations = relations(mandatoryCriteria, ({ one }) => ({
+export const jobQualificationRelations = relations(jobQualification, ({ one }) => ({
   posting: one(jobPosting, {
-    fields: [mandatoryCriteria.jobPostingId],
+    fields: [jobQualification.jobPostingId],
     references: [jobPosting.id],
   }),
 }));
 
-export const softSkillsRelations = relations(softSkills, ({ one }) => ({
-  posting: one(jobPosting, {
-    fields: [softSkills.jobPostingId],
-    references: [jobPosting.id],
+export const applicationQualificationScoreRelations = relations(applicationQualificationScore, ({ one }) => ({
+  application: one(jobApplication, {
+    fields: [applicationQualificationScore.jobApplicationId],
+    references: [jobApplication.id],
+  }),
+  qualification: one(jobQualification, {
+    fields: [applicationQualificationScore.jobQualificationId],
+    references: [jobQualification.id],
   }),
 }));
 
-export const redFlagTraitsRelations = relations(redFlagTraits, ({ one }) => ({
+export const jobRequirementRelations = relations(jobRequirement, ({ one, many }) => ({
   posting: one(jobPosting, {
-    fields: [redFlagTraits.jobPostingId],
+    fields: [jobRequirement.jobPostingId],
     references: [jobPosting.id],
   }),
+  attachments: many(applicationAttachment),
 }));
 
-export const jobRequirementPreferenceRelations = relations(jobRequirementPreference, ({ one, many }) => ({
+export const applicationFormGroupRelations = relations(applicationFormGroup, ({ one, many }) => ({
   posting: one(jobPosting, {
-    fields: [jobRequirementPreference.jobPostingId],
+    fields: [applicationFormGroup.jobPostingId],
     references: [jobPosting.id],
   }),
-  requirement: one(jobRequirement, {
-    fields: [jobRequirementPreference.jobRequirementId],
-    references: [jobRequirement.id],
-  }),
-  referenceFiles: many(jobRequirementPreferenceFile),
+  items: many(applicationFormItem),
 }));
 
-export const jobRequirementPreferenceFileRelations = relations(jobRequirementPreferenceFile, ({ one }) => ({
-  preference: one(jobRequirementPreference, {
-    fields: [jobRequirementPreferenceFile.jobRequirementPreferenceId],
-    references: [jobRequirementPreference.id],
+export const applicationFormItemRelations = relations(applicationFormItem, ({ one, many }) => ({
+  group: one(applicationFormGroup, {
+    fields: [applicationFormItem.groupId],
+    references: [applicationFormGroup.id],
+  }),
+  responses: many(applicationFormResponse),
+}));
+
+export const applicationFormResponseRelations = relations(applicationFormResponse, ({ one }) => ({
+  application: one(jobApplication, {
+    fields: [applicationFormResponse.jobApplicationId],
+    references: [jobApplication.id],
+  }),
+  item: one(applicationFormItem, {
+    fields: [applicationFormResponse.applicationFormItemId],
+    references: [applicationFormItem.id],
   }),
 }));
 
@@ -381,6 +398,8 @@ export const jobApplicationRelations = relations(jobApplication, ({ one, many })
   }),
   aiAnalysis: one(aiAnalysis),
   attachments: many(applicationAttachment),
+  formResponses: many(applicationFormResponse),
+  qualificationScores: many(applicationQualificationScore),
   interviews: many(interviews),
 }));
 
@@ -428,19 +447,19 @@ export const schema = {
   session,
   verification,
   adminInvitation,
-  
+
   jobPosting,
   hiringBatch,
-  jobQualifications,
-  mandatoryCriteria,
-  softSkills,
-  redFlagTraits,
+  jobQualification,
+  jobScoringBand,
   jobRequirement,
-  jobRequirementPreference,
-  jobRequirementPreferenceFile,
+  applicationFormGroup,
+  applicationFormItem,
+  applicationFormResponse,
   jobApplication,
   applicationAttachment,
   aiAnalysis,
+  applicationQualificationScore,
   pinnedJob,
   emailTemplate,
   emailLogs,
@@ -448,12 +467,13 @@ export const schema = {
 
   jobPostingRelations,
   hiringBatchRelations,
-  jobQualificationsRelations,
-  mandatoryCriteriaRelations,
-  softSkillsRelations,
-  redFlagTraitsRelations,
-  jobRequirementPreferenceRelations,
-  jobRequirementPreferenceFileRelations,
+  jobQualificationRelations,
+  jobScoringBandRelations,
+  applicationQualificationScoreRelations,
+  jobRequirementRelations,
+  applicationFormGroupRelations,
+  applicationFormItemRelations,
+  applicationFormResponseRelations,
   jobApplicationRelations,
   applicationAttachmentRelations,
   aiAnalysisRelations,

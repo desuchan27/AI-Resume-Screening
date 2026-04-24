@@ -1,25 +1,141 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/drizzle";
-import { 
-  jobApplication, 
-  applicationAttachment, 
+import {
+  jobApplication,
+  applicationAttachment,
+  applicationFormGroup,
+  applicationFormItem,
+  applicationFormResponse,
   jobPosting,
-  jobQualifications,
-  mandatoryCriteria,
-  softSkills,
-  redFlagTraits,
-  jobRequirementPreference,
-  jobRequirementPreferenceFile,
+  jobQualification,
+  jobRequirement,
+  jobScoringBand,
   aiAnalysis,
-  hiringBatch
 } from "@/db/schema";
-import { eq, and, isNull, desc } from "drizzle-orm";
-import { 
-  analyzeApplication, 
-  extractTextFromPDF, 
-  extractTextFromImage 
-} from "@/lib/gemini";
+import { eq, and, isNull } from "drizzle-orm";
+import { analyzeApplication } from "@/lib/gemini";
 import { AIScreeningResult } from "@/types/job";
+import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
+
+type Step2Payload = {
+  firstName?: unknown;
+  middleName?: unknown;
+  lastName?: unknown;
+  email?: unknown;
+  phone?: unknown;
+};
+
+type Step1Payload = {
+  applicantImage?: unknown;
+  requirements?: Record<string, unknown>;
+};
+
+type DynamicPayload = Record<string, unknown>;
+
+function normalizeFieldKey(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_\s-]/g, "")
+    .replace(/[\s-]+/g, "_");
+}
+
+function toCleanString(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value.trim();
+}
+
+function normalizeResponseMap(
+  responses: Record<string, unknown> | null,
+): Record<string, unknown> {
+  if (!responses) return {};
+
+  const map: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(responses)) {
+    const normalized = normalizeFieldKey(key);
+    if (!normalized) continue;
+    map[normalized] = value;
+  }
+
+  return map;
+}
+
+const PERSONAL_FIELD_KEYS = new Set([
+  "first_name",
+  "middle_name",
+  "middle_initial",
+  "last_name",
+  "email",
+  "phone",
+]);
+
+function normalizeDynamicPayload(payload: unknown): DynamicPayload {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return {};
+  }
+
+  const normalized: DynamicPayload = {};
+  for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
+    const normalizedKey = normalizeFieldKey(key);
+    if (!normalizedKey) continue;
+    normalized[normalizedKey] = value;
+  }
+
+  return normalized;
+}
+
+function resolveDynamicScreeningPayload(
+  step3: unknown,
+  responseMap: Record<string, unknown>,
+): DynamicPayload {
+  const fromStep3 = normalizeDynamicPayload(step3);
+
+  const fromDynamicResponses = Object.fromEntries(
+    Object.entries(responseMap).filter(([key]) => !PERSONAL_FIELD_KEYS.has(key)),
+  );
+
+  return {
+    ...fromDynamicResponses,
+    ...fromStep3,
+  };
+}
+
+function pickResponseString(
+  responseMap: Record<string, unknown>,
+  fieldKey: string,
+): string {
+  return toCleanString(responseMap[normalizeFieldKey(fieldKey)]);
+}
+
+function resolveStep2Payload(
+  step2: Step2Payload | null,
+  responseMap: Record<string, unknown>,
+) {
+  const firstName =
+    toCleanString(step2?.firstName) ||
+    pickResponseString(responseMap, "first_name");
+  const middleName =
+    toCleanString(step2?.middleName) ||
+    pickResponseString(responseMap, "middle_name") ||
+    pickResponseString(responseMap, "middle_initial");
+  const lastName =
+    toCleanString(step2?.lastName) ||
+    pickResponseString(responseMap, "last_name");
+  const email =
+    toCleanString(step2?.email) ||
+    pickResponseString(responseMap, "email");
+  const phone =
+    toCleanString(step2?.phone) ||
+    pickResponseString(responseMap, "phone");
+
+  return {
+    firstName,
+    middleName,
+    lastName,
+    email,
+    phone,
+  };
+}
 
 // CORS Helper
 function corsHeaders() {
@@ -38,12 +154,61 @@ export async function OPTIONS() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { jobId, step1, step2, step3 } = body;
+    const { jobId, step1, step2, step3, applicationFormResponses } = body;
+    const step1Payload: Step1Payload =
+      step1 && typeof step1 === "object" && !Array.isArray(step1)
+        ? (step1 as Step1Payload)
+        : {};
+    const applicantImage =
+      typeof step1Payload.applicantImage === "string"
+        ? step1Payload.applicantImage.trim()
+        : "";
+
+    const normalizedFormResponses =
+      applicationFormResponses &&
+      typeof applicationFormResponses === "object" &&
+      !Array.isArray(applicationFormResponses)
+        ? (applicationFormResponses as Record<string, unknown>)
+        : null;
+
+    const responseMap = normalizeResponseMap(normalizedFormResponses);
+    const resolvedStep2 = resolveStep2Payload(
+      step2 && typeof step2 === "object" ? (step2 as Step2Payload) : null,
+      responseMap,
+    );
+    const resolvedStep3 = resolveDynamicScreeningPayload(step3, responseMap);
+    const persistedResponseMap: Record<string, unknown> = {
+      ...responseMap,
+      ...resolvedStep3,
+    };
+
+    if (!persistedResponseMap.first_name && resolvedStep2.firstName) {
+      persistedResponseMap.first_name = resolvedStep2.firstName;
+    }
+    if (!persistedResponseMap.middle_initial && resolvedStep2.middleName) {
+      persistedResponseMap.middle_initial = resolvedStep2.middleName;
+    }
+    if (!persistedResponseMap.last_name && resolvedStep2.lastName) {
+      persistedResponseMap.last_name = resolvedStep2.lastName;
+    }
+    if (!persistedResponseMap.email && resolvedStep2.email) {
+      persistedResponseMap.email = resolvedStep2.email;
+    }
+    if (!persistedResponseMap.phone && resolvedStep2.phone) {
+      persistedResponseMap.phone = resolvedStep2.phone;
+    }
 
     // Basic Validation
-    if (!jobId || !step1 || !step2 || !step3) {
+    if (!jobId || !step1) {
       return NextResponse.json(
-        { error: "Missing required fields (jobId, step1, step2, step3)" },
+        { error: "Missing required fields (jobId, step1)" },
+        { status: 400, headers: corsHeaders() }
+      );
+    }
+
+    if (!resolvedStep2.firstName || !resolvedStep2.lastName || !resolvedStep2.email || !resolvedStep2.phone) {
+      return NextResponse.json(
+        { error: "Missing required personal details (first_name, last_name, email, phone)." },
         { status: 400, headers: corsHeaders() }
       );
     }
@@ -51,28 +216,27 @@ export async function POST(req: NextRequest) {
     // --- 1. PREP DATA ---
     const applicationId = crypto.randomUUID();
 
-    const willingToBeAssignedInButuan =
-      step3.willingToBeAssignedInButuan === "Other"
-        ? step3.willingToBeAssignedInButuanDetails
-        : step3.willingToBeAssignedInButuan;
-
-    const willingToStartASAP =
-      step3.willingToStartASAP === "Other"
-        ? step3.willingToStartASAPDetails
-        : step3.willingToStartASAP;
-
-    let resumeUrl = "";
-    if (step1.requirements) {
-        for (const [_, value] of Object.entries(step1.requirements)) {
-            if (typeof value === "string" && value) {
-                resumeUrl = value; // Simple heuristic: first string is likely resume if not keyed properly
-                break;
-            }
-        }
-    }
-
     // --- 2. DB INSERTION ---
     await db.transaction(async (tx) => {
+      const formItems = await tx
+        .select({
+          id: applicationFormItem.id,
+          fieldKey: applicationFormItem.fieldKey,
+          isEnabled: applicationFormItem.isEnabled,
+        })
+        .from(applicationFormItem)
+        .innerJoin(
+          applicationFormGroup,
+          eq(applicationFormItem.groupId, applicationFormGroup.id),
+        )
+        .where(eq(applicationFormGroup.jobPostingId, jobId));
+
+      const formItemIdByFieldKey = new Map(
+        formItems
+          .filter((item) => item.isEnabled !== false)
+          .map((item) => [normalizeFieldKey(item.fieldKey), item.id]),
+      );
+
       // Check for existing application with same email for this job IN THE CURRENT BATCH
       // (batchId is null = not yet archived, meaning it's part of the current open cycle)
       const [existingApplication] = await tx
@@ -81,7 +245,7 @@ export async function POST(req: NextRequest) {
         .where(
           and(
             eq(jobApplication.jobPostingId, jobId),
-            eq(jobApplication.email, step2.email),
+            eq(jobApplication.email, resolvedStep2.email),
             // Only consider applications that haven't been batched yet (current cycle)
             // This allows reapplication when job is reopened after closing
             isNull(jobApplication.batchId)
@@ -100,32 +264,49 @@ export async function POST(req: NextRequest) {
         jobPostingId: jobId,
         batchId: null, // Assigned when job is CLOSED
         status: "PENDING",
-        firstName: step2.firstName,
-        middleInitial: step2.middleName ? step2.middleName.charAt(0).toUpperCase() : null,
-        lastName: step2.lastName,
-        email: step2.email,
-        phone: step2.phone,
-        
-        // New fields
-        suffix: step2.suffix || null,
-        address: step2.address || null,
-        educationalAttainment: step2.educationalAttainment || null,
-        courseDegree: step2.courseDegree || null,
-        schoolGraduated: step2.schoolGraduated || null,
-        hearAboutUs: step2.hearAboutUs || null,
-        hearAboutUsDetails: step2.hearAboutUsDetails || null,
-
-        applicantImage: step1.applicantImage || null,
-        willingToBeAssignedInButuan,
-        willingToStartASAP,
-        whyShouldWeHireYou: step3.whyShouldWeHireYou,
-        dataPrivacyConsent: Boolean(step3.dataPrivacyConsent),
-        resumeUrl: resumeUrl || "",     
+        firstName: resolvedStep2.firstName,
+        middleInitial: resolvedStep2.middleName ? resolvedStep2.middleName.charAt(0).toUpperCase() : null,
+        lastName: resolvedStep2.lastName,
+        email: resolvedStep2.email,
+        phone: resolvedStep2.phone,
+        image: applicantImage || null,
       });
 
+      const responseRows = Object.entries(persistedResponseMap)
+        .map(([rawFieldKey, value]) => {
+          const fieldKey = normalizeFieldKey(rawFieldKey);
+          if (!fieldKey) return null;
+
+          const itemId = formItemIdByFieldKey.get(fieldKey);
+          if (!itemId) return null;
+
+          return {
+            id: crypto.randomUUID(),
+            jobApplicationId: applicationId,
+            applicationFormItemId: itemId,
+            fieldKey,
+            value,
+          };
+        })
+        .filter(
+          (
+            row,
+          ): row is {
+            id: string;
+            jobApplicationId: string;
+            applicationFormItemId: string;
+            fieldKey: string;
+            value: unknown;
+          } => Boolean(row),
+        );
+
+      if (responseRows.length > 0) {
+        await tx.insert(applicationFormResponse).values(responseRows);
+      }
+
       // Insert Attachments
-      if (step1.requirements) {
-        for (const [requirementId, value] of Object.entries(step1.requirements)) {
+      if (step1Payload.requirements) {
+        for (const [requirementId, value] of Object.entries(step1Payload.requirements)) {
             if (!value) continue;
             const filesToInsert = [];
             
@@ -175,8 +356,8 @@ export async function POST(req: NextRequest) {
 
              const emailDocuments: { name: string; url: string }[] = [];
              
-             if (step1.requirements) {
-                 for (const [reqId, value] of Object.entries(step1.requirements)) {
+             if (step1Payload.requirements) {
+               for (const [reqId, value] of Object.entries(step1Payload.requirements)) {
                      if (!value) continue;
                      const urls = Array.isArray(value) ? value : [value];
                      const reqName = reqMap.get(reqId) || "Document";
@@ -194,31 +375,36 @@ export async function POST(req: NextRequest) {
              // --- SEND CONFIRMATION EMAIL ---
              try {
                 const { sendApplicationConfirmationEmail } = await import("@/server/actions/email");
-                await sendApplicationConfirmationEmail(step2.email, job.title, {
+                await sendApplicationConfirmationEmail(resolvedStep2.email, job.title, {
                     documents: emailDocuments,
-                    step2,
-                    step3
+                  step2: resolvedStep2,
+                  step3: resolvedStep3,
                 });
              } catch (emailErr) {
                  console.error("Failed to send confirmation email:", emailErr);
              }
 
-             const [qualifications, criteria, skills, redFlags, preferences] = await Promise.all([
-                db.select().from(jobQualifications).where(eq(jobQualifications.jobPostingId, jobId)),
-                db.select().from(mandatoryCriteria).where(eq(mandatoryCriteria.jobPostingId, jobId)),
-                db.select().from(softSkills).where(eq(softSkills.jobPostingId, jobId)),
-                db.select().from(redFlagTraits).where(eq(redFlagTraits.jobPostingId, jobId)),
-                db.select().from(jobRequirementPreference).where(eq(jobRequirementPreference.jobPostingId, jobId)),
-            ]);
+             const [qualifications, requirements] = await Promise.all([
+               db
+                 .select()
+                 .from(jobQualification)
+                 .where(eq(jobQualification.jobPostingId, jobId))
+                 .orderBy(jobQualification.order),
+               db
+                 .select()
+                 .from(jobRequirement)
+                 .where(eq(jobRequirement.jobPostingId, jobId))
+                 .orderBy(jobRequirement.order),
+             ]);
 
             // Construct Applicant Data for AI
             const documents = [];
             
-            if (step1.requirements) {
+            if (step1Payload.requirements) {
                   // Group files by requirement to handle multiple files per requirement
                   const filesByRequirement = new Map<string, string[]>();
                   
-                  for (const [reqId, value] of Object.entries(step1.requirements)) {
+              for (const [reqId, value] of Object.entries(step1Payload.requirements)) {
                       const urls = Array.isArray(value) ? value : [value];
                       const validUrls = urls.filter(url => typeof url === 'string' && url);
                       if (validUrls.length > 0) {
@@ -259,82 +445,67 @@ export async function POST(req: NextRequest) {
                   }
             }
 
-            // Process Preferences & Reference Files (Similar to analyze-application route)
-            const processedPreferences = [];
-            const processedReferences = [];
-            const expectedDocuments = [];
-            const documentRequirements: { name: string; isMandatory: boolean }[] = []; // NEW: Track mandatory status
+            // Process requirement preferences/context
+            const processedPreferences: { requirementName: string }[] = [];
+            const expectedDocuments: string[] = [];
+            const documentRequirements: { name: string; description?: string; isMandatory: boolean }[] = [];
 
-            for (const pref of preferences) {
-                 const reqDef = await db.query.jobRequirement.findFirst({
-                    where: (jr, { eq }) => eq(jr.id, pref.jobRequirementId),
+            for (const req of requirements) {
+                 expectedDocuments.push(req.name);
+                 documentRequirements.push({
+                     name: req.name,
+                   description: req.description || undefined,
+                     isMandatory: req.isMandatory || false,
                  });
-                 if (reqDef) {
-                     expectedDocuments.push(reqDef.name);
-                     documentRequirements.push({
-                         name: reqDef.name,
-                         isMandatory: reqDef.isMandatory || false
-                     });
-                     if ((pref.mustHave && pref.mustHave.length > 0) || (pref.mustAvoid && pref.mustAvoid.length > 0)) {
-                        processedPreferences.push({
-                            requirementName: reqDef.name,
-                            mustHave: pref.mustHave || [],
-                            mustAvoid: pref.mustAvoid || [],
-                        });
-                     }
-                 }
-                 // Fetch Ref Files
-                 const refFiles = await db.select().from(jobRequirementPreferenceFile).where(eq(jobRequirementPreferenceFile.jobRequirementPreferenceId, pref.id));
-                 for (const file of refFiles) {
-                     let content = "";
-                     if (file.aiAnalysis) {
-                         const a = file.aiAnalysis as any;
-                         content = `Summary: ${a.summary || ""}\nTraits: ${Array.isArray(a.traits) ? a.traits.join(", ") : ""}`;
-                     }
-                     // If no analysis, we skip extracting ref files here to save time/resources, usually they are pre-analyzed
-                     processedReferences.push({
-                         requirementName: reqDef?.name || "Requirement",
-                         fileName: file.fileName || "Ref File",
-                         content
-                     });
-                 }
+                 processedPreferences.push({
+                     requirementName: req.name,
+                 });
             }
 
             // Perform Analysis
             const analysisResult: AIScreeningResult = await analyzeApplication({
                 jobDescription: job.description,
-                mandatoryCriteria: criteria.map(c => c.criteria),
-                softSkills: skills.map(s => s.skill),
-                redFlags: redFlags.map(r => r.trait), // NEW: Pass red flags
+              qualifications: qualifications.map((q) => ({
+                id: q.id,
+                name: q.name,
+                description: q.description || undefined,
+                weight: q.weight || 0,
+              })),
                 expectedDocuments,
-                documentRequirements, // NEW: Pass document requirements with mandatory status
+                documentRequirements,
                 applicantData: {
                     personalInfo: {
-                        firstName: step2.firstName,
-                        lastName: step2.lastName,
-                        email: step2.email,
-                        phone: step2.phone
+                        firstName: resolvedStep2.firstName,
+                        lastName: resolvedStep2.lastName,
+                        email: resolvedStep2.email,
+                        phone: resolvedStep2.phone
                     },
                     screeningAnswers: {
-                         willingToBeAssignedInButuan,
-                         willingToStartASAP,
-                         whyShouldWeHireYou: step3.whyShouldWeHireYou
+                      ...resolvedStep3,
+                      dynamicFormResponses: normalizedFormResponses || undefined,
                     },
                     documents
                 },
-                applicantPhotoUrl: step1.applicantImage || undefined, // Pass applicant photo for identity verification
+                applicantPhotoUrl: applicantImage || undefined,
                 jobRequirementPreferences: processedPreferences,
-                referenceFileContexts: processedReferences
+                scoringBands: await db
+                  .select()
+                  .from(jobScoringBand)
+                  .where(eq(jobScoringBand.jobPostingId, job.id))
+                  .orderBy(jobScoringBand.order)
+                  .then((bands) => bands.map((b) => ({ minScore: b.minScore, maxScore: b.maxScore, label: b.label, description: b.description }))),
             });
 
             // SAVE ANALYSIS TO DB
             await db.insert(aiAnalysis).values({
                 id: crypto.randomUUID(),
                 jobApplicationId: applicationId,
-                score: analysisResult.score,
+              score: 0,
                 analysis: analysisResult.description + "\n\n" + analysisResult.overallAnalysis,
                 resultJson: analysisResult,
             });
+
+            await recomputeAndPersistSawScoresForJob(job.id);
         }
 
     } catch (analysisError) {
