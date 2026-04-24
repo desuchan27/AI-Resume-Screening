@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import type { AIScreeningResult } from "@/types/job";
-import { renderAnalysisPromptTemplate } from "@/lib/analysis-prompt-template";
+import { renderAnalysisPromptTemplate, buildBarsRubricText, DEFAULT_BARS_SCORING_BANDS, type ScoringBandInput } from "@/lib/analysis-prompt-template";
 
 type ApplicantDataInput = {
   personalInfo: Record<string, unknown>;
@@ -105,7 +105,7 @@ export async function analyzeApplication(params: {
   jobRequirementPreferences?: {
     requirementName: string;
   }[];
-  customPromptTemplate?: string;
+  scoringBands?: ScoringBandInput[];
 }): Promise<AIScreeningResult> {
   const requestedQualifications =
     params.qualifications && params.qualifications.length > 0
@@ -221,8 +221,14 @@ export async function analyzeApplication(params: {
           .join("\n")
       : "No requirement preferences provided.";
 
+  const barsRubricText = buildBarsRubricText(
+    params.scoringBands && params.scoringBands.length > 0
+      ? params.scoringBands
+      : DEFAULT_BARS_SCORING_BANDS,
+  );
+
   const prompt = renderAnalysisPromptTemplate({
-    template: params.customPromptTemplate,
+    template: null,
     values: {
       jobDescription: params.jobDescription,
       qualificationsText,
@@ -238,6 +244,7 @@ export async function analyzeApplication(params: {
       submittedDocumentsByRequirementText,
       jobRequirementPreferencesText,
       applicantPhotoUrl: params.applicantPhotoUrl || "Not provided",
+      barsRubricText,
     },
   });
 

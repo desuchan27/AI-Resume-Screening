@@ -3,10 +3,13 @@ import type { ApplicationFormGroup } from "@/types/application-form";
 export type JobStatus = "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
 export type ApplicationStatus = "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW";
 
-export interface AnalysisPromptTemplateItem {
+export interface JobScoringBand {
   id: string;
-  name: string;
-  template: string;
+  minScore: number;
+  maxScore: number;
+  label: string;
+  description: string;
+  order: number;
 }
 
 export interface Job {
@@ -14,10 +17,7 @@ export interface Job {
   title: string;
   slug: string;
   description: string;
-  aiPromptTemplate?: string | null;
-  aiPromptTemplateDraft?: string | null;
-  aiPromptTemplates?: AnalysisPromptTemplateItem[] | null;
-  activeAiPromptTemplateId?: string | null;
+  scoringBands?: JobScoringBand[];
   passingScore: number;
   applicationFormSchema?: ApplicationFormGroup[] | null;
   status: JobStatus;

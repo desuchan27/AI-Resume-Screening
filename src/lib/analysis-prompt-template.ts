@@ -100,13 +100,7 @@ IMPORTANT RULES:
 - Use SUBMITTED FILES BY REQUIREMENT to verify which uploaded files map to each requirement; mention requirement names when flagging authenticity issues.
 - If required documents appear missing, mismatched, or unmapped to any requirement, capture that in documentAnalysis.authenticityIssues.
 
-QUALIFICATION SCORING RUBRIC (BARS-INSPIRED FOR RAW SCORE x_ij):
-- 0-19 (No Evidence): Qualification not supported by submitted content.
-- 20-39 (Weak Evidence): Minimal or generic mention; weak relevance to qualification.
-- 40-59 (Partial Evidence): Some relevant evidence exists but key criteria are incomplete.
-- 60-79 (Meets Requirement): Clear and relevant evidence supports most expected criteria.
-- 80-89 (Strong Match): Strong, consistent evidence with above-average alignment.
-- 90-100 (Exceptional Match): Comprehensive, highly consistent, and verifiable evidence.
+{{barsRubricText}}
 
 SCORING CALIBRATION RULES:
 - Select the closest band first, then fine-tune inside that band based on evidence quality.
@@ -218,6 +212,30 @@ const NORMALIZED_PLACEHOLDER_KEY_MAP = new Map(
   ]),
 );
 
+export type ScoringBandInput = {
+  minScore: number;
+  maxScore: number;
+  label: string;
+  description: string;
+};
+
+export const DEFAULT_BARS_SCORING_BANDS: ScoringBandInput[] = [
+  { minScore: 0, maxScore: 19, label: "No Evidence", description: "Qualification not supported by submitted content." },
+  { minScore: 20, maxScore: 39, label: "Weak Evidence", description: "Minimal or generic mention; weak relevance to qualification." },
+  { minScore: 40, maxScore: 59, label: "Partial Evidence", description: "Some relevant evidence exists but key criteria are incomplete." },
+  { minScore: 60, maxScore: 79, label: "Meets Requirement", description: "Clear and relevant evidence supports most expected criteria." },
+  { minScore: 80, maxScore: 89, label: "Strong Match", description: "Strong, consistent evidence with above-average alignment." },
+  { minScore: 90, maxScore: 100, label: "Exceptional Match", description: "Comprehensive, highly consistent, and verifiable evidence." },
+];
+
+export function buildBarsRubricText(bands: ScoringBandInput[]): string {
+  const sorted = [...bands].sort((a, b) => a.minScore - b.minScore);
+  const lines = sorted.map(
+    (band) => `- ${band.minScore}-${band.maxScore} (${band.label}): ${band.description}`,
+  );
+  return `QUALIFICATION SCORING RUBRIC (BARS-INSPIRED FOR RAW SCORE x_ij):\n${lines.join("\n")}`;
+}
+
 type AnalysisPromptTemplateValues = {
   jobDescription: string;
   qualificationsText: string;
@@ -229,6 +247,7 @@ type AnalysisPromptTemplateValues = {
   submittedDocumentsByRequirementText: string;
   jobRequirementPreferencesText: string;
   applicantPhotoUrl: string;
+  barsRubricText: string;
 };
 
 function normalizePlaceholderKeyValue(value: string): string {
@@ -509,6 +528,7 @@ const LEGACY_TOKEN_MAP: Record<keyof AnalysisPromptTemplateValues, string[]> = {
   submittedDocumentsByRequirementText: ["${submittedDocumentsByRequirementText}"],
   jobRequirementPreferencesText: ["${jobRequirementPreferencesText}"],
   applicantPhotoUrl: ["${params.applicantPhotoUrl || \"Not provided\"}"],
+  barsRubricText: [],
 };
 
 export function normalizeAnalysisPromptTemplate(

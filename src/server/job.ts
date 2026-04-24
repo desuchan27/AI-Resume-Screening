@@ -5,6 +5,7 @@ import { db } from "@/db/drizzle";
 import {
   jobPosting,
   jobQualification,
+  jobScoringBand,
   jobRequirement,
   hiringBatch,
   jobApplication,
@@ -16,10 +17,7 @@ import { auth } from "@/lib/auth";
 import { eq, like, and, isNull, inArray } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
 import type { ApplicationFormGroup } from "@/types/application-form";
-import {
-  ensureAnalysisPromptTemplateSet,
-  normalizeAnalysisPromptTemplate,
-} from "@/lib/analysis-prompt-template";
+import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/analysis-prompt-template";
 
 const clampPassingScore = (value: number) =>
   Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 75;
@@ -197,10 +195,7 @@ export const createJob = async (
   passingScore: number = 75,
   deadline: Date | null,
   status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT",
-  analysisPromptTemplate?: string,
-  analysisPromptTemplateDraft?: string,
-  analysisPromptTemplates?: Array<{ id?: string; name?: string; template?: string }>,
-  activeAnalysisPromptTemplateId?: string | null,
+  scoringBands?: { minScore: number; maxScore: number; label: string; description: string }[],
 ) => {
   try {
     const normalizedPassingScore = clampPassingScore(passingScore);
@@ -232,15 +227,6 @@ export const createJob = async (
 
       // 2. Create job posting
       const jobId = crypto.randomUUID();
-      const promptSet = ensureAnalysisPromptTemplateSet({
-        templates: analysisPromptTemplates,
-        activeTemplateId: activeAnalysisPromptTemplateId,
-        fallbackTemplate: analysisPromptTemplate,
-      });
-
-      const normalizedDraftPromptTemplate = normalizeAnalysisPromptTemplate(
-        analysisPromptTemplateDraft ?? promptSet.activeTemplate,
-      );
       const [newJob] = await tx
         .insert(jobPosting)
         .values({
@@ -248,16 +234,26 @@ export const createJob = async (
           title,
           slug: uniqueSlug,
           description,
-          aiPromptTemplate: promptSet.activeTemplate,
-          aiPromptTemplateDraft: normalizedDraftPromptTemplate,
-          aiPromptTemplates: promptSet.templates,
-          activeAiPromptTemplateId: promptSet.activeTemplateId,
           status,
           deadline,
           passingScore: normalizedPassingScore,
           createdBy: session.user.id,
         })
         .returning();
+
+      // Insert BARS scoring bands (custom or default)
+      const bands = scoringBands && scoringBands.length > 0 ? scoringBands : DEFAULT_BARS_SCORING_BANDS;
+      await tx.insert(jobScoringBand).values(
+        bands.map((band, index) => ({
+          id: crypto.randomUUID(),
+          jobPostingId: jobId,
+          minScore: band.minScore,
+          maxScore: band.maxScore,
+          label: band.label,
+          description: band.description,
+          order: index,
+        })),
+      );
 
       // 2. Insert weighted qualifications
       if (qualifications.length > 0) {
@@ -358,11 +354,8 @@ export const updateJob = async (
   data: {
     title?: string;
     description?: string;
-    analysisPromptTemplate?: string;
-    analysisPromptTemplateDraft?: string;
-    analysisPromptTemplates?: Array<{ id?: string; name?: string; template?: string }>;
-    activeAnalysisPromptTemplateId?: string | null;
     qualifications?: { name: string; description?: string; weight?: number }[];
+    scoringBands?: { minScore: number; maxScore: number; label: string; description: string }[];
     postingRequirements?: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; fileTypes?: ("image" | "pdf")[] }[];
     applicationFormSchema?: ApplicationFormGroup[];
     passingScore?: number;
@@ -402,63 +395,37 @@ export const updateJob = async (
       }
 
       // 1. Update job posting
-      const postingPatch: {
-        title?: string;
-        description?: string;
-        aiPromptTemplate?: string;
-        aiPromptTemplateDraft?: string;
-        aiPromptTemplates?: Array<{ id: string; name: string; template: string }>;
-        activeAiPromptTemplateId?: string;
-        deadline?: Date | null;
-        passingScore?: number;
-        status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
-      } = {
-        title: data.title,
-        description: data.description,
-        deadline: data.deadline,
-        passingScore:
-          data.passingScore === undefined
-            ? undefined
-            : clampPassingScore(data.passingScore),
-        status: data.status,
-      };
-
-      const shouldUpdatePromptSet =
-        data.analysisPromptTemplate !== undefined ||
-        data.analysisPromptTemplateDraft !== undefined ||
-        data.analysisPromptTemplates !== undefined ||
-        data.activeAnalysisPromptTemplateId !== undefined;
-
-      if (shouldUpdatePromptSet) {
-        const promptSet = ensureAnalysisPromptTemplateSet({
-          templates:
-            data.analysisPromptTemplates === undefined
-              ? currentJob.aiPromptTemplates
-              : data.analysisPromptTemplates,
-          activeTemplateId:
-            data.activeAnalysisPromptTemplateId === undefined
-              ? currentJob.activeAiPromptTemplateId
-              : data.activeAnalysisPromptTemplateId,
-          fallbackTemplate:
-            data.analysisPromptTemplate === undefined
-              ? currentJob.aiPromptTemplate
-              : data.analysisPromptTemplate,
-        });
-
-        postingPatch.aiPromptTemplate = promptSet.activeTemplate;
-        postingPatch.aiPromptTemplates = promptSet.templates;
-        postingPatch.activeAiPromptTemplateId = promptSet.activeTemplateId;
-        postingPatch.aiPromptTemplateDraft =
-          data.analysisPromptTemplateDraft === undefined
-            ? promptSet.activeTemplate
-            : normalizeAnalysisPromptTemplate(data.analysisPromptTemplateDraft);
-      }
-
       const [job] = await tx
         .update(jobPosting)
-        .set(postingPatch)
+        .set({
+          title: data.title,
+          description: data.description,
+          deadline: data.deadline,
+          passingScore:
+            data.passingScore === undefined
+              ? undefined
+              : clampPassingScore(data.passingScore),
+          status: data.status,
+        })
         .where(eq(jobPosting.id, jobId))
         .returning();
+
+      // Update scoring bands if provided
+      if (data.scoringBands) {
+        await tx.delete(jobScoringBand).where(eq(jobScoringBand.jobPostingId, jobId));
+        const bands = data.scoringBands.length > 0 ? data.scoringBands : DEFAULT_BARS_SCORING_BANDS;
+        await tx.insert(jobScoringBand).values(
+          bands.map((band, index) => ({
+            id: crypto.randomUUID(),
+            jobPostingId: jobId,
+            minScore: band.minScore,
+            maxScore: band.maxScore,
+            label: band.label,
+            description: band.description,
+            order: index,
+          })),
+        );
+      }
 
       // Handle Batch Logic on Status Change
       if (data.status && data.status !== currentJob.status) {
@@ -794,26 +761,29 @@ export const getJobBySlug = async (slug: string) => {
       normalizedSchemaFromTables,
     );
 
+    // Get scoring bands (fall back to defaults if none stored yet)
+    const storedBands = await db
+      .select()
+      .from(jobScoringBand)
+      .where(eq(jobScoringBand.jobPostingId, job.id))
+      .orderBy(jobScoringBand.order);
+
+    const scoringBands = storedBands.length > 0
+      ? storedBands.map((b) => ({
+          id: b.id,
+          minScore: b.minScore,
+          maxScore: b.maxScore,
+          label: b.label,
+          description: b.description,
+          order: b.order,
+        }))
+      : DEFAULT_BARS_SCORING_BANDS.map((b, i) => ({ ...b, id: "", order: i }));
+
     return {
       success: true,
       job: {
         ...job,
-        ...(() => {
-          const promptSet = ensureAnalysisPromptTemplateSet({
-            templates: job.aiPromptTemplates,
-            activeTemplateId: job.activeAiPromptTemplateId,
-            fallbackTemplate: job.aiPromptTemplate,
-          });
-
-          return {
-            aiPromptTemplate: promptSet.activeTemplate,
-            aiPromptTemplateDraft: normalizeAnalysisPromptTemplate(
-              job.aiPromptTemplateDraft || promptSet.activeTemplate,
-            ),
-            aiPromptTemplates: promptSet.templates,
-            activeAiPromptTemplateId: promptSet.activeTemplateId,
-          };
-        })(),
+        scoringBands,
         passingScore: clampPassingScore(job.passingScore),
         qualifications: qualifications.map((q) => ({
           id: q.id,

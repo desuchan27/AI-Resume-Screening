@@ -1,17 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/drizzle";
-import { 
+import {
   applicationFormGroup,
   applicationFormItem,
-  jobPosting, 
+  jobPosting,
   jobQualification,
-  jobRequirement 
+  jobRequirement,
+  jobScoringBand,
 } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
-import { 
-  analyzeApplication 
-} from "@/lib/gemini";
-import { resolveActiveAnalysisPromptTemplate } from "@/lib/analysis-prompt-template";
+import { analyzeApplication } from "@/lib/gemini";
 import { AIScreeningResult } from "@/types/job";
 import type { ApplicationFormGroup } from "@/types/application-form";
 
@@ -255,11 +253,12 @@ export async function POST(req: NextRequest) {
       applicantData: safeApplicantData,
       applicantPhotoUrl,
       jobRequirementPreferences: processedPreferences,
-      customPromptTemplate: resolveActiveAnalysisPromptTemplate({
-        templates: job.aiPromptTemplates,
-        activeTemplateId: job.activeAiPromptTemplateId,
-        fallbackTemplate: job.aiPromptTemplate,
-      }),
+      scoringBands: await db
+        .select()
+        .from(jobScoringBand)
+        .where(eq(jobScoringBand.jobPostingId, job.id))
+        .orderBy(jobScoringBand.order)
+        .then((bands) => bands.map((b) => ({ minScore: b.minScore, maxScore: b.maxScore, label: b.label, description: b.description }))),
     });
 
     const passingScore = Number.isFinite(job.passingScore)

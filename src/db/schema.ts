@@ -7,9 +7,9 @@ import {
   pgEnum,
   jsonb,
   real,
+  integer,
 } from "drizzle-orm/pg-core";
 import type { ApplicationFormFieldType, ApplicationFormGroup } from "@/types/application-form";
-import type { AnalysisPromptTemplateItem } from "@/types/job";
 
 // --- ENUMS ---
 export const userRoleEnum = pgEnum("user_role", ["ADMIN", "SUPERADMIN"]);
@@ -114,14 +114,6 @@ export const jobPosting = pgTable("job_posting", {
   title: text("title").notNull(),
   slug: text("slug").notNull().unique(), // URL-friendly version of title
   description: text("description").notNull(), 
-  aiPromptTemplate: text("ai_prompt_template"),
-  aiPromptTemplateDraft: text("ai_prompt_template_draft"),
-  aiPromptTemplates: jsonb("ai_prompt_templates")
-    .$type<AnalysisPromptTemplateItem[]>()
-    .notNull()
-    .default([]),
-  activeAiPromptTemplateId: text("ai_active_prompt_template_id"),
-  
   status: jobStatusEnum("status").default("DRAFT").notNull(),
   deadline: timestamp("deadline"),  
   passingScore: real("passing_score").notNull().default(75),
@@ -139,6 +131,19 @@ export const jobQualification = pgTable("job_qualification", {
   name: text("name").notNull(),
   description: text("description"),
   weight: real("weight").notNull().default(0),
+  order: real("order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+});
+
+// BARS SCORING BANDS: Customizable rubric bands for AI qualification scoring
+export const jobScoringBand = pgTable("job_scoring_band", {
+  id: text("id").primaryKey(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  minScore: integer("min_score").notNull(),
+  maxScore: integer("max_score").notNull(),
+  label: text("label").notNull(),
+  description: text("description").notNull(),
   order: real("order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
@@ -309,6 +314,7 @@ export const hiringBatchRelations = relations(hiringBatch, ({ one, many }) => ({
 
 export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
   qualifications: many(jobQualification),
+  scoringBands: many(jobScoringBand),
   requirements: many(jobRequirement),
   formGroups: many(applicationFormGroup),
   applications: many(jobApplication),
@@ -316,6 +322,13 @@ export const jobPostingRelations = relations(jobPosting, ({ many, one }) => ({
   creator: one(user, {
     fields: [jobPosting.createdBy],
     references: [user.id],
+  }),
+}));
+
+export const jobScoringBandRelations = relations(jobScoringBand, ({ one }) => ({
+  posting: one(jobPosting, {
+    fields: [jobScoringBand.jobPostingId],
+    references: [jobPosting.id],
   }),
 }));
 
@@ -438,6 +451,7 @@ export const schema = {
   jobPosting,
   hiringBatch,
   jobQualification,
+  jobScoringBand,
   jobRequirement,
   applicationFormGroup,
   applicationFormItem,
@@ -454,6 +468,7 @@ export const schema = {
   jobPostingRelations,
   hiringBatchRelations,
   jobQualificationRelations,
+  jobScoringBandRelations,
   applicationQualificationScoreRelations,
   jobRequirementRelations,
   applicationFormGroupRelations,

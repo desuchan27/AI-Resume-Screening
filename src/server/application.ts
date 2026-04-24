@@ -1,19 +1,19 @@
 "use server";
 
 import { db } from "@/db/drizzle";
-import { 
-  jobApplication, 
-  aiAnalysis, 
-  applicationAttachment, 
+import {
+  jobApplication,
+  aiAnalysis,
+  applicationAttachment,
   applicationQualificationScore,
   applicationFormResponse,
   jobRequirement,
   jobQualification,
-  jobPosting
+  jobPosting,
+  jobScoringBand,
 } from "@/db/schema";
 import { eq, desc, and } from "drizzle-orm";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
-import { resolveActiveAnalysisPromptTemplate } from "@/lib/analysis-prompt-template";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
   try {
@@ -502,11 +502,12 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
         },
         applicantPhotoUrl: app.image || undefined,
         jobRequirementPreferences: processedPreferences,
-        customPromptTemplate: resolveActiveAnalysisPromptTemplate({
-          templates: job.aiPromptTemplates,
-          activeTemplateId: job.activeAiPromptTemplateId,
-          fallbackTemplate: job.aiPromptTemplate,
-        }),
+        scoringBands: await db
+          .select()
+          .from(jobScoringBand)
+          .where(eq(jobScoringBand.jobPostingId, job.id))
+          .orderBy(jobScoringBand.order)
+          .then((bands) => bands.map((b) => ({ minScore: b.minScore, maxScore: b.maxScore, label: b.label, description: b.description }))),
     });
 
     // 6. Save Result (Update or Insert)
