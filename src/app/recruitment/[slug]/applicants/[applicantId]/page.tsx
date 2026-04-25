@@ -212,6 +212,23 @@ export default async function ApplicantDetailPage({
 
   const clampScore = (value: number) => Math.max(0, Math.min(100, value));
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const jobAny = job as any;
+  const jobPassingScore: number =
+    typeof jobAny.passingScore === "number" && Number.isFinite(jobAny.passingScore)
+      ? jobAny.passingScore
+      : 75;
+
+  const jobScoringBands: { minScore: number; maxScore: number; label: string; description: string }[] =
+    Array.isArray(jobAny.scoringBands) ? jobAny.scoringBands : [];
+
+  const jobQualifications: { name: string; weight: number }[] = Array.isArray(jobAny.qualifications)
+    ? jobAny.qualifications.map((q: { name?: string; weight?: number }) => ({
+        name: String(q.name || "").trim(),
+        weight: Number(q.weight || 0),
+      }))
+    : [];
+
   const overallScore =
     typeof app.grade === "number" && Number.isFinite(app.grade)
       ? clampScore(app.grade)
@@ -265,6 +282,13 @@ export default async function ApplicantDetailPage({
 
     return rows;
   })();
+
+  const qualificationsWithScores = jobQualifications.map((q) => {
+    const match = qualificationScoreRows.find(
+      (r) => r.label.toLowerCase() === q.name.toLowerCase(),
+    );
+    return { name: q.name, weight: q.weight, rawScore: match?.score ?? null };
+  });
 
   const resolveAssessmentBarColor = (score: number | null) => {
     if (score === null) return "bg-slate-400";
@@ -450,7 +474,12 @@ export default async function ApplicantDetailPage({
                       )}
 
                       <div className="pt-1">
-                        <SawMcdmFormulaModalButton />
+                        <SawMcdmFormulaModalButton
+                          qualifications={qualificationsWithScores}
+                          scoringBands={jobScoringBands}
+                          overallScore={overallScore}
+                          passingScore={jobPassingScore}
+                        />
                       </div>
 
                       {app.gradeLabel && (
