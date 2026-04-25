@@ -1,7 +1,7 @@
 "use client";
 
 import { createJob, getJobBySlug, updateJob, deleteJob } from "@/server/job";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Input } from "./input";
 import { ApplicationFormBuilder } from "./application-form-builder";
 import { Button } from "../buttons/button";
@@ -32,7 +32,6 @@ import {
 } from "lucide-react";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import { StatusDropdown } from "@/components/ui/status-dropdown";
-import Separator from "../layout/separator";
 import { Switch } from "../buttons/switch";
 import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/analysis-prompt-template";
 import type {
@@ -505,6 +504,7 @@ export function JobForm({ type, slug }: JobFormProps) {
   const [isRequirementsCollapsed, setIsRequirementsCollapsed] = useState(false);
   const [isApplicationBuilderCollapsed, setIsApplicationBuilderCollapsed] = useState(false);
   const [isBarsCollapsed, setIsBarsCollapsed] = useState(false);
+  const [activeSection, setActiveSection] = useState("section-job-info");
 
   useEffect(() => {
     const fetchJob = async () => {
@@ -896,6 +896,29 @@ export function JobForm({ type, slug }: JobFormProps) {
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [hasUnsavedChanges, success]);
 
+  useEffect(() => {
+    const ids = [
+      "section-job-info",
+      "section-qualifications",
+      "section-bars",
+      "section-requirements",
+      "section-form-builder",
+    ];
+
+    const handleScroll = () => {
+      let current = ids[0];
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= 160) current = id;
+      }
+      setActiveSection(current);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
+
   const buildPostingRequirementsPayload = () =>
     formData.postingRequirements.map((req) => ({
       name: req.name.trim(),
@@ -1101,9 +1124,10 @@ export function JobForm({ type, slug }: JobFormProps) {
   }
 
   return (
+    <div className="flex gap-6 items-start w-full">
     <form
       onSubmit={(e) => !isEditMode && handleSubmitNew(e)}
-      className="w-full flex flex-col gap-10"
+      className={`flex-1 min-w-0 flex flex-col gap-6${isEditMode ? " pb-28" : " pb-10"}`}
     >
       {successMessage && (
         <div className="px-4 py-3 rounded-lg bg-green-50 border border-green-200 text-green-800 text-sm font-medium">
@@ -1116,61 +1140,67 @@ export function JobForm({ type, slug }: JobFormProps) {
         </div>
       )}
 
-      <div className="flex flex-col gap-4">
-        <h3 className="text-lg font-semibold">Job Information</h3>
-        <div className="w-full flex flex-col md:flex-row gap-3">
+      {/* Job Information */}
+      <div id="section-job-info" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
+        <div className="flex items-center gap-3 px-5 py-4 bg-blue-50 border-b border-blue-100">
+          <div className="w-1 h-5 rounded-full bg-blue-400 flex-shrink-0" />
+          <h3 className="text-lg font-semibold text-blue-900">Job Information</h3>
+        </div>
+        <div className="px-5 py-5 flex flex-col gap-4">
+          <div className="w-full flex flex-col md:flex-row gap-3">
+            <Input
+              label="Job Title"
+              name="title"
+              value={formData.title}
+              onChange={handleInputChange}
+              isMandatory
+              className="flex-1"
+            />
+            <Input
+              label="Deadline"
+              name="deadline"
+              type="date"
+              value={formData.deadline}
+              onChange={handleInputChange}
+              isMandatory
+              className="flex-1"
+            />
+          </div>
           <Input
-            label="Job Title"
-            name="title"
-            value={formData.title}
+            label="Job Description"
+            name="description"
+            variant="textarea"
+            rows={6}
+            value={formData.description}
             onChange={handleInputChange}
             isMandatory
-            className="flex-1"
-          />
-          <Input
-            label="Deadline"
-            name="deadline"
-            type="date"
-            value={formData.deadline}
-            onChange={handleInputChange}
-            isMandatory
-            className="flex-1"
+            className="w-full"
           />
         </div>
-        <Input
-          label="Job Description"
-          name="description"
-          variant="textarea"
-          rows={6}
-          value={formData.description}
-          onChange={handleInputChange}
-          isMandatory
-          className="w-full"
-        />
       </div>
 
-      <Separator />
-
-      <div className="flex flex-col gap-4">
+      {/* Qualifications */}
+      <div id="section-qualifications" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
         <button
           type="button"
-          className="w-full flex items-start gap-2 rounded-lg px-2 py-2 text-left hover:bg-slate-50 transition-colors"
+          className="w-full flex items-center gap-3 px-5 py-4 text-left bg-violet-50 hover:bg-violet-100 transition-colors border-b border-violet-100"
           aria-label={isQualificationsCollapsed ? "Expand qualifications" : "Collapse qualifications"}
           onClick={() => setIsQualificationsCollapsed((prev) => !prev)}
         >
-          <span className="text-slate-500 mt-1">
-            {isQualificationsCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </span>
-          <div>
-            <h3 className="text-lg font-semibold">Qualifications (Scoring Traits)</h3>
-            <p className="text-sm text-gray-600">
+          <div className="w-1 h-5 rounded-full bg-violet-500 flex-shrink-0" />
+          <div className="flex-1">
+            <h3 className="text-lg font-semibold text-violet-900">Qualifications (Scoring Traits)</h3>
+            <p className="text-sm text-violet-700">
               Weighted traits used for SAW ranking. Keep this separate from document submission requirements.
             </p>
           </div>
+          <span className="text-violet-500 ml-2">
+            {isQualificationsCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+          </span>
         </button>
 
         {!isQualificationsCollapsed && (
-          <>
+          <div className="px-5 py-5 flex flex-col gap-4">
             <div className="w-full md:w-1/3">
               <Input
                 label="Passing Score (%)"
@@ -1236,32 +1266,32 @@ export function JobForm({ type, slug }: JobFormProps) {
                 Add Qualification
               </Button>
             </div>
-          </>
+          </div>
         )}
       </div>
 
-      <Separator />
-
-      <div className="flex flex-col gap-4">
+      {/* BARS Rubric */}
+      <div id="section-bars" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
         <button
           type="button"
-          className="w-full flex items-start gap-2 rounded-lg px-2 py-2 text-left hover:bg-slate-50 transition-colors"
+          className="w-full flex items-center gap-3 px-5 py-4 text-left bg-amber-50 hover:bg-amber-100 transition-colors border-b border-amber-100"
           aria-label={isBarsCollapsed ? "Expand scoring rubric" : "Collapse scoring rubric"}
           onClick={() => setIsBarsCollapsed((prev) => !prev)}
         >
-          <span className="text-slate-500 mt-1">
-            {isBarsCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </span>
-          <div>
-            <h3 className="text-lg font-semibold">Qualification Scoring Rubric (BARS)</h3>
-            <p className="text-sm text-gray-600">
+          <div className="w-1 h-5 rounded-full bg-amber-500 flex-shrink-0" />
+          <div className="flex-1">
+            <h3 className="text-lg font-semibold text-amber-900">Qualification Scoring Rubric (BARS)</h3>
+            <p className="text-sm text-amber-700">
               Customize scoring bands used by AI to evaluate each qualification. Ranges must be within 0–100 and must not overlap.
             </p>
           </div>
+          <span className="text-amber-500 ml-2">
+            {isBarsCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+          </span>
         </button>
 
         {!isBarsCollapsed && (
-          <>
+          <div className="px-5 py-5 flex flex-col gap-4">
             {(hasInvalidBandFields || hasBandOverlaps) && (
               <div className="px-4 py-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium">
                 {hasInvalidBandFields && <span>Some bands have an invalid range (min must be &lt; max, both within 0–100) or an empty label. </span>}
@@ -1305,32 +1335,32 @@ export function JobForm({ type, slug }: JobFormProps) {
                 Add Band
               </Button>
             </div>
-          </>
+          </div>
         )}
       </div>
 
-      <Separator />
-
-      <div className="flex flex-col gap-4">
+      {/* Job Requirements */}
+      <div id="section-requirements" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
         <button
           type="button"
-          className="w-full flex items-start gap-2 rounded-lg px-2 py-2 text-left hover:bg-slate-50 transition-colors"
+          className="w-full flex items-center gap-3 px-5 py-4 text-left bg-emerald-50 hover:bg-emerald-100 transition-colors border-b border-emerald-100"
           aria-label={isRequirementsCollapsed ? "Expand requirements" : "Collapse requirements"}
           onClick={() => setIsRequirementsCollapsed((prev) => !prev)}
         >
-          <span className="text-slate-500 mt-1">
-            {isRequirementsCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </span>
-          <div>
-            <h3 className="text-lg font-semibold">Job Requirements</h3>
-            <p className="text-sm text-gray-600">
+          <div className="w-1 h-5 rounded-full bg-emerald-500 flex-shrink-0" />
+          <div className="flex-1">
+            <h3 className="text-lg font-semibold text-emerald-900">Job Requirements</h3>
+            <p className="text-sm text-emerald-700">
               Add role-specific submission requirements with description.
             </p>
           </div>
+          <span className="text-emerald-500 ml-2">
+            {isRequirementsCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+          </span>
         </button>
 
         {!isRequirementsCollapsed && (
-          <>
+          <div className="px-5 py-5 flex flex-col gap-4">
             <div className="rounded-lg border border-slate-200 p-3 bg-slate-50 text-sm">
               <span className="font-medium">Document Requirements:</span> Used for submission checks and document analysis context.
             </div>
@@ -1374,44 +1404,46 @@ export function JobForm({ type, slug }: JobFormProps) {
                 Add Requirement
               </Button>
             </div>
-          </>
+          </div>
         )}
       </div>
 
-      <Separator />
-
-      <div className="flex flex-col gap-4">
+      {/* Application Form Builder */}
+      <div id="section-form-builder" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
         <button
           type="button"
-          className="w-full flex items-start gap-2 rounded-lg px-2 py-2 text-left hover:bg-slate-50 transition-colors"
+          className="w-full flex items-center gap-3 px-5 py-4 text-left bg-indigo-50 hover:bg-indigo-100 transition-colors border-b border-indigo-100"
           aria-label={isApplicationBuilderCollapsed ? "Expand application form builder" : "Collapse application form builder"}
           onClick={() => setIsApplicationBuilderCollapsed((prev) => !prev)}
         >
-          <span className="text-slate-500 mt-1">
-            {isApplicationBuilderCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-          </span>
-          <div>
-            <h3 className="text-lg font-semibold">Application Form Builder</h3>
-            <p className="text-sm text-gray-600">
+          <div className="w-1 h-5 rounded-full bg-indigo-500 flex-shrink-0" />
+          <div className="flex-1">
+            <h3 className="text-lg font-semibold text-indigo-900">Application Form Builder</h3>
+            <p className="text-sm text-indigo-700">
               Define dynamic groups (pages) and fields for applicants.
             </p>
           </div>
+          <span className="text-indigo-500 ml-2">
+            {isApplicationBuilderCollapsed ? <ChevronRight className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+          </span>
         </button>
 
         {!isApplicationBuilderCollapsed && (
-          <ApplicationFormBuilder
-            groups={formData.applicationFormSchema}
-            requirementOptions={requirementNameOptions}
-            onChange={(groups) =>
-              setFormData((prev) => ({
-                ...prev,
-                applicationFormSchema: ensureApplicationFormSchema(
-                  groups,
-                  requirementNameOptions,
-                ),
-              }))
-            }
-          />
+          <div className="px-5 py-5">
+            <ApplicationFormBuilder
+              groups={formData.applicationFormSchema}
+              requirementOptions={requirementNameOptions}
+              onChange={(groups) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  applicationFormSchema: ensureApplicationFormSchema(
+                    groups,
+                    requirementNameOptions,
+                  ),
+                }))
+              }
+            />
+          </div>
         )}
       </div>
 
@@ -1421,73 +1453,8 @@ export function JobForm({ type, slug }: JobFormProps) {
         </div>
       )}
 
-      <Separator />
-
-      {isEditMode ? (
-        <div className="flex justify-between items-center">
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => setShowDeleteConfirmation(true)}
-            rightIcon={<Trash2 className="w-4 h-4" />}
-            disabled={isSaving}
-          >
-            Delete Job
-          </Button>
-
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-3">
-              <label className="text-sm font-medium text-gray-700">Status:</label>
-              <StatusDropdown
-                value={formData.status as "DRAFT" | "ACTIVE" | "CLOSED"}
-                onChange={(newStatus: "DRAFT" | "ACTIVE" | "CLOSED") => {
-                  if (
-                    (newStatus === "CLOSED" && formData.status !== "CLOSED") ||
-                    (newStatus === "DRAFT" && formData.status !== "DRAFT")
-                  ) {
-                    setPendingStatus(newStatus);
-                    setShowCloseConfirmation(true);
-                  } else {
-                    setFormData({ ...formData, status: newStatus });
-                  }
-                }}
-                disabled={isSaving}
-              />
-            </div>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outlined"
-                onClick={handleCancelEdit}
-                disabled={!hasUnsavedChanges || isSaving}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="accent"
-                onClick={handleUpdateExisting}
-                disabled={
-                  !hasUnsavedChanges ||
-                  isSaving ||
-                  !isQualificationWeightValid ||
-                  hasInvalidApplicationFormGroups ||
-                  hasInvalidAutoFillRequirementMappings
-                }
-                rightIcon={
-                  isSaving ? (
-                    <Loader2 className="animate-spin w-4 h-4" />
-                  ) : (
-                    <Check className="w-4 h-4" />
-                  )
-                }
-              >
-                {isSaving ? "Saving..." : "Save Changes"}
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : (
+      {/* Add mode bottom actions (in-page) */}
+      {!isEditMode && (
         <div className="flex flex-row gap-6 justify-between items-center">
           <div className="flex flex-row gap-4 items-start">
             <Switch
@@ -1538,6 +1505,75 @@ export function JobForm({ type, slug }: JobFormProps) {
         </div>
       )}
 
+      {/* Edit mode sticky bottom bar */}
+      {isEditMode && (
+        <div className="fixed bottom-0 left-48 xl:left-64 right-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
+          <div className="px-6 py-3 flex items-center justify-between gap-4">
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => setShowDeleteConfirmation(true)}
+              rightIcon={<Trash2 className="w-4 h-4" />}
+              disabled={isSaving}
+            >
+              Delete Job
+            </Button>
+
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3">
+                <label className="text-sm font-medium text-gray-700">Status:</label>
+                <StatusDropdown
+                  value={formData.status as "DRAFT" | "ACTIVE" | "CLOSED"}
+                  onChange={(newStatus: "DRAFT" | "ACTIVE" | "CLOSED") => {
+                    if (
+                      (newStatus === "CLOSED" && formData.status !== "CLOSED") ||
+                      (newStatus === "DRAFT" && formData.status !== "DRAFT")
+                    ) {
+                      setPendingStatus(newStatus);
+                      setShowCloseConfirmation(true);
+                    } else {
+                      setFormData({ ...formData, status: newStatus });
+                    }
+                  }}
+                  disabled={isSaving}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outlined"
+                  onClick={handleCancelEdit}
+                  disabled={!hasUnsavedChanges || isSaving}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="accent"
+                  onClick={handleUpdateExisting}
+                  disabled={
+                    !hasUnsavedChanges ||
+                    isSaving ||
+                    !isQualificationWeightValid ||
+                    hasInvalidApplicationFormGroups ||
+                    hasInvalidAutoFillRequirementMappings
+                  }
+                  rightIcon={
+                    isSaving ? (
+                      <Loader2 className="animate-spin w-4 h-4" />
+                    ) : (
+                      <Check className="w-4 h-4" />
+                    )
+                  }
+                >
+                  {isSaving ? "Saving..." : "Save Changes"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {isEditMode && (
         <>
           <ConfirmationModal
@@ -1581,7 +1617,36 @@ export function JobForm({ type, slug }: JobFormProps) {
           />
         </>
       )}
+
     </form>
+
+    {/* Quick-access section nav */}
+    <div className="sticky top-6 w-44 flex-shrink-0 self-start flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <p className="px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sections</p>
+      {(
+        [
+          { id: "section-job-info", label: "Job Info", dot: "bg-blue-400", expand: null },
+          { id: "section-qualifications", label: "Qualifications", dot: "bg-violet-500", expand: () => setIsQualificationsCollapsed(false) },
+          { id: "section-bars", label: "BARS", dot: "bg-amber-500", expand: () => setIsBarsCollapsed(false) },
+          { id: "section-requirements", label: "Requirements", dot: "bg-emerald-500", expand: () => setIsRequirementsCollapsed(false) },
+          { id: "section-form-builder", label: "Form Builder", dot: "bg-indigo-500", expand: () => setIsApplicationBuilderCollapsed(false) },
+        ] as { id: string; label: string; dot: string; expand: (() => void) | null }[]
+      ).map(({ id, label, dot, expand }) => (
+        <button
+          key={id}
+          type="button"
+          className={`flex items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors border-t border-slate-100 ${activeSection === id ? "bg-gray-100 text-slate-900 font-medium" : "text-slate-700 hover:bg-slate-50"}`}
+          onClick={() => {
+            expand?.();
+            setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+          }}
+        >
+          <div className={`w-2 h-2 rounded-full flex-shrink-0 ${dot}`} />
+          {label}
+        </button>
+      ))}
+    </div>
+    </div>
   );
 }
 
