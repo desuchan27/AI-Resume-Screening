@@ -40,7 +40,7 @@ export function EmailPreview({ subject, message }: { subject: string; message: s
                   
                   <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #e4e4e7;">
                     <p style="margin: 0; font-size: 11px; line-height: 16px; color: #a1a1aa;">
-                      You received this email because you applied for a position at MJHS.
+                      You received this email because you applied for a position through our recruitment system.
                     </p>
                   </div>
                 </td>
@@ -50,7 +50,7 @@ export function EmailPreview({ subject, message }: { subject: string; message: s
               <tr>
                 <td style="padding: 16px 30px; background-color: #f4f4f5; height: 50px;">
                   <p style="margin: 0; font-size: 11px; line-height: 16px; color: #71717a; text-align: center;">
-                    © ${new Date().getFullYear()} MJHS Recruitment Team. All rights reserved.
+                    © ${new Date().getFullYear()} Recruitment Team. All rights reserved.
                   </p>
                 </td>
               </tr>
