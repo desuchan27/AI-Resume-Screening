@@ -348,7 +348,7 @@ const ensureApplicationFormSchema = (
   return next.map((group, index) => ({
     ...group,
     order: index,
-    items: (group.items || []).filter((item) => Boolean(item.label && item.fieldKey)),
+    items: group.items || [],
   }));
 };
 
@@ -1536,6 +1536,7 @@ export function JobForm({ type, slug }: JobFormProps) {
                     }
                   }}
                   disabled={isSaving}
+                  upward
                 />
               </div>
               <div className="flex gap-2">

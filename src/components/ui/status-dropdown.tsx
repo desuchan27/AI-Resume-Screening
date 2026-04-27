@@ -15,6 +15,7 @@ type StatusDropdownProps = {
   value: "DRAFT" | "ACTIVE" | "CLOSED";
   onChange: (value: "DRAFT" | "ACTIVE" | "CLOSED") => void;
   disabled?: boolean;
+  upward?: boolean;
 };
 
 // Map JOB_STATUS_OPTIONS to include icons and colors
@@ -42,6 +43,7 @@ export function StatusDropdown({
   value,
   onChange,
   disabled = false,
+  upward = false,
 }: StatusDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -93,7 +95,7 @@ export function StatusDropdown({
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 mt-1 w-40 bg-white border border-slate-200 rounded-lg shadow-lg z-50">
+        <div className={`absolute left-0 w-40 bg-white border border-slate-200 rounded-lg shadow-lg z-50 ${upward ? "bottom-full mb-1" : "mt-1"}`}>
           {statusOptions.map((option) => (
             <button
               key={option.value}
