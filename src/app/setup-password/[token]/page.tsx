@@ -35,7 +35,7 @@ export default async function SetupPasswordPage({
       <div className="bg-white rounded-[1rem] border border-slate-200 p-[1.5rem] xl:p-[2rem] max-w-md w-full text-center">
         <div className="text-center mb-8">
           <h1 className="text-[1rem] lg:text-[2rem] font-bold text-slate-900 mb-2">
-            Welcome to MJHS
+            Welcome
           </h1>
           <p className="text-[0.875rem] text-slate-600">
             Set your password to complete your admin account setup

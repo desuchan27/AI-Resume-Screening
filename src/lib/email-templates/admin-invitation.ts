@@ -34,7 +34,7 @@ export function getAdminInvitationEmailHTML(
                     </p>
                     
                     <p style="margin: 0 0 24px; font-size: 16px; line-height: 24px; color: #3f3f46;">
-                      You've been invited to join the <strong>MJHS AI Resume Screening</strong> admin team. To get started, please set your password by clicking the button below.
+                      You've been invited to join the <strong>AI Resume Screening</strong> admin team. To get started, please set your password by clicking the button below.
                     </p>
                     
                     <!-- CTA Button -->
@@ -70,7 +70,7 @@ export function getAdminInvitationEmailHTML(
                 <tr>
                   <td style="padding: 24px 40px; background-color: #f4f4f5; border-radius: 0 0 8px 8px;">
                     <p style="margin: 0; font-size: 12px; line-height: 18px; color: #71717a; text-align: center;">
-                      © ${new Date().getFullYear()} MJHS Recruitment Team. All rights reserved.
+                      © ${new Date().getFullYear()} Recruitment Team. All rights reserved.
                     </p>
                   </td>
                 </tr>

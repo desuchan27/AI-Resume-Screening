@@ -39,7 +39,7 @@ export async function sendApplicantEmail(
     );
 
     const { data, error } = await resend.emails.send({
-      from: "MJHS Recruitment <recruitment@ai-resume-screening-project.me>",
+      from: "Recruitment <recruitment@ai-resume-screening-project.me>",
       to: [email],
       subject: subject,
       html: htmlContent,
@@ -93,7 +93,7 @@ export async function sendAdminInvitationEmail(
     );
 
     const { data, error } = await resend.emails.send({
-      from: "MJHS Recruitment <recruitment@ai-resume-screening-project.me>",
+      from: "Recruitment <recruitment@ai-resume-screening-project.me>",
       to: [email],
       subject: "Admin Invitation - Set Your Password",
       html: htmlContent,
@@ -153,7 +153,7 @@ export async function sendApplicationConfirmationEmail(
         const subject = `Application Received - ${jobTitle}`;
 
         const { data, error } = await resend.emails.send({
-            from: "MJHS Recruitment <recruitment@ai-resume-screening-project.me>",
+            from: "Recruitment <recruitment@ai-resume-screening-project.me>",
             to: [email],
             subject: subject,
             html: htmlContent,

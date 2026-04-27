@@ -70,7 +70,7 @@ export const inviteAdmin = async (
     });
 
     // Send invitation email
-    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/setup-password/${token}`;
+    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL || 'https://ai-resume-screening-amber.vercel.app'}/setup-password/${token}`;
     const emailResult = await sendAdminInvitationEmail(
       email,
       firstName,

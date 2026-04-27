@@ -45,7 +45,7 @@ export async function sendPasswordResetEmail(
     );
 
     const { error } = await resend.emails.send({
-      from: "MJHS Recruitment <recruitment@ai-resume-screening-project.me>",
+      from: "Recruitment <recruitment@ai-resume-screening-project.me>",
       to: [email],
       subject: "Password Reset Request",
       html: htmlContent,
@@ -78,7 +78,7 @@ export async function requestPasswordReset(
   email: string
 ): Promise<PasswordResetResponse> {
   try {
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://ai-resume-screening-amber.vercel.app";
     await auth.api.forgetPassword({
       body: {
         email,

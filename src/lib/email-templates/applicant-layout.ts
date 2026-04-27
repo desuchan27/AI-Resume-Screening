@@ -65,7 +65,7 @@ export function getApplicantEmailHTML(
                     
                     <div style="margin-top: 32px; padding-top: 24px; border-top: 1px solid #e4e4e7;">
                       <p style="margin: 0; font-size: 12px; line-height: 18px; color: #a1a1aa;">
-                        You received this email because you applied for a position at MJHS.
+                        You received this email because you applied for a position through our recruitment system.
                       </p>
                     </div>
                   </td>
@@ -75,7 +75,7 @@ export function getApplicantEmailHTML(
                 <tr>
                   <td style="padding: 24px 40px; background-color: #f4f4f5; border-radius: 0 0 8px 8px;">
                     <p style="margin: 0; font-size: 12px; line-height: 18px; color: #71717a; text-align: center;">
-                      © ${new Date().getFullYear()} MJHS Recruitment Team. All rights reserved.
+                      © ${new Date().getFullYear()} Recruitment Team. All rights reserved.
                     </p>
                   </td>
                 </tr>

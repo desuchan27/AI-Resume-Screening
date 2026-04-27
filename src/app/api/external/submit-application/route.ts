@@ -374,11 +374,24 @@ export async function POST(req: NextRequest) {
 
              // --- SEND CONFIRMATION EMAIL ---
              try {
+                // Fetch form item labels so the email can show human-readable field names
+                const formItemsForEmail = await db
+                  .select({ fieldKey: applicationFormItem.fieldKey, label: applicationFormItem.label })
+                  .from(applicationFormItem)
+                  .innerJoin(applicationFormGroup, eq(applicationFormItem.groupId, applicationFormGroup.id))
+                  .where(eq(applicationFormGroup.jobPostingId, jobId));
+
+                const fieldLabels: Record<string, string> = {};
+                for (const item of formItemsForEmail) {
+                  fieldLabels[normalizeFieldKey(item.fieldKey)] = item.label;
+                }
+
                 const { sendApplicationConfirmationEmail } = await import("@/server/actions/email");
                 await sendApplicationConfirmationEmail(resolvedStep2.email, job.title, {
                     documents: emailDocuments,
-                  step2: resolvedStep2,
-                  step3: resolvedStep3,
+                    step2: resolvedStep2,
+                    step3: resolvedStep3,
+                    fieldLabels,
                 });
              } catch (emailErr) {
                  console.error("Failed to send confirmation email:", emailErr);

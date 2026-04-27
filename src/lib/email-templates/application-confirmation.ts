@@ -3,7 +3,6 @@ import { getApplicantEmailHTML } from "./applicant-layout";
 
 
 export type ApplicantData = {
-  // We removed step1.requirements here in favor of explicit documents array
   documents: { name: string; url: string }[];
   step2: {
     firstName: string;
@@ -13,6 +12,7 @@ export type ApplicantData = {
     middleName?: string;
   };
   step3?: Record<string, unknown>;
+  fieldLabels?: Record<string, string>;
 };
 
 function formatScreeningLabel(key: string): string {
@@ -23,7 +23,7 @@ function formatScreeningLabel(key: string): string {
 
   return withSpaces
     .split(/\s+/)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
     .join(" ");
 }
 
@@ -61,7 +61,7 @@ export function getApplicationConfirmationEmailHTML(
   jobTitle: string,
   data: ApplicantData
 ): string {
-  const { documents, step2, step3 = {} } = data;
+  const { documents, step2, step3 = {}, fieldLabels = {} } = data;
   const name = `${step2.firstName} ${step2.lastName}`; // Keep it simple for email greeting
 
   // Build Personal Info Section
@@ -96,8 +96,10 @@ export function getApplicationConfirmationEmailHTML(
       <div style="font-size: 14px; color: #475569;">
         ${screeningEntries
           .map(
-            ([key, value]) =>
-              `<p style="margin-bottom: 8px;"><strong>${formatScreeningLabel(key)}:</strong><br>${formatScreeningValue(value)}</p>`,
+            ([key, value]) => {
+              const label = fieldLabels[key] || formatScreeningLabel(key);
+              return `<p style="margin-bottom: 8px;"><strong>${label}:</strong><br>${formatScreeningValue(value)}</p>`;
+            }
           )
           .join("")}
       </div>
