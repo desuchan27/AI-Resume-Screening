@@ -215,7 +215,7 @@ const ensureApplicationFormSchema = (
             ? item.aiIndicators.map((indicator) => String(indicator || "").trim()).filter(Boolean)
             : getDefaultAiIndicators(toCanonicalFieldKey(String(item.fieldKey || item.label || ""))),
           options: Array.isArray(item.options)
-            ? item.options.map((option) => String(option || "").trim()).filter(Boolean)
+            ? item.options.map((option) => String(option || "").trim())
             : [],
           autoFillRequirementName: String(item.autoFillRequirementName || "").trim(),
         } as ApplicationFormItem))
