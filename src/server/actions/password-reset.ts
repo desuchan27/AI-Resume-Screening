@@ -5,7 +5,6 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db/drizzle";
 import { user, emailLogs } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { v4 as uuidv4 } from "uuid";
 import { Resend } from "resend";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
@@ -59,7 +58,7 @@ export async function sendPasswordResetEmail(
     // Log the email
     try {
       await db.insert(emailLogs).values({
-        id: uuidv4(),
+        id: crypto.randomUUID(),
         recipientEmail: email,
         subject: "Password Reset Request",
         message: `Password reset link sent to ${userData[0].firstName} ${userData[0].lastName}`,
@@ -79,7 +78,7 @@ export async function requestPasswordReset(
 ): Promise<PasswordResetResponse> {
   try {
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://ai-resume-screening-amber.vercel.app";
-    await auth.api.forgetPassword({
+    await auth.api.requestPasswordReset({
       body: {
         email,
         redirectTo: `${baseUrl}/reset-password`,

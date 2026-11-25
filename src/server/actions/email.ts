@@ -5,7 +5,6 @@ import { Resend } from "resend";
 import { db } from "@/db/drizzle";
 import { emailLogs } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
-import { v4 as uuidv4 } from "uuid";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -53,7 +52,7 @@ export async function sendApplicantEmail(
     // Log the successful email
     try {
       await db.insert(emailLogs).values({
-        id: uuidv4(),
+        id: crypto.randomUUID(),
         recipientEmail: email,
         subject: subject,
         message: message,
@@ -107,7 +106,7 @@ export async function sendAdminInvitationEmail(
     // Log the successful email
     try {
       await db.insert(emailLogs).values({
-        id: uuidv4(),
+        id: crypto.randomUUID(),
         recipientEmail: email,
         subject: "Admin Invitation - Set Your Password",
         message: `Invitation sent to ${firstName} ${lastName}`,
@@ -167,7 +166,7 @@ export async function sendApplicationConfirmationEmail(
         // Log
         try {
             await db.insert(emailLogs).values({
-                id: uuidv4(),
+                id: crypto.randomUUID(),
                 recipientEmail: email,
                 subject: subject,
                 message: "Application Confirmation Email",
