@@ -34,11 +34,28 @@ type ParsedAIResult = {
   conclusion?: string;
 };
 
-if (!process.env.GEMINI_API_KEY) {
-  throw new Error("GEMINI_API_KEY is not set in environment variables");
+export class GeminiNotConfiguredError extends Error {
+  constructor() {
+    super("AI analysis is not configured (GEMINI_API_KEY is not set)");
+    this.name = "GeminiNotConfiguredError";
+  }
 }
 
-export const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+let client: GoogleGenAI | null = null;
+
+export function isGeminiConfigured(): boolean {
+  return Boolean(process.env.GEMINI_API_KEY);
+}
+
+// Created on first use so the app runs without GEMINI_API_KEY; applications are then saved without an analysis.
+export function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new GeminiNotConfiguredError();
+  }
+  client ??= new GoogleGenAI({ apiKey });
+  return client;
+}
 
 let hasLoggedGeminiRegionUnsupported = false;
 
@@ -248,6 +265,8 @@ export async function analyzeApplication(params: {
     },
   });
 
+  const ai = getGeminiClient();
+
   try {
     const response = await ai.models.generateContent({
       model: "gemini-2.5-pro",
@@ -364,6 +383,10 @@ export async function analyzeApplication(params: {
  * Extract text from uploaded files for downstream analysis.
  */
 export async function extractTextFromURL(fileUrl: string): Promise<string> {
+  if (!isGeminiConfigured()) {
+    return "";
+  }
+
   try {
     const fetchResponse = await fetch(fileUrl);
 
@@ -384,7 +407,7 @@ export async function extractTextFromURL(fileUrl: string): Promise<string> {
     else if (contentType.includes("image/webp")) mimeType = "image/webp";
     else if (contentType.includes("pdf")) mimeType = "application/pdf";
 
-    const aiResponse = await ai.models.generateContent({
+    const aiResponse = await getGeminiClient().models.generateContent({
       model: "gemini-2.5-flash",
       contents: [
         {

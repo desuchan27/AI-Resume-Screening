@@ -27,4 +27,5 @@ npx tsx --env-file=<env file> scripts/<name>.ts --apply    # writes
 | Script | What it does |
 | --- | --- |
 | `backfill-application-form-builder.ts` | Copies each job's legacy `job_posting.application_form_schema` JSON into the `application_form_group` and `application_form_item` tables. Skips jobs that already have groups or have no legacy schema. |
+| `seed-dev.ts` | Fills an empty local database with two admins (password `dev-password-123`), an `ACTIVE` and a `DRAFT` job, and four applicants, three with a sample analysis ranked by the real SAW code. Refuses any host other than `localhost`. Skips if already seeded. `npm run db:seed` runs it with `--apply`. |
 | `mark-baseline-applied.ts` | Records `drizzle/0000_baseline.sql` in `drizzle.__drizzle_migrations` without running it, for a database built before the baseline (production). Refuses empty databases and databases already at the baseline. Afterwards `drizzle-kit migrate` has nothing to apply. |

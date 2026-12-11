@@ -5,9 +5,7 @@ import { auth } from "@/lib/auth";
 import { db } from "@/db/drizzle";
 import { user, emailLogs } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { Resend } from "resend";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
+import { getResendClient } from "@/server/services/resend";
 
 interface PasswordResetResponse {
   success: boolean;
@@ -28,7 +26,8 @@ export async function sendPasswordResetEmail(
       .where(eq(user.email, email))
       .limit(1);
 
-    if (userData.length === 0 || !process.env.RESEND_API_KEY) {
+    const resend = getResendClient();
+    if (userData.length === 0 || !resend) {
       return;
     }
 
