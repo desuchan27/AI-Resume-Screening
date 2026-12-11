@@ -1,11 +1,13 @@
 import { eq } from "drizzle-orm";
-import { db } from "../db/drizzle";
+import { db } from "@/db/drizzle";
 import {
   applicationFormGroup,
   applicationFormItem,
   jobPosting,
-} from "../db/schema";
-import type { ApplicationFormGroup } from "../types/application-form";
+} from "@/db/schema";
+import type { ApplicationFormGroup } from "@/types/application-form";
+
+const APPLY = process.argv.includes("--apply");
 
 function normalizeFieldKey(value: string): string {
   return value
@@ -111,6 +113,12 @@ async function backfillApplicationFormBuilder(): Promise<void> {
       continue;
     }
 
+    if (!APPLY) {
+      migrated += 1;
+      console.log(`[dry-run] would migrate ${job.title} (${job.id})`);
+      continue;
+    }
+
     await db.transaction(async (tx) => {
       await tx.insert(applicationFormGroup).values(
         schema.map((group, groupIndex) => ({
@@ -151,9 +159,9 @@ async function backfillApplicationFormBuilder(): Promise<void> {
     console.log(`[migrated] ${job.title} (${job.id})`);
   }
 
-  console.log("\nBackfill complete");
+  console.log(APPLY ? "\nBackfill complete" : "\nDry run complete (no changes written; pass --apply to write)");
   console.log(`scanned=${scanned}`);
-  console.log(`migrated=${migrated}`);
+  console.log(`${APPLY ? "migrated" : "wouldMigrate"}=${migrated}`);
   console.log(`skippedExisting=${skippedExisting}`);
   console.log(`skippedNoSchema=${skippedNoSchema}`);
 }
