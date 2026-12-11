@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/db/drizzle";
 import { applicationFormGroup, applicationFormItem, jobPosting } from "@/db/schema";
 import { eq, inArray } from "drizzle-orm";
-import { ai, extractTextFromURL } from "@/lib/gemini";
+import { extractTextFromURL, getGeminiClient, isGeminiConfigured } from "@/lib/gemini";
 import type {
 	ApplicationFormGroup,
 	ApplicationFormItem,
@@ -303,7 +303,7 @@ async function extractValuesWithGemini(
 	text: string,
 	sourceMatchers: SourceMatcher[],
 ): Promise<Record<string, string>> {
-	if (!text.trim() || sourceMatchers.length === 0) return {};
+	if (!isGeminiConfigured() || !text.trim() || sourceMatchers.length === 0) return {};
 
 	const coreKeys = ["first_name", "middle_initial", "last_name", "email", "phone"];
 	const allowedKeys = Array.from(
@@ -343,7 +343,7 @@ async function extractValuesWithGemini(
 	].join("\n\n");
 
 	try {
-		const response = await ai.models.generateContent({
+		const response = await getGeminiClient().models.generateContent({
 			model: "gemini-2.5-flash",
 			contents: prompt,
 		});

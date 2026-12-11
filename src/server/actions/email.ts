@@ -1,12 +1,10 @@
 "use server";
 
-import { Resend } from "resend";
+import { getResendClient } from "@/server/services/resend";
 
 import { db } from "@/db/drizzle";
 import { emailLogs } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
-
-const resend = new Resend(process.env.RESEND_API_KEY);
 
 interface SendEmailResponse {
   success: boolean;
@@ -21,7 +19,8 @@ export async function sendApplicantEmail(
   message: string
 ): Promise<SendEmailResponse> {
   try {
-    if (!process.env.RESEND_API_KEY) {
+    const resend = getResendClient();
+    if (!resend) {
       return { success: false, error: "Missing Resend API Key" };
     }
 
@@ -77,7 +76,8 @@ export async function sendAdminInvitationEmail(
   inviteLink: string
 ): Promise<SendEmailResponse> {
   try {
-    if (!process.env.RESEND_API_KEY) {
+    const resend = getResendClient();
+    if (!resend) {
       return { success: false, error: "Missing Resend API Key" };
     }
 
@@ -143,7 +143,8 @@ export async function sendApplicationConfirmationEmail(
   applicantData: any // Using any to avoid complex type imports here, or we can import ApplicantData if needed
 ): Promise<SendEmailResponse> {
     try {
-        if (!process.env.RESEND_API_KEY) {
+        const resend = getResendClient();
+        if (!resend) {
             return { success: false, error: "Missing Resend API Key" };
         }
 

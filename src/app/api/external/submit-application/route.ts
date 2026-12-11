@@ -13,7 +13,7 @@ import {
   aiAnalysis,
 } from "@/db/schema";
 import { eq, and, isNull } from "drizzle-orm";
-import { analyzeApplication } from "@/lib/gemini";
+import { analyzeApplication, GeminiNotConfiguredError } from "@/lib/gemini";
 import { AIScreeningResult } from "@/types/job";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 
@@ -522,7 +522,11 @@ export async function POST(req: NextRequest) {
         }
 
     } catch (analysisError) {
-        console.error("Auto-analysis failed (application was still saved):", analysisError);
+        if (analysisError instanceof GeminiNotConfiguredError) {
+          console.warn(`Auto-analysis skipped for ${applicationId}: ${analysisError.message}`);
+        } else {
+          console.error("Auto-analysis failed (application was still saved):", analysisError);
+        }
         // We do NOT return error to client, as the application itself was successful.
         // The admin can manually trigger analysis later if needed.
     }
