@@ -1,6 +1,7 @@
 "use client";
 
-import { createAdmin, signIn } from "@/server/admin";
+import { createFirstSuperadminAction, signIn } from "@/server/admin";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -40,11 +41,13 @@ export function NewAdminForm() {
     if (!formData.password) return setError("Password is required!");
     if (!formData.confirmPassword)
       return setError("Confirm password is required!");
+    if (formData.password.length < MIN_PASSWORD_LENGTH)
+      return setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long!`);
     if (formData.password !== formData.confirmPassword)
       return setError("Passwords do not match!");
 
     try {
-      const result = await createAdmin(
+      const result = await createFirstSuperadminAction(
         formData.email,
         formData.password,
         formData.firstName,
@@ -62,7 +65,7 @@ export function NewAdminForm() {
           password: "",
           confirmPassword: "",
         });
-        router.push("/");
+        router.push("/login");
       } else {
         setError(
           (result?.message as string) ||

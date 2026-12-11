@@ -6,6 +6,11 @@ import { db } from "@/db/drizzle";
 import { user, account, adminInvitation } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { sendAdminInvitationEmail } from "@/server/actions/email";
+import {
+  AccountCreationError,
+  acceptAdminInvitation,
+  createFirstSuperadmin,
+} from "@/server/services/admin-accounts";
 
 import { eq, and } from "drizzle-orm";
 
@@ -122,61 +127,14 @@ export const getInvitation = async (token: string) => {
   }
 };
 
-// Accept invitation and create admin account
 export const acceptInvitation = async (token: string, password: string) => {
   try {
-    // Get and validate invitation
-    const invitationResult = await getInvitation(token);
-    
-    if (!invitationResult.success || !invitationResult.invitation) {
-      return { success: false, message: invitationResult.message };
-    }
-
-    const invitation = invitationResult.invitation;
-
-    // Check if email already exists (in case user was created between invitation and acceptance)
-    const existingUser = await db
-      .select()
-      .from(user)
-      .where(eq(user.email, invitation.email))
-      .limit(1);
-
-    if (existingUser.length > 0) {
-      // Clean up invitation
-      await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
-      return { success: false, message: "An account with this email already exists" };
-    }
-
-    const name = `${invitation.firstName} ${
-      invitation.middleInitial ? invitation.middleInitial + "." : ""
-    } ${invitation.lastName}`;
-
-    // Create user account using better-auth
-    await auth.api.signUpEmail({
-      body: {
-        email: invitation.email,
-        password,
-        firstName: invitation.firstName,
-        middleInitial: invitation.middleInitial || "",
-        lastName: invitation.lastName,
-        name,
-      },
-    });
-
-    // Update the user with role and mark email as verified
-    await db
-      .update(user)
-      .set({ 
-        role: invitation.role,
-        emailVerified: true,
-      })
-      .where(eq(user.email, invitation.email));
-
-    // Delete the invitation
-    await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
-
+    await acceptAdminInvitation(String(token), String(password));
     return { success: true, message: "Account created successfully" };
   } catch (error) {
+    if (error instanceof AccountCreationError) {
+      return { success: false, code: error.code, message: error.message };
+    }
     console.error("Error accepting invitation:", error);
     return { success: false, message: "Failed to create account" };
   }
@@ -246,9 +204,7 @@ export const cancelInvitation = async (invitationId: string) => {
   }
 };
 
-export const createAdmin = async (
-
-
+export const createFirstSuperadminAction = async (
   email: string,
   password: string,
   firstName: string,
@@ -256,61 +212,19 @@ export const createAdmin = async (
   lastName: string,
 ) => {
   try {
-    // check for existing superadmins
-    const superAdmins = await db
-      .select()
-      .from(user)
-      .where(eq(user.role, "SUPERADMIN"));
-
-    // Determine role
-    const role = superAdmins.length === 0 ? "SUPERADMIN" : "ADMIN";
-
-    // If creating a regular admin, check authorization
-    if (role === "ADMIN") {
-      const session = await auth.api.getSession({ headers: await headers() });
-      if (!session || session.user.role !== "SUPERADMIN") {
-        return { success: false, message: "Unauthorized" };
-      }
-    }
-
-    // Check if email already exists
-    const existingUser = await db
-      .select()
-      .from(user)
-      .where(eq(user.email, email))
-      .limit(1);
-
-    if (existingUser.length > 0) {
-      return { success: false, message: "Email already exists" };
-    }
-
-    const name = `${firstName} ${
-      middleInitial ? middleInitial + "." : ""
-    } ${lastName}`;
-
-    // Use better-auth's signUpEmail WITHOUT headers to avoid session switching
-    // This creates the user with proper password hashing but doesn't log them in
-    await auth.api.signUpEmail({
-      body: {
-        email,
-        password,
-        firstName,
-        middleInitial: middleInitial || "",
-        lastName,
-        name,
-      },
-      // NOT passing headers here prevents auto-login
+    await createFirstSuperadmin({
+      email: String(email),
+      password: String(password),
+      firstName: String(firstName),
+      middleInitial: middleInitial ? String(middleInitial) : null,
+      lastName: String(lastName),
     });
-
-    // Update the role after creation
-    await db
-      .update(user)
-      .set({ role })
-      .where(eq(user.email, email));
-
     return { success: true };
   } catch (error) {
-    console.error("Error creating admin:", error);
+    if (error instanceof AccountCreationError) {
+      return { success: false, code: error.code, message: error.message };
+    }
+    console.error("Error creating the first superadmin:", error);
     return { success: false, message: "Something went wrong." };
   }
 };
