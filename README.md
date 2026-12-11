@@ -41,7 +41,7 @@ The portal reads the same local database (`DATABASE_URL` from `.env.example` her
 2. `npx drizzle-kit generate --name <what-changed>` and review the new SQL in `drizzle/`.
 3. `npm run db:migrate`.
 
-Never edit a migration that has been applied, and don't use `drizzle-kit push`. Production is migrated by the project lead with `npx drizzle-kit migrate` and the production `DATABASE_URL` set in a one-off shell, after a backup.
+Never edit a migration that has been applied, and don't use `drizzle-kit push`. drizzle-kit always uses `DATABASE_URL` from `.env.local`. To migrate another database (production, after a backup), name it explicitly: `MIGRATE_DATABASE_URL=<url> npx drizzle-kit migrate`.
 
 Start over with an empty local database:
 
