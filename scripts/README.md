@@ -1,0 +1,29 @@
+# scripts
+
+One-off data jobs (backfills, migrations of existing rows, clean-ups). They are never exposed as routes: anything that changes data runs from a terminal, by a person, on purpose.
+
+## Running a script
+
+```bash
+npx tsx --env-file=<env file> scripts/<name>.ts            # dry run: reports what it would change
+npx tsx --env-file=<env file> scripts/<name>.ts --apply    # writes
+```
+
+- Scripts connect to the `DATABASE_URL` they are given. `--env-file` wins over `.env`, so point it at the database you mean to change (for example a `.env.local` with the local Docker database). Without `--env-file`, the script uses whatever `.env` holds, so check which database that is first.
+- Always run the dry run first and read its output.
+- Before `--apply` against production, take a fresh backup (`pg_dump -Fc`, see the backup steps in `architecture-docs`).
+
+## Writing a script
+
+- File name in kebab-case, describing the job: `backfill-<what>.ts`, `cleanup-<what>.ts`.
+- Import app code through `@/` (`@/db/drizzle`, `@/db/schema`).
+- Default to a dry run. Write only when `process.argv.includes("--apply")`.
+- Make it safe to run twice: skip rows that are already done.
+- Use `db.transaction` for multi-step writes.
+- Print a summary at the end (rows scanned, changed, skipped).
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| `backfill-application-form-builder.ts` | Copies each job's legacy `job_posting.application_form_schema` JSON into the `application_form_group` and `application_form_item` tables. Skips jobs that already have groups or have no legacy schema. |
