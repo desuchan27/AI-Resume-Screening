@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db/drizzle"; // your drizzle instance
 import { schema } from "@/db/schema"
 import { nextCookies } from "better-auth/next-js";
+import { APIError } from "better-auth/api";
 import { MIN_PASSWORD_LENGTH, PASSWORD_RESET_LINK_MINUTES } from "@/lib/password-policy";
 
 export const auth = betterAuth({
@@ -12,6 +13,7 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
+    disableSignUp: true,
     requireEmailVerification: false,
     autoSignIn: false,
     minPasswordLength: MIN_PASSWORD_LENGTH,
@@ -37,6 +39,17 @@ export const auth = betterAuth({
         type: "string",
       },
     }
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // Admins are created only by src/server/services/admin-accounts.ts, which inserts with Drizzle and never reaches this hook.
+        // If sign-up is re-enabled by mistake, or a plugin creates users through better-auth, this still refuses.
+        before: async () => {
+          throw new APIError("FORBIDDEN", { message: "Account creation is invitation only." });
+        },
+      },
+    },
   },
   plugins: [nextCookies()],
 });
