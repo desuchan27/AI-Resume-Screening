@@ -6,6 +6,7 @@ import { acceptInvitation } from "@/server/admin";
 import { Input } from "@/components/forms/input";
 import { Button } from "@/components/buttons/button";
 import { Eye, EyeOff } from "lucide-react";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 export function PasswordSetupForm({ token }: { token: string }) {
   const router = useRouter();
@@ -21,8 +22,8 @@ export function PasswordSetupForm({ token }: { token: string }) {
     setError("");
 
     // Validation
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters long");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`);
       return;
     }
 
@@ -95,7 +96,7 @@ export function PasswordSetupForm({ token }: { token: string }) {
 
       <div className="text-left">
         <p className="text-xs text-slate-500 mb-4">
-          Password must be at least 8 characters long
+          Password must be at least {MIN_PASSWORD_LENGTH} characters long
         </p>
 
         <Button

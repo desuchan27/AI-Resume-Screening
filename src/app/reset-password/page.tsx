@@ -1,6 +1,7 @@
 "use client";
 
 import { requestPasswordReset } from "@/server/actions/password-reset";
+import { PASSWORD_RESET_LINK_MINUTES } from "@/lib/password-policy";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect, Suspense } from "react";
@@ -71,7 +72,7 @@ function ResetPasswordContent() {
           <>
             <p className="text-slate-600 text-sm text-center">
               Enter your email address and we&apos;ll send you a link to reset
-              your password. The link will expire in 5 minutes.
+              your password. The link will expire in {PASSWORD_RESET_LINK_MINUTES} minutes.
             </p>
 
             <div className="flex flex-col gap-[1rem]">
@@ -119,7 +120,7 @@ function ResetPasswordContent() {
                 password reset link shortly. Please check your inbox.
               </p>
               <p className="text-slate-500 text-xs mt-[0.5rem]">
-                The link will expire in 5 minutes.
+                The link will expire in {PASSWORD_RESET_LINK_MINUTES} minutes.
               </p>
             </div>
 

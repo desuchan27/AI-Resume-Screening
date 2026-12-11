@@ -1,0 +1,2 @@
+export const MIN_PASSWORD_LENGTH = 12;
+export const PASSWORD_RESET_LINK_MINUTES = 15;
