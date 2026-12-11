@@ -1,37 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AI Resume Screening (admin)
 
-## Getting Started
+Recruiter dashboard for posting jobs, screening applicants and ranking them. Applicants apply through the separate [job-screening-portal](https://github.com/desuchan27/Job-Screening-Portal); this app owns the database, the screening (Gemini qualification scoring ranked with SAW, Simple Additive Weighting), email and file storage.
 
-First, run the development server:
+Next.js (App Router) · React 19 · TypeScript · PostgreSQL with Drizzle ORM · better-auth · Tailwind CSS v4
+
+## Local setup
+
+Needs Node.js 20.9+ and Docker Desktop.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+cp .env.example .env.local     # then set BETTER_AUTH_SECRET to a random string
+npm run db:up                  # Postgres 17 in Docker on localhost:5433
+npm run db:migrate             # builds the schema from drizzle/
+npm run db:seed                # sample admins, jobs and applicants
+npm run dev                    # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Sign in with `superadmin@example.com` or `admin@example.com`, password `dev-password-123`. The seed refuses to run against anything but a local database.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Optional services
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The app runs without any third-party key. Leave a key empty in `.env.local` to turn that feature off:
 
-## Learn More
+| Key | Without it |
+| --- | --- |
+| `GEMINI_API_KEY` | Applications are saved with no AI analysis; document text extraction is skipped. |
+| `RESEND_API_KEY` | No email is sent (invitations, password resets, applicant notices). |
+| `UPLOADTHING_TOKEN` | File uploads are unavailable. |
 
-To learn more about Next.js, take a look at the following resources:
+### Running the portal against this app
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The portal reads the same local database (`DATABASE_URL` from `.env.example` here) and calls this app's API. Start this app on port 3000, then the portal on 3001; its README has the steps.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Database
 
-## Deploy on Vercel
+`src/db/schema.ts` is the only schema source. To change it:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Edit `src/db/schema.ts`.
+2. `npx drizzle-kit generate --name <what-changed>` and review the new SQL in `drizzle/`.
+3. `npm run db:migrate`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# AI-Resume-Screening
+Never edit a migration that has been applied, and don't use `drizzle-kit push`. Production is migrated by the project lead with `npx drizzle-kit migrate` and the production `DATABASE_URL` set in a one-off shell, after a backup.
+
+Start over with an empty local database:
+
+```bash
+docker compose down -v && npm run db:up && npm run db:migrate && npm run db:seed
+```
+
+One-off data scripts live in [`scripts/`](scripts/README.md).
+
+## Environments
+
+| | Development | Production |
+| --- | --- | --- |
+| Env values | `.env.local` (git-ignored) | Vercel project settings |
+| Database | Docker Postgres from `docker-compose.yml` | Supabase |
+| Gemini, Resend, UploadThing | off (empty keys) unless you add your own | production keys |
