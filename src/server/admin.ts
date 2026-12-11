@@ -8,7 +8,6 @@ import { auth } from "@/lib/auth";
 import { sendAdminInvitationEmail } from "@/server/actions/email";
 
 import { eq, and } from "drizzle-orm";
-import { v4 as uuidv4 } from "uuid";
 
 
 // Invite admin (SUPERADMIN only)
@@ -58,7 +57,7 @@ export const inviteAdmin = async (
 
     // Create invitation record
     await db.insert(adminInvitation).values({
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       email,
       token,
       role,
