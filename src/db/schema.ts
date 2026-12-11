@@ -30,7 +30,7 @@ export const emailTemplate = pgTable("email_template", {
   subject: text("subject").notNull(),
   message: text("message").notNull(), 
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const emailLogs = pgTable("email_logs", {
   id: text("id").primaryKey(),
@@ -39,7 +39,7 @@ export const emailLogs = pgTable("email_logs", {
   message: text("message").notNull(), 
   status: text("status").notNull().default("SENT"), 
   sentAt: timestamp("sent_at").defaultNow().notNull(),
-});
+}).enableRLS();
 
 // --- AUTH TABLES ---
 export const user = pgTable("user", {
@@ -54,7 +54,7 @@ export const user = pgTable("user", {
   role: userRoleEnum("role").default("ADMIN").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const session = pgTable("session", {
   id: text("id").primaryKey(),
@@ -65,7 +65,7 @@ export const session = pgTable("session", {
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
-});
+}).enableRLS();
 
 export const account = pgTable("account", {
   id: text("id").primaryKey(),
@@ -81,7 +81,7 @@ export const account = pgTable("account", {
   password: text("password"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const verification = pgTable("verification", {
   id: text("id").primaryKey(),
@@ -90,7 +90,7 @@ export const verification = pgTable("verification", {
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const adminInvitation = pgTable("admin_invitation", {
   id: text("id").primaryKey(),
@@ -103,7 +103,7 @@ export const adminInvitation = pgTable("admin_invitation", {
   lastName: text("last_name").notNull(),
   expiresAt: timestamp("expires_at").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}).enableRLS();
 
 
 // --- JOB MANAGEMENT TABLES ---
@@ -122,7 +122,7 @@ export const jobPosting = pgTable("job_posting", {
   createdBy: text("created_by").references(() => user.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 // QUALIFICATIONS: Weighted role traits/criteria for SAW scoring
 export const jobQualification = pgTable("job_qualification", {
@@ -134,7 +134,7 @@ export const jobQualification = pgTable("job_qualification", {
   order: real("order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 // BARS SCORING BANDS: Customizable rubric bands for AI qualification scoring
 export const jobScoringBand = pgTable("job_scoring_band", {
@@ -147,7 +147,7 @@ export const jobScoringBand = pgTable("job_scoring_band", {
   order: real("order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const hiringBatch = pgTable("hiring_batch", {
   id: text("id").primaryKey(),
@@ -163,7 +163,7 @@ export const hiringBatch = pgTable("hiring_batch", {
   name: text("name").notNull(), 
   closedAt: timestamp("closed_at").notNull(), // When the batch was created (job closed date)
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}).enableRLS();
 
 // REQUIREMENTS: Job posting document requirements (MCDA/SAW criteria)
 export const jobRequirement = pgTable("job_requirement", {
@@ -179,7 +179,7 @@ export const jobRequirement = pgTable("job_requirement", {
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 // NORMALIZED APPLICATION FORM BUILDER TABLES
 export const applicationFormGroup = pgTable("application_form_group", {
@@ -191,7 +191,7 @@ export const applicationFormGroup = pgTable("application_form_group", {
   order: real("order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const applicationFormItem = pgTable("application_form_item", {
   id: text("id").primaryKey(),
@@ -211,7 +211,7 @@ export const applicationFormItem = pgTable("application_form_item", {
   order: real("order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 // --- APPLICATION TABLES ---
 export const jobApplication = pgTable("job_application", {
@@ -231,7 +231,7 @@ export const jobApplication = pgTable("job_application", {
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const applicationFormResponse = pgTable("application_form_response", {
   id: text("id").primaryKey(),
@@ -244,7 +244,7 @@ export const applicationFormResponse = pgTable("application_form_response", {
   value: jsonb("value").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const applicationAttachment = pgTable("application_attachment", {
   id: text("id").primaryKey(),
@@ -254,7 +254,7 @@ export const applicationAttachment = pgTable("application_attachment", {
   fileName: text("file_name"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const aiAnalysis = pgTable("ai_analysis", {
   id: text("id").primaryKey(),
@@ -264,7 +264,7 @@ export const aiAnalysis = pgTable("ai_analysis", {
   score: real("score").notNull(), 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 export const applicationQualificationScore = pgTable("application_qualification_score", {
   id: text("id").primaryKey(),
@@ -280,7 +280,7 @@ export const applicationQualificationScore = pgTable("application_qualification_
   evidence: text("evidence"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 // PINNED JOBS: User-specific pinned jobs for quick dashboard access
 export const pinnedJob = pgTable("pinned_job", {
@@ -288,7 +288,7 @@ export const pinnedJob = pgTable("pinned_job", {
   userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
   jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
   pinnedAt: timestamp("pinned_at").defaultNow().notNull(),
-});
+}).enableRLS();
 
 // INTERVIEWS: Scheduled interviews for applicants
 export const interviews = pgTable("interviews", {
@@ -300,7 +300,7 @@ export const interviews = pgTable("interviews", {
   allDay: boolean("all_day").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
-});
+}).enableRLS();
 
 // --- RELATIONS ---
 
