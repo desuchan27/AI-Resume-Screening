@@ -4,6 +4,7 @@ import { resetPassword } from "@/server/actions/password-reset";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 export default function ResetPasswordWithToken({
   params,
@@ -60,8 +61,8 @@ export default function ResetPasswordWithToken({
       return;
     }
 
-    if (formData.password.length < 8) {
-      setError("Password must be at least 8 characters long!");
+    if (formData.password.length < MIN_PASSWORD_LENGTH) {
+      setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long!`);
       setLoading(false);
       return;
     }
@@ -133,7 +134,7 @@ export default function ResetPasswordWithToken({
               </div>
 
               <p className="text-xs text-slate-500">
-                Password must be at least 8 characters long
+                Password must be at least {MIN_PASSWORD_LENGTH} characters long
               </p>
 
               {error && <p className="text-sm text-red-800">{error}</p>}

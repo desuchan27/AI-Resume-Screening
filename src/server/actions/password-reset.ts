@@ -6,6 +6,7 @@ import { db } from "@/db/drizzle";
 import { user, emailLogs } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getResendClient } from "@/server/services/resend";
+import { PASSWORD_RESET_LINK_MINUTES } from "@/lib/password-policy";
 
 interface PasswordResetResponse {
   success: boolean;
@@ -39,7 +40,7 @@ export async function sendPasswordResetEmail(
       userData[0].firstName,
       userData[0].lastName,
       resetLink,
-      "5 minutes"
+      `${PASSWORD_RESET_LINK_MINUTES} minutes`
     );
 
     const { error } = await resend.emails.send({

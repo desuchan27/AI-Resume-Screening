@@ -5,6 +5,7 @@ import { Input } from "./input";
 import { Button } from "../buttons/button";
 import { updateMyAccount, changeMyPassword } from "@/server/my-account";
 import { useRouter } from "next/navigation";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 type MyAccountFormProps = {
   user: {
@@ -93,8 +94,8 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
       return;
     }
 
-    if (passwordData.newPassword.length < 8) {
-      setPasswordError("Password must be at least 8 characters");
+    if (passwordData.newPassword.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
       return;
     }
 
