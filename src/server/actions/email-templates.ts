@@ -6,10 +6,8 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/server/auth/guards";
 
-// Type definition for the status enum values
 type ApplicationStatus = typeof applicationStatusEnum.enumValues[number];
 
-// Default templates to initialize if none exist
 const DEFAULT_TEMPLATES: Record<string, { subject: string; message: string }> = {
   QUALIFIED: {
     subject: "Update on your Job Application for {jobTitle} - Qualified",
@@ -94,8 +92,7 @@ export async function getEmailTemplate(status: ApplicationStatus) {
       return { success: true, template };
     }
 
-    // If no template exists yet, return the default one (but don't save it effectively until they edit it, 
-    // OR arguably we should seed the DB. Let's return default structure).
+    // Statuses without a saved template show the default; nothing is stored until an admin edits it.
     const defaultTmpl = DEFAULT_TEMPLATES[status];
     if (defaultTmpl) {
        return { 
@@ -122,14 +119,12 @@ export async function getAllEmailTemplates() {
     try {
         const templates = await db.query.emailTemplate.findMany();
         
-        // Merge with defaults for any missing statuses
         const allStatuses = applicationStatusEnum.enumValues;
         
         const result = allStatuses.map(status => {
             const existing = templates.find(t => t.status === status);
             if (existing) return existing;
             
-            // Return default structure if not in DB
             const def = DEFAULT_TEMPLATES[status];
             return {
                 id: `default-${status}`,

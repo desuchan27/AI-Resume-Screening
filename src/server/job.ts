@@ -202,12 +202,9 @@ export const createJob = async (
     const normalizedPassingScore = clampPassingScore(passingScore);
     const normalizedFormSchema = normalizeApplicationFormSchemaForStorage(applicationFormSchema);
 
-    // Use transaction to ensure all-or-nothing operation
     const result = await db.transaction(async (tx) => {
-      // 1. Generate unique slug from title
       const baseSlug = generateSlug(title);
       
-      // Check for existing slugs with similar pattern
       const existingJobs = await tx
         .select({ slug: jobPosting.slug })
         .from(jobPosting)
@@ -216,7 +213,6 @@ export const createJob = async (
       const existingSlugs = existingJobs.map(job => job.slug);
       const uniqueSlug = generateUniqueSlug(baseSlug, existingSlugs);
 
-      // 2. Create job posting
       const jobId = crypto.randomUUID();
       const [newJob] = await tx
         .insert(jobPosting)
@@ -232,7 +228,6 @@ export const createJob = async (
         })
         .returning();
 
-      // Insert BARS scoring bands (custom or default)
       const bands = scoringBands && scoringBands.length > 0 ? scoringBands : DEFAULT_BARS_SCORING_BANDS;
       await tx.insert(jobScoringBand).values(
         bands.map((band, index) => ({
@@ -246,7 +241,6 @@ export const createJob = async (
         })),
       );
 
-      // 2. Insert weighted qualifications
       if (qualifications.length > 0) {
         let qOrder = 0;
         await tx.insert(jobQualification).values(
@@ -261,7 +255,6 @@ export const createJob = async (
         );
       }
 
-      // 3. Insert posting requirements
       if (postingRequirements.length > 0) {
         let order = 0;
         for (const req of postingRequirements) {
@@ -283,7 +276,6 @@ export const createJob = async (
         }
       }
 
-      // 4. Insert normalized application form schema
       if (normalizedFormSchema.length > 0) {
         await tx.insert(applicationFormGroup).values(
           normalizedFormSchema.map((group, groupIndex) => ({
@@ -321,8 +313,7 @@ export const createJob = async (
         }
       }
 
-      // Note: Batches are created when the job is CLOSED, not when ACTIVE
-      // Applications submitted while job is ACTIVE have null batchId
+      // Applications to an ACTIVE job have no batch; the batch is created when the job is CLOSED.
 
       return newJob;
     });
@@ -362,9 +353,7 @@ export const updateJob = async (
         ? undefined
         : normalizeApplicationFormSchemaForStorage(data.applicationFormSchema);
 
-    // Use transaction to ensure all-or-nothing operation
     const updatedJob = await db.transaction(async (tx) => {
-      // 0. Get current job to check status change
       const [currentJob] = await tx
         .select()
         .from(jobPosting)
@@ -375,7 +364,6 @@ export const updateJob = async (
         throw new Error("Job posting not found");
       }
 
-      // 1. Update job posting
       const [job] = await tx
         .update(jobPosting)
         .set({
@@ -391,7 +379,6 @@ export const updateJob = async (
         .where(eq(jobPosting.id, jobId))
         .returning();
 
-      // Update scoring bands if provided
       if (data.scoringBands) {
         await tx.delete(jobScoringBand).where(eq(jobScoringBand.jobPostingId, jobId));
         const bands = data.scoringBands.length > 0 ? data.scoringBands : DEFAULT_BARS_SCORING_BANDS;
@@ -408,13 +395,12 @@ export const updateJob = async (
         );
       }
 
-      // Handle Batch Logic on Status Change
       if (data.status && data.status !== currentJob.status) {
-        // Closing: Create batch, assign all unbatched applications, mark PENDING as FAILED
+        // Closing archives the open applications into a new batch and marks the PENDING ones UNQUALIFIED.
         if (data.status === "CLOSED") {
           const closedAt = new Date();
           
-          // Auto-update deadline to today if deadline is in the future
+          // A job closed before its deadline gets today as its deadline.
           const currentDeadline = data.deadline || currentJob.deadline;
           if (currentDeadline && new Date(currentDeadline) > closedAt) {
             await tx
@@ -423,7 +409,6 @@ export const updateJob = async (
               .where(eq(jobPosting.id, jobId));
           }
 
-          // 1. Create a new batch for this closing
           const newBatchId = crypto.randomUUID();
           await tx.insert(hiringBatch).values({
             id: newBatchId,
@@ -435,7 +420,6 @@ export const updateJob = async (
             closedAt: closedAt,
           });
 
-          // 2. Assign all applications with null batchId to this new batch
           await tx
             .update(jobApplication)
             .set({ batchId: newBatchId })
@@ -446,7 +430,6 @@ export const updateJob = async (
               )
             );
 
-          // 3. Mark all PENDING applications as UNQUALIFIED
           await tx
             .update(jobApplication)
             .set({ status: "UNQUALIFIED" })
@@ -457,11 +440,8 @@ export const updateJob = async (
               )
             );
         }
-        // Archiving: No special batch handling needed (batches are created on CLOSED)
-        // Activating: No batch creation needed - applications start unbatched
       }
 
-      // 2. Update qualifications
       if (data.qualifications) {
         await tx.delete(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
         if (data.qualifications.length > 0) {
@@ -479,7 +459,6 @@ export const updateJob = async (
         }
       }
 
-      // 3. Update posting requirements
       if (data.postingRequirements) {
         const existingRequirementRows = await tx
           .select({ id: jobRequirement.id })
@@ -520,7 +499,6 @@ export const updateJob = async (
         }
       }
 
-      // 4. Update normalized application form schema tables
       if (normalizedFormSchema !== undefined) {
         await tx
           .delete(applicationFormGroup)
@@ -584,7 +562,6 @@ export const getJobs = async () => {
   await requireRole("ADMIN");
 
   try {
-    // Get all job postings with creator information and application counts
     const jobs = await db.query.jobPosting.findMany({
       columns: {
         id: true,
@@ -636,7 +613,6 @@ export const getJobs = async () => {
       createdBy: job.createdBy,
       createdAt: job.createdAt,
       updatedAt: job.updatedAt,
-      // Only count current applicants (batchId is null)
       applicationCount: job.applications.filter(app => app.batchId === null).length,
       updatedBy: job.creator
         ? `${job.creator.firstName} ${job.creator.lastName}`
@@ -663,7 +639,6 @@ export const getJobBySlug = async (slug: string) => {
   await requireRole("ADMIN");
 
   try {
-    // Get job posting by slug
     const [job] = await db
       .select()
       .from(jobPosting)
@@ -674,14 +649,12 @@ export const getJobBySlug = async (slug: string) => {
       return { success: false, message: "Job not found" };
     }
 
-    // Get qualifications
     const qualifications = await db
       .select()
       .from(jobQualification)
       .where(eq(jobQualification.jobPostingId, job.id))
       .orderBy(jobQualification.order);
 
-    // Get posting requirements
     const requirements = await db
       .select()
       .from(jobRequirement)
@@ -746,7 +719,6 @@ export const getJobBySlug = async (slug: string) => {
       normalizedSchemaFromTables,
     );
 
-    // Get scoring bands (fall back to defaults if none stored yet)
     const storedBands = await db
       .select()
       .from(jobScoringBand)
@@ -807,7 +779,6 @@ export const deleteJob = async (jobId: string) => {
   await requireRole("ADMIN");
 
   try {
-    // Use transaction to ensure all-or-nothing operation
     await db.transaction(async (tx) => {
       // jobRequirement cascade handles files; jobPosting cascade handles requirements
       await tx.delete(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
@@ -825,8 +796,6 @@ export const deleteJob = async (jobId: string) => {
   }
 };
 
-// ========== PIN/UNPIN JOBS ==========
-
 import { pinnedJob } from "@/db/schema";
 
 export async function pinJob(jobId: string): Promise<{
@@ -836,7 +805,6 @@ export async function pinJob(jobId: string): Promise<{
   const session = await requireRole("ADMIN");
 
   try {
-    // Check if already pinned
     const existing = await db.query.pinnedJob.findFirst({
       where: and(
         eq(pinnedJob.userId, session.user.id),

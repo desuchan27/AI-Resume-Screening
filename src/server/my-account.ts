@@ -6,7 +6,6 @@ import { auth } from "@/lib/auth";
 import { eq } from "drizzle-orm";
 import { requireSession } from "@/server/auth/guards";
 
-// Get current user's account info
 export const getCurrentUser = async () => {
   const session = await requireSession();
 
@@ -36,7 +35,6 @@ export const getCurrentUser = async () => {
   }
 };
 
-// Update current user's account info
 export const updateMyAccount = async (data: {
   firstName: string;
   middleInitial?: string;
@@ -68,7 +66,6 @@ export const updateMyAccount = async (data: {
   }
 };
 
-// Change current user's password
 export const changeMyPassword = async (
   currentPassword: string,
   newPassword: string
@@ -76,7 +73,6 @@ export const changeMyPassword = async (
   await requireSession();
 
   try {
-    // Use better-auth's changePassword API
     await auth.api.changePassword({
       body: {
         currentPassword,

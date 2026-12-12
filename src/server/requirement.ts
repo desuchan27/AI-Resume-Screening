@@ -5,9 +5,6 @@ import { jobRequirement } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { requireRole } from "@/server/auth/guards";
 
-/**
- * Get all job requirements
- */
 export const getAllRequirements = async () => {
   await requireRole("ADMIN");
 
@@ -30,9 +27,6 @@ export const getAllRequirements = async () => {
   }
 };
 
-/**
- * Create a new requirement
- */
 export const createRequirement = async (
   jobPostingId: string,
   name: string,
@@ -47,7 +41,6 @@ export const createRequirement = async (
       throw new Error("Requirement name is required");
     }
 
-    // Get all global requirement templates, ordered by order field
     const requirements = await db
       .select()
       .from(jobRequirement)
@@ -83,9 +76,6 @@ export const createRequirement = async (
   }
 };
 
-/**
- * Update an existing requirement
- */
 export const updateRequirement = async (
   id: string,
   name: string,
@@ -128,9 +118,6 @@ export const updateRequirement = async (
   }
 };
 
-/**
- * Delete a requirement
- */
 export const deleteRequirement = async (id: string) => {
   await requireRole("ADMIN");
 
@@ -150,16 +137,12 @@ export const deleteRequirement = async (id: string) => {
   }
 };
 
-/**
- * Update the order of requirements after drag and drop
- */
 export const updateRequirementsOrder = async (
   requirementIds: string[]
 ) => {
   await requireRole("ADMIN");
 
   try {
-    // Update each requirement's order based on its position in the array
     await Promise.all(
       requirementIds.map((id, index) =>
         db
