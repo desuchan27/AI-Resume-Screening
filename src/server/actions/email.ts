@@ -5,11 +5,12 @@ import { getResendClient } from "@/server/services/resend";
 import { db } from "@/db/drizzle";
 import { emailLogs } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
+import { requireRole } from "@/server/auth/guards";
 
 interface SendEmailResponse {
   success: boolean;
   error?: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Resend's response data; typed when email moves to a service in SEC-04
   data?: any;
 }
 
@@ -18,18 +19,16 @@ export async function sendApplicantEmail(
   subject: string,
   message: string
 ): Promise<SendEmailResponse> {
+  await requireRole("ADMIN");
+
   try {
     const resend = getResendClient();
     if (!resend) {
       return { success: false, error: "Missing Resend API Key" };
     }
 
-    // Dynamic import to avoid circular dependencies if any (keeping pattern consistent)
     const { getApplicantEmailHTML } = await import("@/lib/email-templates/applicant-layout");
 
-    // Construct the HTML email
-    // Note: We don't have a specific CTA for generic applicant emails yet, 
-    // but if we did (e.g. "View Application"), we could pass it here.
     const htmlContent = getApplicantEmailHTML(
       "", // Recipient name is embedded in the message usually, or we could extract it if we changed the potential caller signature
       subject,
@@ -48,7 +47,6 @@ export async function sendApplicantEmail(
       return { success: false, error: error.message };
     }
 
-    // Log the successful email
     try {
       await db.insert(emailLogs).values({
         id: crypto.randomUUID(),
@@ -59,7 +57,7 @@ export async function sendApplicantEmail(
       });
     } catch (logError) {
       console.error("Failed to log email to database:", logError);
-      // We don't fail the request if logging fails, but we log the error
+      // A logging failure doesn't fail the send.
     }
 
     return { success: true, data };
@@ -81,7 +79,6 @@ export async function sendAdminInvitationEmail(
       return { success: false, error: "Missing Resend API Key" };
     }
 
-    // Dynamic import to avoid circular dependencies
     const { getAdminInvitationEmailHTML } = await import("@/lib/email-templates/admin-invitation");
     
     const htmlContent = getAdminInvitationEmailHTML(
@@ -103,7 +100,6 @@ export async function sendAdminInvitationEmail(
       return { success: false, error: error.message };
     }
 
-    // Log the successful email
     try {
       await db.insert(emailLogs).values({
         id: crypto.randomUUID(),
@@ -124,6 +120,8 @@ export async function sendAdminInvitationEmail(
 }
 
 export async function getApplicantEmails(email: string) {
+    await requireRole("ADMIN");
+
     try {
         const logs = await db.select()
             .from(emailLogs)
@@ -164,7 +162,6 @@ export async function sendApplicationConfirmationEmail(
             return { success: false, error: error.message };
         }
 
-        // Log
         try {
             await db.insert(emailLogs).values({
                 id: crypto.randomUUID(),

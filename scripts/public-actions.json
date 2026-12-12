@@ -1,0 +1,17 @@
+{
+  "src/server/admin.ts": {
+    "signIn": "The login form; better-auth checks the credentials.",
+    "getInvitation": "The setup-password page; the invitation token is the credential, and it returns only the invitee's own details.",
+    "acceptInvitation": "The setup-password form; the invitation token is the credential.",
+    "createFirstSuperadminAction": "First-run setup; the service's advisory lock closes it once a superadmin exists."
+  },
+  "src/server/actions/password-reset.ts": {
+    "requestPasswordReset": "The forgot-password form; answers the same whether or not the email exists.",
+    "resetPassword": "The reset form; the reset token is the credential.",
+    "sendPasswordResetEmail": "Called by better-auth without a session. Moves out of this \"use server\" file in SEC-04."
+  },
+  "src/server/actions/email.ts": {
+    "sendAdminInvitationEmail": "Called by inviteAdmin. Still reachable as an open email sender until SEC-04 moves it out of this \"use server\" file.",
+    "sendApplicationConfirmationEmail": "Called by the public submit-application route without a session. Still reachable as an open email sender until SEC-04 moves it out."
+  }
+}

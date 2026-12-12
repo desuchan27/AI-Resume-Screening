@@ -14,13 +14,15 @@ import {
 } from "@/db/schema";
 import { eq, desc, and } from "drizzle-orm";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
+import { requireRole } from "@/server/auth/guards";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
+  await requireRole("ADMIN");
+
   try {
     const { isNull } = await import("drizzle-orm");
     
-    // Fetch CURRENT applications only (batchId is null = not archived)
-    // Explicitly select columns to avoid issues with schema mismatches
+    // A null batchId means the application is in the open hiring round, not an archived batch.
     const interviewsImport = await import("@/db/schema");
     const interviewsTable = interviewsImport.interviews;
 
@@ -49,16 +51,12 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
       )
       .orderBy(desc(jobApplication.createdAt));
 
-    // Dedup results (in case of multiple interviews, take the latest one or just one)
+    // The interview join can return several rows per application; keep one.
     const uniqueApps = new Map();
     results.forEach(row => {
         if (!uniqueApps.has(row.id)) {
             uniqueApps.set(row.id, row);
         } else {
-            // If already exists, maybe check if this row has a newer interview? 
-            // For now, first one (ordered by createdAt descending) is fine, but we joined interviews...
-            // the order is by app.createdAt. Interviews order is undefined.
-            // Let's assume one interview for now or just take the first found.
             const existing = uniqueApps.get(row.id);
             if (!existing.interviewDate && row.interviewDate) {
                 uniqueApps.set(row.id, row);
@@ -66,12 +64,10 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
         }
     });
 
-    // Transform applications to include ranking and formatted data
     const applicationsWithRanking = Array.from(uniqueApps.values())
       .map((row, index) => {
         const score = row.analysisScore ?? null;
         
-        // Determine grade label based on score
         let gradeLabel = "Not scored";
         if (score !== null) {
           if (score >= 90) gradeLabel = "Excellent";
@@ -95,7 +91,6 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
           interviewDate: row.interviewDate ? new Date(row.interviewDate) : undefined,
         };
       })
-      // Sort by score (highest first), then by submission date
       .sort((a, b) => {
         if (a.grade === null && b.grade === null) {
           return new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime();
@@ -104,7 +99,6 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
         if (b.grade === null) return -1;
         return b.grade - a.grade;
       })
-      // Re-assign ranks after sorting
       .map((app, index) => ({
         ...app,
         rank: index + 1,
@@ -128,10 +122,9 @@ export const updateApplicationStatus = async (
   status: "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW",
   revalidatePath?: string
 ) => {
-  "use server";
-  
+  await requireRole("ADMIN");
+
   try {
-    // Check current status before updating
     const [currentApp] = await db
       .select({ status: jobApplication.status })
       .from(jobApplication)
@@ -142,7 +135,7 @@ export const updateApplicationStatus = async (
       throw new Error("Application not found");
     }
 
-    // If changing FROM Interview TO something else, delete the interview record
+    // Leaving INTERVIEW cancels the scheduled interview.
     if (currentApp.status === "INTERVIEW" && status !== "INTERVIEW") {
       const interviewsImport = await import("@/db/schema");
       const interviewsTable = interviewsImport.interviews;
@@ -162,7 +155,6 @@ export const updateApplicationStatus = async (
       throw new Error("Application not found"); // Should not happen given check above
     }
 
-    // Revalidate the path if provided
     if (revalidatePath) {
       const { revalidatePath: revalidate } = await import("next/cache");
       revalidate(revalidatePath);
@@ -182,14 +174,13 @@ export const updateApplicationStatus = async (
 };
 
 export const getApplicationById = async (applicationId: string) => {
+  await requireRole("ADMIN");
+
   try {
-    // Import hiringBatch for joining
     const { hiringBatch } = await import("@/db/schema");
     
-    // Fetch single application with AI analysis and batch info
     const result = await db
       .select({
-        // Application fields
         id: jobApplication.id,
         jobPostingId: jobApplication.jobPostingId,
         batchId: jobApplication.batchId,
@@ -202,11 +193,9 @@ export const getApplicationById = async (applicationId: string) => {
         image: jobApplication.image,
         createdAt: jobApplication.createdAt,
         updatedAt: jobApplication.updatedAt,
-        // AI Analysis fields
         analysisScore: aiAnalysis.score,
         analysisText: aiAnalysis.analysis,
         analysisResultJson: aiAnalysis.resultJson,
-        // Batch fields for history navigation
         batchClosedAt: hiringBatch.closedAt,
         batchJobSlugSnapshot: hiringBatch.jobSlugSnapshot,
       })
@@ -226,7 +215,6 @@ export const getApplicationById = async (applicationId: string) => {
     const app = result[0];
     const score = app.analysisScore ?? null;
 
-    // Determine grade label based on score
     let gradeLabel = "Not scored";
     if (score !== null) {
       if (score >= 90) gradeLabel = "Excellent";
@@ -236,7 +224,6 @@ export const getApplicationById = async (applicationId: string) => {
       else gradeLabel = "Low Relevance";
     }
 
-    // Fetch all attachments for this application
     const attachments = await db
       .select({
         id: applicationAttachment.id,
@@ -341,10 +328,9 @@ export const getApplicationById = async (applicationId: string) => {
 
 
 export const reAnalyzeApplication = async (applicationId: string, revalidatePathUrl?: string) => {
-  "use server";
-  
+  await requireRole("ADMIN");
+
   try {
-    // 1. Fetch Application & Job Details
     const [app] = await db
       .select()
       .from(jobApplication)
@@ -371,7 +357,6 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
       throw new Error("Job posting not found");
     }
 
-    // 2. Fetch scoring inputs and submission requirements
     const jobQualificationsList = await db
       .select()
       .from(jobQualification)
@@ -383,7 +368,6 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
       .where(eq(jobRequirement.jobPostingId, jobId))
       .orderBy(jobRequirement.order);
 
-    // 3. Process requirements context
     const processedPreferences: { requirementName: string }[] = [];
     const expectedDocuments: string[] = [];
     const documentRequirements: { name: string; description?: string; isMandatory: boolean }[] = [];
@@ -404,7 +388,6 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
         });
     }
 
-    // 4. Fetch & Process Applicant Documents
     const attachments = await db
       .select({
          url: applicationAttachment.fileUrl,
@@ -430,7 +413,6 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
       return acc;
     }, {});
 
-    // Group attachments by requirement to handle multiple files per requirement
     const attachmentsByRequirement = new Map<string, typeof attachments>();
     
     for (const att of attachments) {
@@ -442,18 +424,14 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
     }
 
     for (const att of attachments) {
-         // Determine name: use fileName or Requirement Name
-         // For multiple files in same requirement, include original fileName as suffix
          let docLabel = att.fileName || "Document";
          if (att.reqId) {
              const jr = await db.query.jobRequirement.findFirst({ where: (r, { eq }) => eq(r.id, att.reqId!) });
              if (jr) {
                  const filesInSameReq = attachmentsByRequirement.get(att.reqId) || [];
                  if (filesInSameReq.length > 1 && att.fileName) {
-                     // Multiple files for same requirement - use requirement name + original filename
                      docLabel = `${jr.name} - ${att.fileName}`;
                  } else {
-                     // Single file - use requirement name only
                      docLabel = jr.name;
                  }
              }
@@ -477,7 +455,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
          }
     }
 
-    // 5. Run Analysis (SAW/WSM: AI provides rawScore per qualification, backend calculates weighted sum)
+    // Gemini only scores each qualification; the weighted SAW ranking is computed in code.
     const result = await analyzeApplication({
         jobDescription: job.description,
       qualifications: jobQualificationsList.map((q) => ({
@@ -510,8 +488,6 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
           .then((bands) => bands.map((b) => ({ minScore: b.minScore, maxScore: b.maxScore, label: b.label, description: b.description }))),
     });
 
-    // 6. Save Result (Update or Insert)
-    // Check if analysis exists
     const existingAnalysis = await db.query.aiAnalysis.findFirst({
         where: (a, { eq }) => eq(a.jobApplicationId, applicationId)
     });
@@ -538,7 +514,6 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
 
       await recomputeAndPersistSawScoresForJob(jobId);
 
-    // 7. Revalidate
     if (revalidatePathUrl) {
       const { revalidatePath } = await import("next/cache");
       revalidatePath(revalidatePathUrl);

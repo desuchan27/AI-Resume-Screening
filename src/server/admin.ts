@@ -1,5 +1,4 @@
 "use server";
-import { headers } from "next/headers";
 import crypto from "crypto";
 
 import { db } from "@/db/drizzle";
@@ -13,9 +12,8 @@ import {
 } from "@/server/services/admin-accounts";
 
 import { eq, and } from "drizzle-orm";
+import { requireRole } from "@/server/auth/guards";
 
-
-// Invite admin (SUPERADMIN only)
 export const inviteAdmin = async (
   email: string,
   firstName: string,
@@ -23,15 +21,9 @@ export const inviteAdmin = async (
   lastName: string,
   role: "ADMIN" | "SUPERADMIN"
 ) => {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    
-    // Only SUPERADMIN can invite
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized. Only SUPERADMIN can invite admins." };
-    }
+  const session = await requireRole("SUPERADMIN");
 
-    // Check if email already exists in user table
+  try {
     const existingUser = await db
       .select()
       .from(user)
@@ -42,7 +34,6 @@ export const inviteAdmin = async (
       return { success: false, message: "Email already exists" };
     }
 
-    // Check if there's already a pending invitation for this email
     const existingInvitation = await db
       .select()
       .from(adminInvitation)
@@ -53,14 +44,11 @@ export const inviteAdmin = async (
       return { success: false, message: "An invitation has already been sent to this email" };
     }
 
-    // Generate secure token
     const token = crypto.randomBytes(32).toString("hex");
     
-    // Set expiration to 24 hours from now
     const expiresAt = new Date();
     expiresAt.setHours(expiresAt.getHours() + 24);
 
-    // Create invitation record
     await db.insert(adminInvitation).values({
       id: crypto.randomUUID(),
       email,
@@ -73,7 +61,6 @@ export const inviteAdmin = async (
       expiresAt,
     });
 
-    // Send invitation email
     const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL || 'https://ai-resume-screening-amber.vercel.app'}/setup-password/${token}`;
     const emailResult = await sendAdminInvitationEmail(
       email,
@@ -83,7 +70,7 @@ export const inviteAdmin = async (
     );
 
     if (!emailResult.success) {
-      // If email fails, delete the invitation
+      // Nobody received the link, so the invitation could never be used.
       await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
       return { success: false, message: "Failed to send invitation email" };
     }
@@ -95,7 +82,6 @@ export const inviteAdmin = async (
   }
 };
 
-// Get invitation by token
 export const getInvitation = async (token: string) => {
   try {
     const invitation = await db
@@ -110,16 +96,21 @@ export const getInvitation = async (token: string) => {
 
     const inv = invitation[0];
 
-    // Check if expired
     if (new Date() > inv.expiresAt) {
-      // Clean up expired invitation
       await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
       return { success: false, message: "This invitation has expired" };
     }
 
     return {
       success: true,
-      invitation: inv,
+      invitation: {
+        email: inv.email,
+        firstName: inv.firstName,
+        middleInitial: inv.middleInitial,
+        lastName: inv.lastName,
+        role: inv.role,
+        expiresAt: inv.expiresAt,
+      },
     };
   } catch (error) {
     console.error("Error getting invitation:", error);
@@ -140,16 +131,10 @@ export const acceptInvitation = async (token: string, password: string) => {
   }
 };
 
-// Get all pending invitations (SUPERADMIN only)
 export const getPendingInvitations = async () => {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    
-    // Only SUPERADMIN can view pending invitations
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
+  await requireRole("SUPERADMIN");
 
+  try {
     const invitations = await db
       .select({
         id: adminInvitation.id,
@@ -164,13 +149,11 @@ export const getPendingInvitations = async () => {
       .from(adminInvitation)
       .orderBy(adminInvitation.createdAt);
 
-    // Filter out expired invitations and clean them up
     const now = new Date();
     const validInvitations = [];
     
     for (const inv of invitations) {
       if (now > inv.expiresAt) {
-        // Delete expired invitation
         await db.delete(adminInvitation).where(eq(adminInvitation.id, inv.id));
       } else {
         validInvitations.push(inv);
@@ -184,17 +167,10 @@ export const getPendingInvitations = async () => {
   }
 };
 
-// Cancel/delete an invitation (SUPERADMIN only)
 export const cancelInvitation = async (invitationId: string) => {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    
-    // Only SUPERADMIN can cancel invitations
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
+  await requireRole("SUPERADMIN");
 
-    // Delete the invitation
+  try {
     await db.delete(adminInvitation).where(eq(adminInvitation.id, invitationId));
 
     return { success: true, message: "Invitation cancelled successfully" };
@@ -250,15 +226,10 @@ export const signIn = async (email: string, password: string) => {
   }
 };
 
-// Get all admins (SUPERADMIN only)
 export const getAllAdmins = async () => {
+  await requireRole("SUPERADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
-
     const admins = await db
       .select({
         id: user.id,
@@ -279,7 +250,6 @@ export const getAllAdmins = async () => {
   }
 };
 
-// Update admin (SUPERADMIN only)
 export const updateAdmin = async (
   id: string,
   data: {
@@ -291,14 +261,10 @@ export const updateAdmin = async (
     password?: string;
   }
 ) => {
+  await requireRole("SUPERADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
-
-    // Check if trying to demote the last SUPERADMIN
+    // Keep at least one SUPERADMIN, or nobody could manage admins.
     if (data.role === "ADMIN") {
       const currentUser = await db
         .select()
@@ -337,7 +303,6 @@ export const updateAdmin = async (
       })
       .where(eq(user.id, id));
 
-    // Update password if provided
     if (data.password) {
       const crypto_module = await import("crypto");
       const salt = crypto_module.randomBytes(16).toString("hex");
@@ -359,21 +324,15 @@ export const updateAdmin = async (
   }
 };
 
-// Delete admin (SUPERADMIN only)
 export const deleteAdmin = async (id: string) => {
+  const session = await requireRole("SUPERADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
-
-    // Prevent deleting yourself
     if (session.user.id === id) {
       return { success: false, message: "Cannot delete your own account" };
     }
 
-    // Check if trying to delete the last SUPERADMIN
+    // Keep at least one SUPERADMIN, or nobody could manage admins.
     const targetUser = await db
       .select()
       .from(user)

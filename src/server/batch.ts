@@ -4,6 +4,7 @@ import { db } from "@/db/drizzle";
 import { hiringBatch, jobApplication } from "@/db/schema";
 import { eq, desc, sql, and, min, like } from "drizzle-orm";
 import { parseClosedAtFromUrl, parseBatchUrl } from "@/lib/batch-utils";
+import { requireRole } from "@/server/auth/guards";
 
 export type BatchWithCount = {
   id: string;
@@ -22,10 +23,9 @@ export type BatchWithCount = {
   unqualifiedCount: number;
 };
 
-/**
- * Get all batches, sorted by date (newest first)
- */
 export async function getAllBatches(): Promise<{ success: boolean; batches?: BatchWithCount[]; message?: string }> {
+  await requireRole("ADMIN");
+
   try {
     const batches = await db
       .select({
@@ -59,11 +59,9 @@ export async function getAllBatches(): Promise<{ success: boolean; batches?: Bat
   }
 }
 
-/**
- * Get a single batch by ID
- */
 export async function getBatchById(id: string) {
-    // ... existing implementation ...
+     await requireRole("ADMIN");
+
      try {
     const [batch] = await db
       .select()
@@ -74,7 +72,6 @@ export async function getBatchById(id: string) {
     if (!batch) {
         return { success: false, message: "Batch not found" };
     }
-     // Get applications for this batch
     const applications = await db.query.jobApplication.findMany({
       where: eq(jobApplication.batchId, batch.id),
       with: {
@@ -89,15 +86,13 @@ export async function getBatchById(id: string) {
      }
 }
 
-/**
- * Get a single batch by Composite URL (Date + Suffix)
- */
 export async function getBatchByUrl(slug: string, urlParam: string) {
+  await requireRole("ADMIN");
+
   try {
     const { dateStr, suffix } = parseBatchUrl(urlParam);
     const { start, end } = parseClosedAtFromUrl(dateStr);
     
-    // Find batch with matching slug and closedAt date, AND id ending with suffix
     const batches = await db
       .select()
       .from(hiringBatch)
@@ -109,8 +104,7 @@ export async function getBatchByUrl(slug: string, urlParam: string) {
         )
       );
       
-    // There might be collision on suffix (1/16^3 chance), strictly we should rely on suffix being unique enough contextually
-    // With Date + Suffix, collision is near impossible.
+    // The id suffix alone could collide; together with the closing date it practically can't.
     
     const batch = batches[0];
 
@@ -118,7 +112,6 @@ export async function getBatchByUrl(slug: string, urlParam: string) {
       return { success: false, message: "Batch not found" };
     }
 
-    // Get applications for this batch
     const applications = await db.query.jobApplication.findMany({
       where: eq(jobApplication.batchId, batch.id),
       with: {
@@ -138,10 +131,9 @@ export async function getBatchByUrl(slug: string, urlParam: string) {
   }
 }
 
-/**
- * Get all batches for a specific job slug
- */
 export async function getBatchesBySlug(slug: string): Promise<{ success: boolean; batches?: BatchWithCount[]; message?: string }> {
+  await requireRole("ADMIN");
+
   try {
     const batches = await db
       .select({

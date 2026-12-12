@@ -4,11 +4,10 @@ import { db } from "@/db/drizzle";
 import { emailTemplate, applicationStatusEnum } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { requireRole } from "@/server/auth/guards";
 
-// Type definition for the status enum values
 type ApplicationStatus = typeof applicationStatusEnum.enumValues[number];
 
-// Default templates to initialize if none exist
 const DEFAULT_TEMPLATES: Record<string, { subject: string; message: string }> = {
   QUALIFIED: {
     subject: "Update on your Job Application for {jobTitle} - Qualified",
@@ -82,6 +81,8 @@ The Recruitment Team`,
 };
 
 export async function getEmailTemplate(status: ApplicationStatus) {
+  await requireRole("ADMIN");
+
   try {
     const template = await db.query.emailTemplate.findFirst({
       where: eq(emailTemplate.status, status),
@@ -91,8 +92,7 @@ export async function getEmailTemplate(status: ApplicationStatus) {
       return { success: true, template };
     }
 
-    // If no template exists yet, return the default one (but don't save it effectively until they edit it, 
-    // OR arguably we should seed the DB. Let's return default structure).
+    // Statuses without a saved template show the default; nothing is stored until an admin edits it.
     const defaultTmpl = DEFAULT_TEMPLATES[status];
     if (defaultTmpl) {
        return { 
@@ -114,17 +114,17 @@ export async function getEmailTemplate(status: ApplicationStatus) {
 }
 
 export async function getAllEmailTemplates() {
+    await requireRole("ADMIN");
+
     try {
         const templates = await db.query.emailTemplate.findMany();
         
-        // Merge with defaults for any missing statuses
         const allStatuses = applicationStatusEnum.enumValues;
         
         const result = allStatuses.map(status => {
             const existing = templates.find(t => t.status === status);
             if (existing) return existing;
             
-            // Return default structure if not in DB
             const def = DEFAULT_TEMPLATES[status];
             return {
                 id: `default-${status}`,
@@ -143,6 +143,8 @@ export async function getAllEmailTemplates() {
 }
 
 export async function updateEmailTemplate(status: ApplicationStatus, subject: string, message: string) {
+  await requireRole("ADMIN");
+
   try {
     const existing = await db.query.emailTemplate.findFirst({
       where: eq(emailTemplate.status, status),

@@ -8,26 +8,17 @@ import {
 } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
+import { requireRole } from "@/server/auth/guards";
 
-// Get all unique applicants (grouped by email)
 export const getAllUniqueApplicants = async () => {
+  await requireRole("ADMIN");
+
   try {
-    // We want to fetch the latest application for each unique email
-    // Postgres DISTINCT ON is perfect for this:
-    // SELECT DISTINCT ON (email) * FROM job_application ORDER BY email, created_at DESC
-    
-    // However, Drizzle's query builder support for DISTINCT ON with complex joins can be tricky.
-    // Let's use a simpler approach: Fetch all applications, order by date desc, then dedup in JS.
-    // Given the expected scale, this is fine. If it grows, we switch to raw SQL.
-    
-    // Actually, distinctOn is supported in Drizzle query builder now for Postgres
+    // Grouped in JS rather than with DISTINCT ON, so one query gives both the latest application and the per-applicant counts.
     const applicants = await db.query.jobApplication.findMany({
        orderBy: [desc(jobApplication.createdAt)],
-       // We can't easily join and distinct in one go with query builder to get "Latest" + "Aggregate stats".
-       // Let's stick to: Fetch all, Group in JS for now to get accurate counts (e.g. "Applied to X jobs")
     });
     
-    // Group by email
     const applicantMap = new Map<
       string,
       (typeof applicants)[number] & {
@@ -56,8 +47,9 @@ export const getAllUniqueApplicants = async () => {
   }
 };
 
-// Get details for a specific applicant by email
 export const getApplicantDetails = async (email: string) => {
+  await requireRole("ADMIN");
+
   try {
     const applications = await db
       .select({
@@ -69,7 +61,6 @@ export const getApplicantDetails = async (email: string) => {
         jobSlug: jobPosting.slug,
         grade: aiAnalysis.score,
         analysisText: aiAnalysis.analysis, // Get explicit analysis text
-        // Applicant details (from latest app)
         firstName: jobApplication.firstName,
         lastName: jobApplication.lastName,
         middleInitial: jobApplication.middleInitial,
@@ -87,7 +78,6 @@ export const getApplicantDetails = async (email: string) => {
       return { success: false, message: "Applicant not found" };
     }
 
-    // Transform applications to match RankingTable expectation
     const formattedApplications = applications.map((app, index) => {
         const score = app.grade ?? null;
         
@@ -102,15 +92,13 @@ export const getApplicantDetails = async (email: string) => {
 
         return {
             ...app,
-            // Re-map index to "rank" relative to this list (latest = 1?)
-            // Or just index + 1
             rank: index + 1,
             gradeLabel,
             remarks: app.analysisText || "No AI analysis available yet",
         };
     });
 
-    // The user profile info comes from the most recent application (first in list due to sort)
+    // Profile fields come from the most recent application.
     const profile = {
       firstName: applications[0].firstName,
       lastName: applications[0].lastName,

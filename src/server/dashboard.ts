@@ -3,8 +3,7 @@
 import { db } from "@/db/drizzle";
 import { jobPosting, jobApplication, pinnedJob, interviews } from "@/db/schema";
 import { eq, and, isNull, gte, desc } from "drizzle-orm";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
+import { requireRole } from "@/server/auth/guards";
 
 export type DashboardJob = {
   id: string;
@@ -21,12 +20,12 @@ export async function getActiveJobsForDashboard(): Promise<{
   jobs?: DashboardJob[];
   message?: string;
 }> {
+  await requireRole("ADMIN");
+
   try {
-    // Get start of today for "today's applicants" count
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Get all active job postings with their applications
     const jobs = await db.query.jobPosting.findMany({
       where: eq(jobPosting.status, "ACTIVE"),
       with: {
@@ -46,14 +45,12 @@ export async function getActiveJobsForDashboard(): Promise<{
       },
     });
 
-    // Transform and calculate counts
     const dashboardJobs: DashboardJob[] = jobs.map((job) => {
       const applications = job.applications || [];
       const todayApplicants = applications.filter(
         (app) => new Date(app.createdAt) >= today
       ).length;
 
-      // Find latest application date
       const latestApplicationDate =
         applications.length > 0
           ? applications.reduce((latest, app) => {
@@ -76,7 +73,6 @@ export async function getActiveJobsForDashboard(): Promise<{
       };
     });
 
-    // Sort by latest application date (most recent first), then by title
     dashboardJobs.sort((a, b) => {
       if (a.latestApplicationDate && b.latestApplicationDate) {
         return b.latestApplicationDate.getTime() - a.latestApplicationDate.getTime();
@@ -112,6 +108,8 @@ export async function getDraftJobsForDashboard(): Promise<{
   jobs?: DraftJob[];
   message?: string;
 }> {
+  await requireRole("ADMIN");
+
   try {
     const jobs = await db.query.jobPosting.findMany({
       where: eq(jobPosting.status, "DRAFT"),
@@ -146,7 +144,6 @@ export async function getDraftJobsForDashboard(): Promise<{
   }
 }
 
-// Interview Applicants for Dashboard
 export type InterviewApplicant = {
   id: string;
   firstName: string;
@@ -167,8 +164,9 @@ export async function getInterviewApplicants(): Promise<{
   applicants?: InterviewApplicant[];
   message?: string;
 }> {
+  await requireRole("ADMIN");
+
   try {
-    // Get applications with INTERVIEW status from active jobs (no batchId)
     const applications = await db.query.jobApplication.findMany({
       where: and(
         eq(jobApplication.status, "INTERVIEW"),
@@ -218,10 +216,7 @@ export async function getInterviewApplicants(): Promise<{
         };
       })
       .sort((a, b) => {
-        // Sort explicitly by date:
-        // 1. If both have dates, earlier date comes first (ascending).
-        // 2. If one has date and other doesn't, one with date comes first.
-        // 3. If neither has date, fallback to updatedAt (newest first).
+        // Scheduled interviews first, earliest first; unscheduled ones after, most recently updated first.
         
         if (a.interviewDate && b.interviewDate) {
           return a.interviewDate.getTime() - b.interviewDate.getTime();
@@ -246,7 +241,6 @@ export async function getInterviewApplicants(): Promise<{
   }
 }
 
-// Recent Applications for Timeline
 export type RecentApplication = {
   id: string;
   firstName: string;
@@ -263,8 +257,9 @@ export async function getRecentApplications(): Promise<{
   applications?: RecentApplication[];
   message?: string;
 }> {
+  await requireRole("ADMIN");
+
   try {
-    // Get recent applications from active jobs (no batchId)
     const applications = await db.query.jobApplication.findMany({
       where: isNull(jobApplication.batchId),
       with: {
@@ -314,8 +309,6 @@ export async function getRecentApplications(): Promise<{
   }
 }
 
-// ========== PINNED JOBS ==========
-
 export type PinnedJobItem = {
   id: string;
   jobId: string;
@@ -330,12 +323,9 @@ export async function getPinnedJobs(): Promise<{
   pinnedJobs?: PinnedJobItem[];
   message?: string;
 }> {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { success: false, message: "Unauthorized" };
-    }
+  const session = await requireRole("ADMIN");
 
+  try {
     const pinned = await db.query.pinnedJob.findMany({
       where: eq(pinnedJob.userId, session.user.id),
       with: {

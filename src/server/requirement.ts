@@ -1,26 +1,14 @@
 "use server";
 
-import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
 import { jobRequirement } from "@/db/schema";
-import { auth } from "@/lib/auth";
 import { eq } from "drizzle-orm";
+import { requireRole } from "@/server/auth/guards";
 
-/**
- * Get all job requirements
- */
 export const getAllRequirements = async () => {
+  await requireRole("ADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      throw new Error("Unauthorized: You must be logged in");
-    }
-
-    if (session.user.role !== "ADMIN" && session.user.role !== "SUPERADMIN") {
-      throw new Error("Unauthorized: Only admins can view requirements");
-    }
-
     const requirements = await db
       .select()
       .from(jobRequirement)
@@ -39,9 +27,6 @@ export const getAllRequirements = async () => {
   }
 };
 
-/**
- * Create a new requirement
- */
 export const createRequirement = async (
   jobPostingId: string,
   name: string,
@@ -49,22 +34,13 @@ export const createRequirement = async (
   acceptsMultiple: boolean = false,
   fileType: "image" | "pdf" = "pdf"
 ) => {
+  await requireRole("ADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      throw new Error("Unauthorized: You must be logged in");
-    }
-
-    if (session.user.role !== "ADMIN" && session.user.role !== "SUPERADMIN") {
-      throw new Error("Unauthorized: Only admins can create requirements");
-    }
-
     if (!name.trim()) {
       throw new Error("Requirement name is required");
     }
 
-    // Get all global requirement templates, ordered by order field
     const requirements = await db
       .select()
       .from(jobRequirement)
@@ -100,9 +76,6 @@ export const createRequirement = async (
   }
 };
 
-/**
- * Update an existing requirement
- */
 export const updateRequirement = async (
   id: string,
   name: string,
@@ -110,17 +83,9 @@ export const updateRequirement = async (
   acceptsMultiple: boolean,
   fileType?: "image" | "pdf"
 ) => {
+  await requireRole("ADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      throw new Error("Unauthorized: You must be logged in");
-    }
-
-    if (session.user.role !== "ADMIN" && session.user.role !== "SUPERADMIN") {
-      throw new Error("Unauthorized: Only admins can update requirements");
-    }
-
     if (!name.trim()) {
       throw new Error("Requirement name is required");
     }
@@ -153,21 +118,10 @@ export const updateRequirement = async (
   }
 };
 
-/**
- * Delete a requirement
- */
 export const deleteRequirement = async (id: string) => {
+  await requireRole("ADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      throw new Error("Unauthorized: You must be logged in");
-    }
-
-    if (session.user.role !== "ADMIN" && session.user.role !== "SUPERADMIN") {
-      throw new Error("Unauthorized: Only admins can delete requirements");
-    }
-
     await db.delete(jobRequirement).where(eq(jobRequirement.id, id));
 
     return { success: true, message: "Requirement deleted successfully" };
@@ -183,24 +137,12 @@ export const deleteRequirement = async (id: string) => {
   }
 };
 
-/**
- * Update the order of requirements after drag and drop
- */
 export const updateRequirementsOrder = async (
   requirementIds: string[]
 ) => {
+  await requireRole("ADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      throw new Error("Unauthorized: You must be logged in");
-    }
-
-    if (session.user.role !== "ADMIN" && session.user.role !== "SUPERADMIN") {
-      throw new Error("Unauthorized: Only admins can update requirements");
-    }
-
-    // Update each requirement's order based on its position in the array
     await Promise.all(
       requirementIds.map((id, index) =>
         db
