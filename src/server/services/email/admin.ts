@@ -1,0 +1,48 @@
+import "server-only";
+import { eq } from "drizzle-orm";
+import { db } from "@/db/drizzle";
+import { user } from "@/db/schema";
+import { getAccountSetupEmailHTML } from "@/lib/email-templates/account-setup";
+import { getPasswordResetEmailHTML } from "@/lib/email-templates/password-reset";
+import { PASSWORD_RESET_LINK_MINUTES } from "@/lib/password-policy";
+import { isEmailConfigured, sendEmail } from "@/server/services/email/client";
+
+type Recipient = { email: string; firstName: string; lastName: string };
+
+export async function sendAccountSetupEmail(to: Recipient, setupLink: string, expiresIn: string): Promise<boolean> {
+  // Locally, without email configured, the link is printed so the setup flow can still be tested.
+  if (!isEmailConfigured() && process.env.NODE_ENV !== "production") {
+    console.info(`[account setup] email is off; setup link for ${to.email}: ${setupLink}`);
+    return false;
+  }
+  const result = await sendEmail({
+    to: to.email,
+    subject: "Set up your AI Resume Screening account",
+    html: getAccountSetupEmailHTML(to.firstName, to.lastName, setupLink, expiresIn),
+    logMessage: `Account setup link sent to ${to.firstName} ${to.lastName}`,
+  });
+  return result.ok;
+}
+
+// Called by better-auth with the reset link it built; unknown emails get nothing, so the reply can't reveal accounts.
+export async function sendPasswordReset(email: string, resetLink: string): Promise<void> {
+  const [account] = await db
+    .select({ firstName: user.firstName, lastName: user.lastName })
+    .from(user)
+    .where(eq(user.email, email))
+    .limit(1);
+  if (!account) {
+    return;
+  }
+  await sendEmail({
+    to: email,
+    subject: "Password Reset Request",
+    html: getPasswordResetEmailHTML(
+      account.firstName,
+      account.lastName,
+      resetLink,
+      `${PASSWORD_RESET_LINK_MINUTES} minutes`,
+    ),
+    logMessage: `Password reset link sent to ${account.firstName} ${account.lastName}`,
+  });
+}

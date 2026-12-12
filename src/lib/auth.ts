@@ -20,8 +20,8 @@ export const auth = betterAuth({
     resetPasswordTokenExpiresIn: PASSWORD_RESET_LINK_MINUTES * 60,
     revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
-      const { sendPasswordResetEmail } = await import("@/server/actions/password-reset");
-      await sendPasswordResetEmail(user.email, url);
+      const { sendPasswordReset } = await import("@/server/services/email/admin");
+      await sendPasswordReset(user.email, url);
     },
   },
   user: {

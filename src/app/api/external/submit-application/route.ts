@@ -386,8 +386,8 @@ export async function POST(req: NextRequest) {
                   fieldLabels[normalizeFieldKey(item.fieldKey)] = item.label;
                 }
 
-                const { sendApplicationConfirmationEmail } = await import("@/server/actions/email");
-                await sendApplicationConfirmationEmail(resolvedStep2.email, job.title, {
+                const { sendApplicationConfirmation } = await import("@/server/services/email/applicant");
+                await sendApplicationConfirmation(resolvedStep2.email, job.title, {
                     documents: emailDocuments,
                     step2: resolvedStep2,
                     step3: resolvedStep3,

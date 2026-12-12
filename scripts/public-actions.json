@@ -7,10 +7,6 @@
   },
   "src/server/actions/password-reset.ts": {
     "requestPasswordReset": "The forgot-password form; answers the same whether or not the email exists.",
-    "resetPassword": "The reset form; the reset token is the credential.",
-    "sendPasswordResetEmail": "Called by better-auth without a session. Moves out of this \"use server\" file in SEC-04."
-  },
-  "src/server/actions/email.ts": {
-    "sendApplicationConfirmationEmail": "Called by the public submit-application route without a session. Still reachable as an open email sender until SEC-04 moves it out."
+    "resetPassword": "The reset form; the reset token is the credential."
   }
 }

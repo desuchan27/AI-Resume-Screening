@@ -2,37 +2,25 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/buttons/button";
-import { Input } from "@/components/forms/input";
 import {
   Mail,
-  Check,
   X,
-  AlertCircle,
-  Edit2,
-  ChevronRight,
   Loader2,
   AlertTriangle,
 } from "lucide-react";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
 import { APPLICATION_STATUS_CONFIG } from "@/lib/application-status-config";
-import { sendApplicantEmail } from "@/server/actions/email";
+import { sendApplicantMessage } from "@/server/actions/email";
 import Image from "next/image";
-
-// Valid status types from our system
-type ApplicationStatus =
-  | "PENDING"
-  | "QUALIFIED"
-  | "UNQUALIFIED"
-  | "WAITLISTED"
-  | "INTERVIEW";
+import type { ApplicationStatus } from "@/types/job";
 
 type Applicant = {
   id: string;
   name: string;
   email: string;
-  status: string; // Using string type to match what's passed from table, but functionally ApplicationStatus
-  image?: string | null; // Add optional image field for profile pictures, allowing null
+  status: ApplicationStatus;
+  image?: string | null;
 };
 
 interface TemplateState {
@@ -41,22 +29,21 @@ interface TemplateState {
 }
 
 interface BatchEmailModalProps {
-  isOpen: boolean;
   onClose: () => void;
   selectedApplicants: Applicant[];
   onSuccess?: () => void;
   jobTitle?: string;
 }
 
+// Mounted only while open. The selection is copied once: the table rebuilds its array on every render, and the
+// selection can't change while the modal covers it.
 export function BatchEmailModal({
-  isOpen,
   onClose,
-  selectedApplicants,
+  selectedApplicants: initialApplicants,
   onSuccess,
   jobTitle = "Job",
 }: BatchEmailModalProps) {
-  // State
-  const [activeStatus, setActiveStatus] = useState<string>("");
+  const [selectedApplicants] = useState(initialApplicants);
   const [templates, setTemplates] = useState<Record<string, TemplateState>>({});
   const [loading, setLoading] = useState(false);
   const [sendingProgress, setSendingProgress] = useState<{
@@ -67,10 +54,8 @@ export function BatchEmailModal({
   const [showCancelAlert, setShowCancelAlert] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
-  // Abort control
   const abortRef = useRef(false);
 
-  // Group applicants by status
   const groupedApplicants = selectedApplicants.reduce<
     Record<string, Applicant[]>
   >((acc: Record<string, Applicant[]>, app: Applicant) => {
@@ -79,43 +64,35 @@ export function BatchEmailModal({
     return acc;
   }, {});
 
-  const statuses = Object.keys(groupedApplicants);
+  const statuses = Object.keys(groupedApplicants) as ApplicationStatus[];
+  const [activeStatus, setActiveStatus] = useState<ApplicationStatus | "">(statuses[0] ?? "");
 
-  // Fetch templates on mount (or when selection changes)
   useEffect(() => {
-    if (isOpen && statuses.length > 0) {
-      setFetchingTemplates(true);
-      // Initialize active status if not set
-      if (!activeStatus || !statuses.includes(activeStatus)) {
-        setActiveStatus(statuses[0]);
-      }
+      const statusesToLoad = [...new Set(selectedApplicants.map((applicant) => applicant.status))];
+      if (statusesToLoad.length === 0) return;
 
       const fetchTemplates = async () => {
         const newTemplates: Record<string, TemplateState> = {};
 
-        // Dynamic import to avoid server-side issues if any, though likely fine as client comp
         const { getEmailTemplate } =
           await import("@/server/actions/email-templates");
 
         await Promise.all(
-          statuses.map(async (status) => {
+          statusesToLoad.map(async (status) => {
             try {
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-              const result = await getEmailTemplate(status as any);
+              const result = await getEmailTemplate(status);
               if (result.success && result.template) {
                 newTemplates[status] = {
                   subject: result.template.subject,
                   message: result.template.message,
                 };
               } else {
-                // Fallback default
                 newTemplates[status] = {
                   subject: "Update on your Job Application",
                   message: "Dear {name},\n\n",
                 };
               }
               
-              // NEW: Replace {jobTitle} immediately in the template draft
               newTemplates[status].subject = newTemplates[status].subject.replace(/{jobTitle}/g, jobTitle);
               newTemplates[status].message = newTemplates[status].message.replace(/{jobTitle}/g, jobTitle);
 
@@ -126,8 +103,7 @@ export function BatchEmailModal({
           }),
         );
 
-        // PRE-FILL SINGLE APPLICANT HANDLING
-        // If we have exactly 1 applicant TOTAL, we can pre-fill their name immediately
+        // With one recipient, {name} can be filled in already, so the draft shows the real text.
         if (selectedApplicants.length === 1) {
           const applicant = selectedApplicants[0];
           const status = applicant.status;
@@ -148,11 +124,7 @@ export function BatchEmailModal({
       };
 
       fetchTemplates();
-      setSendingProgress(null);
-      setShowCancelAlert(false);
-      abortRef.current = false;
-    }
-  }, [isOpen, selectedApplicants.length]); // specialized dep array to avoid infinite loops if objects change refs
+  }, [selectedApplicants, jobTitle]);
 
   const handleInputChange = (field: "subject" | "message", value: string) => {
     setTemplates((prev) => ({
@@ -184,58 +156,50 @@ export function BatchEmailModal({
   const confirmStopSending = () => {
     abortRef.current = true;
     setShowCancelAlert(false);
-    // We don't close immediately here, the loop will detect abort -> break -> cleanup -> close
-    // Or we can force state update if loop is stuck awaiting, but loop checks ref.
   };
 
   const handleSendBatch = async () => {
     setLoading(true);
     abortRef.current = false;
     let sentCount = 0;
+    let failedCount = 0;
     const total = selectedApplicants.length;
     setSendingProgress({ sent: 0, total });
 
     try {
       for (const applicant of selectedApplicants) {
-        if (abortRef.current) {
-          console.log("Batch sending aborted by user.");
-          break;
-        }
+        if (abortRef.current) break;
 
         const template = templates[applicant.status];
         if (!template) continue;
 
-        // {jobTitle} should be already replaced in the draft, but we run it again just in case
-        let subject = template.subject.replace(/{name}/g, applicant.name);
-        subject = subject.replace(/{jobTitle}/g, jobTitle);
+        const subject = template.subject.replace(/{name}/g, applicant.name).replace(/{jobTitle}/g, jobTitle);
+        const message = template.message.replace(/{name}/g, applicant.name).replace(/{jobTitle}/g, jobTitle);
 
-        let message = template.message.replace(/{name}/g, applicant.name);
-        message = message.replace(/{jobTitle}/g, jobTitle);
-
-        await sendApplicantEmail(applicant.email, subject, message);
+        const result = await sendApplicantMessage({ applicationId: applicant.id, subject, message });
+        if (!result.ok) failedCount++;
 
         sentCount++;
         setSendingProgress({ sent: sentCount, total });
       }
 
-      // Delay close slightly so user sees 100% or final state
-      if (!abortRef.current) {
-        setTimeout(() => {
-          onClose();
-          if (onSuccess) onSuccess();
-          setLoading(false);
-          setSendingProgress(null);
-        }, 1000);
-      } else {
-        // Aborted
+      if (failedCount > 0) {
+        alert(`${failedCount} of ${sentCount} emails couldn't be sent. The others were sent.`);
+      }
+
+      if (abortRef.current) {
         setLoading(false);
         setSendingProgress(null);
-        // Optional: Show "Sending Cancelled" feedback or just stay on modal?
-        // Usually if I cancel, I might want to see where I left off or just close.
-        // For now let's just stop the spinner.
-        // But if user confirmed "Stop Sending", they likely want to close or fix something.
-        // Let's keep modal open so they can decide what to do (e.g. close manually).
+        return;
       }
+
+      // A short pause so the progress bar visibly reaches the end before the modal closes.
+      setTimeout(() => {
+        onClose();
+        if (onSuccess) onSuccess();
+        setLoading(false);
+        setSendingProgress(null);
+      }, 1000);
     } catch (error) {
       console.error("Batch send error:", error);
       alert(
@@ -245,13 +209,10 @@ export function BatchEmailModal({
     }
   };
 
-  if (!isOpen) return null;
-
   return (
     <>
       <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
         <div className="bg-white rounded-xl shadow-2xl w-full max-w-5xl h-[80vh] flex flex-col overflow-hidden relative">
-          {/* Header */}
           <div className="flex items-start justify-between p-[1rem] border-b border-slate-200 bg-white z-10">
             <div>
               <h2 className="text-[1rem] font-bold text-slate-900 flex items-center">
@@ -273,10 +234,7 @@ export function BatchEmailModal({
               <X className="w-5 h-5" />
             </button>
           </div>
-
-          {/* Content Body */}
           <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
-            {/* Left: Editor (Flexible) */}
             <div className="flex-1 overflow-y-auto flex flex-col gap-6">
               {fetchingTemplates ? (
                 <div className="h-full flex flex-col items-center justify-center text-slate-400 gap-3">
@@ -327,15 +285,13 @@ export function BatchEmailModal({
                             Editing for:
                           </span>
                           <ApplicationStatusBadge
-                            status={activeStatus as any}
+                            status={activeStatus}
                           />
                           <span className="text-xs text-slate-400 ml-auto">
                             {groupedApplicants[activeStatus]?.length}{" "}
                             recipient(s)
                           </span>
                         </div>
-
-                        {/* Gmail-style recipient badges */}
                         <div className="flex flex-row overflow-x-auto gap-[0.5rem]">
                           {groupedApplicants[activeStatus]?.map(
                             (applicant: Applicant) => (
@@ -344,7 +300,6 @@ export function BatchEmailModal({
                                 className="flex items-center gap-2 border border-slate-200 hover:border-slate-200 rounded-full p-[0.5rem] text-xs transition-colors"
                                 title={`${applicant.name} (${applicant.email})`}
                               >
-                                {/* Avatar */}
                                 {applicant.image ? (
                                   <Image
                                     src={applicant.image as string}
@@ -358,8 +313,6 @@ export function BatchEmailModal({
                                     {applicant.name.charAt(0).toUpperCase()} 
                                   </div>
                                 )}
-
-                                {/* Name */}
                                 <div className="flex flex-col min-w-0">
                                   <span className="text-slate-700 font-semibold truncate">
                                     {`${applicant.name} (${applicant.email})`}
@@ -415,8 +368,6 @@ export function BatchEmailModal({
                 </>
               )}
             </div>
-
-            {/* Right: Sidebar (Select groups) */}
             <div className="w-full lg:w-80 bg-white border-l border-slate-200 flex flex-col">
               <div className="p-4 border-b border-slate-200">
                 <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
@@ -427,7 +378,6 @@ export function BatchEmailModal({
                 {statuses.map((status) => {
                   const count = groupedApplicants[status].length;
                   const isActive = activeStatus === status;
-                  // Use shared config for status color
                   const statusKey =
                     status.toUpperCase() as keyof typeof APPLICATION_STATUS_CONFIG;
                   const statusBg =
@@ -446,7 +396,6 @@ export function BatchEmailModal({
                                                             }
                                                             p-[1rem] relative`}
                     >
-                      {/* Badge with count inside colored circle (Facebook style) */}
                       <span
                         className={`flex-shrink-0 w-8 h-8 rounded-full ${statusBg} flex items-center justify-center text-white text-xs font-bold mr-3`}
                       >
@@ -483,8 +432,6 @@ export function BatchEmailModal({
                   );
                 })}
               </div>
-
-              {/* Send Button Area */}
               <div className="p-4 border-t border-slate-200 bg-white">
                 <Button
                   variant="accent"
@@ -504,8 +451,6 @@ export function BatchEmailModal({
           </div>
         </div>
       </div>
-
-      {/* Interruption Alert Modal */}
       {showCancelAlert && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/20 backdrop-blur-[2px]">
           <div className="bg-white rounded-xl shadow-2xl p-6 max-w-sm w-full animate-in fade-in zoom-in-95 duration-200 border border-slate-200">
@@ -547,8 +492,6 @@ export function BatchEmailModal({
           </div>
         </div>
       )}
-
-      {/* Close Confirmation Modal */}
       <ConfirmationModal
         isOpen={showCloseConfirm}
         onClose={handleCancelClose}

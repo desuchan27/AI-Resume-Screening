@@ -650,16 +650,13 @@ export function RankingTable({
         </div>
       </div>
       
-      <BatchEmailModal 
-        isOpen={isBatchEmailOpen}
-        onClose={() => setIsBatchEmailOpen(false)}
-        selectedApplicants={selectedApplicantsData}
-        jobTitle={jobTitle}
-        onSuccess={() => {
-            // Optional: Clear selection after sending?
-            // setSelectedIds(new Set());
-        }}
-      />
+      {isBatchEmailOpen && (
+        <BatchEmailModal
+          onClose={() => setIsBatchEmailOpen(false)}
+          selectedApplicants={selectedApplicantsData}
+          jobTitle={jobTitle}
+        />
+      )}
       
       <InterviewScheduleModal
         isOpen={interviewModalState.isOpen}
