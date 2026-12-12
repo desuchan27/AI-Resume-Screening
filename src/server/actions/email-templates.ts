@@ -143,7 +143,7 @@ export async function getAllEmailTemplates() {
 }
 
 export async function updateEmailTemplate(status: ApplicationStatus, subject: string, message: string) {
-  await requireRole("SUPERADMIN");
+  await requireRole("ADMIN");
 
   try {
     const existing = await db.query.emailTemplate.findFirst({
