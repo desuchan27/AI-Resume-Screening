@@ -5,6 +5,7 @@ import { getResendClient } from "@/server/services/resend";
 import { db } from "@/db/drizzle";
 import { emailLogs } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
+import { requireRole } from "@/server/auth/guards";
 
 interface SendEmailResponse {
   success: boolean;
@@ -18,6 +19,8 @@ export async function sendApplicantEmail(
   subject: string,
   message: string
 ): Promise<SendEmailResponse> {
+  await requireRole("ADMIN");
+
   try {
     const resend = getResendClient();
     if (!resend) {
@@ -124,6 +127,8 @@ export async function sendAdminInvitationEmail(
 }
 
 export async function getApplicantEmails(email: string) {
+    await requireRole("ADMIN");
+
     try {
         const logs = await db.select()
             .from(emailLogs)

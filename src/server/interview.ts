@@ -4,6 +4,7 @@ import { db } from "@/db/drizzle";
 import { interviews, jobApplication } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { requireRole } from "@/server/auth/guards";
 
 export type CreateInterviewData = {
   jobApplicationId: string;
@@ -18,6 +19,8 @@ export type CreateInterviewData = {
 };
 
 export async function createInterview(data: CreateInterviewData) {
+  await requireRole("ADMIN");
+
   try {
     const { jobApplicationId, date, location, notes, allDay, emailData } = data;
 
@@ -148,6 +151,8 @@ export async function createInterview(data: CreateInterviewData) {
 }
 
 export async function getInterviewByApplicationId(applicationId: string) {
+  await requireRole("ADMIN");
+
   try {
     const interview = await db.query.interviews.findFirst({
       where: eq(interviews.jobApplicationId, applicationId),
@@ -162,6 +167,8 @@ export async function getInterviewByApplicationId(applicationId: string) {
 }
 
 export async function updateInterview(id: string, data: Partial<CreateInterviewData>) {
+  await requireRole("ADMIN");
+
   try {
     await db
       .update(interviews)

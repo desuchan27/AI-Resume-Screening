@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
+// Only checks that a session cookie exists, to redirect logged-out visitors early. It is not a security
+// boundary: any cookie value passes. Server actions enforce access with src/server/auth/guards.ts.
 export async function proxy(request: NextRequest) {
   const sessionCookie = getSessionCookie(request);
 

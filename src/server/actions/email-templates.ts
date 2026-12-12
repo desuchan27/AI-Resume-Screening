@@ -4,6 +4,7 @@ import { db } from "@/db/drizzle";
 import { emailTemplate, applicationStatusEnum } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { requireRole } from "@/server/auth/guards";
 
 // Type definition for the status enum values
 type ApplicationStatus = typeof applicationStatusEnum.enumValues[number];
@@ -82,6 +83,8 @@ The Recruitment Team`,
 };
 
 export async function getEmailTemplate(status: ApplicationStatus) {
+  await requireRole("ADMIN");
+
   try {
     const template = await db.query.emailTemplate.findFirst({
       where: eq(emailTemplate.status, status),
@@ -114,6 +117,8 @@ export async function getEmailTemplate(status: ApplicationStatus) {
 }
 
 export async function getAllEmailTemplates() {
+    await requireRole("ADMIN");
+
     try {
         const templates = await db.query.emailTemplate.findMany();
         
@@ -143,6 +148,8 @@ export async function getAllEmailTemplates() {
 }
 
 export async function updateEmailTemplate(status: ApplicationStatus, subject: string, message: string) {
+  await requireRole("SUPERADMIN");
+
   try {
     const existing = await db.query.emailTemplate.findFirst({
       where: eq(emailTemplate.status, status),

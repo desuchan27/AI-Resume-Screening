@@ -4,16 +4,13 @@ import { db } from "@/db/drizzle";
 import { user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { eq } from "drizzle-orm";
+import { requireSession } from "@/server/auth/guards";
 
 // Get current user's account info
 export const getCurrentUser = async () => {
+  const session = await requireSession();
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      return { success: false, message: "Not authenticated" };
-    }
-
     const currentUser = await db
       .select({
         id: user.id,
@@ -46,13 +43,9 @@ export const updateMyAccount = async (data: {
   lastName: string;
   email: string;
 }) => {
+  const session = await requireSession();
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      return { success: false, message: "Not authenticated" };
-    }
-
     const name = `${data.firstName} ${
       data.middleInitial ? data.middleInitial + "." : ""
     } ${data.lastName}`;
@@ -80,13 +73,9 @@ export const changeMyPassword = async (
   currentPassword: string,
   newPassword: string
 ) => {
+  await requireSession();
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      return { success: false, message: "Not authenticated" };
-    }
-
     // Use better-auth's changePassword API
     await auth.api.changePassword({
       body: {

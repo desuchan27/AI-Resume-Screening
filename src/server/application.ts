@@ -14,8 +14,11 @@ import {
 } from "@/db/schema";
 import { eq, desc, and } from "drizzle-orm";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
+import { requireRole } from "@/server/auth/guards";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
+  await requireRole("ADMIN");
+
   try {
     const { isNull } = await import("drizzle-orm");
     
@@ -128,8 +131,8 @@ export const updateApplicationStatus = async (
   status: "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW",
   revalidatePath?: string
 ) => {
-  "use server";
-  
+  await requireRole("ADMIN");
+
   try {
     // Check current status before updating
     const [currentApp] = await db
@@ -182,6 +185,8 @@ export const updateApplicationStatus = async (
 };
 
 export const getApplicationById = async (applicationId: string) => {
+  await requireRole("ADMIN");
+
   try {
     // Import hiringBatch for joining
     const { hiringBatch } = await import("@/db/schema");
@@ -341,8 +346,8 @@ export const getApplicationById = async (applicationId: string) => {
 
 
 export const reAnalyzeApplication = async (applicationId: string, revalidatePathUrl?: string) => {
-  "use server";
-  
+  await requireRole("ADMIN");
+
   try {
     // 1. Fetch Application & Job Details
     const [app] = await db

@@ -1,5 +1,4 @@
 "use server";
-import { headers } from "next/headers";
 import crypto from "crypto";
 
 import { db } from "@/db/drizzle";
@@ -13,6 +12,7 @@ import {
 } from "@/server/services/admin-accounts";
 
 import { eq, and } from "drizzle-orm";
+import { requireRole } from "@/server/auth/guards";
 
 
 // Invite admin (SUPERADMIN only)
@@ -23,14 +23,9 @@ export const inviteAdmin = async (
   lastName: string,
   role: "ADMIN" | "SUPERADMIN"
 ) => {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    
-    // Only SUPERADMIN can invite
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized. Only SUPERADMIN can invite admins." };
-    }
+  const session = await requireRole("SUPERADMIN");
 
+  try {
     // Check if email already exists in user table
     const existingUser = await db
       .select()
@@ -119,7 +114,14 @@ export const getInvitation = async (token: string) => {
 
     return {
       success: true,
-      invitation: inv,
+      invitation: {
+        email: inv.email,
+        firstName: inv.firstName,
+        middleInitial: inv.middleInitial,
+        lastName: inv.lastName,
+        role: inv.role,
+        expiresAt: inv.expiresAt,
+      },
     };
   } catch (error) {
     console.error("Error getting invitation:", error);
@@ -142,14 +144,9 @@ export const acceptInvitation = async (token: string, password: string) => {
 
 // Get all pending invitations (SUPERADMIN only)
 export const getPendingInvitations = async () => {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    
-    // Only SUPERADMIN can view pending invitations
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
+  await requireRole("SUPERADMIN");
 
+  try {
     const invitations = await db
       .select({
         id: adminInvitation.id,
@@ -186,14 +183,9 @@ export const getPendingInvitations = async () => {
 
 // Cancel/delete an invitation (SUPERADMIN only)
 export const cancelInvitation = async (invitationId: string) => {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    
-    // Only SUPERADMIN can cancel invitations
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
+  await requireRole("SUPERADMIN");
 
+  try {
     // Delete the invitation
     await db.delete(adminInvitation).where(eq(adminInvitation.id, invitationId));
 
@@ -252,13 +244,9 @@ export const signIn = async (email: string, password: string) => {
 
 // Get all admins (SUPERADMIN only)
 export const getAllAdmins = async () => {
+  await requireRole("SUPERADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
-
     const admins = await db
       .select({
         id: user.id,
@@ -291,13 +279,9 @@ export const updateAdmin = async (
     password?: string;
   }
 ) => {
+  await requireRole("SUPERADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
-
     // Check if trying to demote the last SUPERADMIN
     if (data.role === "ADMIN") {
       const currentUser = await db
@@ -361,13 +345,9 @@ export const updateAdmin = async (
 
 // Delete admin (SUPERADMIN only)
 export const deleteAdmin = async (id: string) => {
+  const session = await requireRole("SUPERADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session || session.user.role !== "SUPERADMIN") {
-      return { success: false, message: "Unauthorized" };
-    }
-
     // Prevent deleting yourself
     if (session.user.id === id) {
       return { success: false, message: "Cannot delete your own account" };

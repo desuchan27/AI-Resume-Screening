@@ -4,6 +4,7 @@ import { db } from "@/db/drizzle";
 import { hiringBatch, jobApplication } from "@/db/schema";
 import { eq, desc, sql, and, min, like } from "drizzle-orm";
 import { parseClosedAtFromUrl, parseBatchUrl } from "@/lib/batch-utils";
+import { requireRole } from "@/server/auth/guards";
 
 export type BatchWithCount = {
   id: string;
@@ -26,6 +27,8 @@ export type BatchWithCount = {
  * Get all batches, sorted by date (newest first)
  */
 export async function getAllBatches(): Promise<{ success: boolean; batches?: BatchWithCount[]; message?: string }> {
+  await requireRole("ADMIN");
+
   try {
     const batches = await db
       .select({
@@ -63,6 +66,8 @@ export async function getAllBatches(): Promise<{ success: boolean; batches?: Bat
  * Get a single batch by ID
  */
 export async function getBatchById(id: string) {
+     await requireRole("ADMIN");
+
     // ... existing implementation ...
      try {
     const [batch] = await db
@@ -93,6 +98,8 @@ export async function getBatchById(id: string) {
  * Get a single batch by Composite URL (Date + Suffix)
  */
 export async function getBatchByUrl(slug: string, urlParam: string) {
+  await requireRole("ADMIN");
+
   try {
     const { dateStr, suffix } = parseBatchUrl(urlParam);
     const { start, end } = parseClosedAtFromUrl(dateStr);
@@ -142,6 +149,8 @@ export async function getBatchByUrl(slug: string, urlParam: string) {
  * Get all batches for a specific job slug
  */
 export async function getBatchesBySlug(slug: string): Promise<{ success: boolean; batches?: BatchWithCount[]; message?: string }> {
+  await requireRole("ADMIN");
+
   try {
     const batches = await db
       .select({

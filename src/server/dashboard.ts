@@ -3,8 +3,7 @@
 import { db } from "@/db/drizzle";
 import { jobPosting, jobApplication, pinnedJob, interviews } from "@/db/schema";
 import { eq, and, isNull, gte, desc } from "drizzle-orm";
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
+import { requireRole } from "@/server/auth/guards";
 
 export type DashboardJob = {
   id: string;
@@ -21,6 +20,8 @@ export async function getActiveJobsForDashboard(): Promise<{
   jobs?: DashboardJob[];
   message?: string;
 }> {
+  await requireRole("ADMIN");
+
   try {
     // Get start of today for "today's applicants" count
     const today = new Date();
@@ -112,6 +113,8 @@ export async function getDraftJobsForDashboard(): Promise<{
   jobs?: DraftJob[];
   message?: string;
 }> {
+  await requireRole("ADMIN");
+
   try {
     const jobs = await db.query.jobPosting.findMany({
       where: eq(jobPosting.status, "DRAFT"),
@@ -167,6 +170,8 @@ export async function getInterviewApplicants(): Promise<{
   applicants?: InterviewApplicant[];
   message?: string;
 }> {
+  await requireRole("ADMIN");
+
   try {
     // Get applications with INTERVIEW status from active jobs (no batchId)
     const applications = await db.query.jobApplication.findMany({
@@ -263,6 +268,8 @@ export async function getRecentApplications(): Promise<{
   applications?: RecentApplication[];
   message?: string;
 }> {
+  await requireRole("ADMIN");
+
   try {
     // Get recent applications from active jobs (no batchId)
     const applications = await db.query.jobApplication.findMany({
@@ -330,12 +337,9 @@ export async function getPinnedJobs(): Promise<{
   pinnedJobs?: PinnedJobItem[];
   message?: string;
 }> {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { success: false, message: "Unauthorized" };
-    }
+  const session = await requireRole("ADMIN");
 
+  try {
     const pinned = await db.query.pinnedJob.findMany({
       where: eq(pinnedJob.userId, session.user.id),
       with: {

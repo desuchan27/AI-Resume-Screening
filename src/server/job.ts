@@ -1,6 +1,5 @@
 "use server";
 
-import { headers } from "next/headers";
 import { db } from "@/db/drizzle";
 import {
   jobPosting,
@@ -13,7 +12,7 @@ import {
   applicationFormGroup,
   applicationFormItem,
 } from "@/db/schema";
-import { auth } from "@/lib/auth";
+import { requireRole } from "@/server/auth/guards";
 import { eq, like, and, isNull, inArray } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
 import type { ApplicationFormGroup } from "@/types/application-form";
@@ -197,19 +196,11 @@ export const createJob = async (
   status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT",
   scoringBands?: { minScore: number; maxScore: number; label: string; description: string }[],
 ) => {
+  const session = await requireRole("ADMIN");
+
   try {
     const normalizedPassingScore = clampPassingScore(passingScore);
     const normalizedFormSchema = normalizeApplicationFormSchemaForStorage(applicationFormSchema);
-
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      throw new Error("Unauthorized: You must be logged in to create a job");
-    }
-
-    if (session.user.role !== "ADMIN" && session.user.role !== "SUPERADMIN") {
-      throw new Error("Unauthorized: Only admins can create job postings");
-    }
 
     // Use transaction to ensure all-or-nothing operation
     const result = await db.transaction(async (tx) => {
@@ -363,23 +354,13 @@ export const updateJob = async (
     status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
   }
 ) => {
+  await requireRole("ADMIN");
+
   try {
     const normalizedFormSchema =
       data.applicationFormSchema === undefined
         ? undefined
         : normalizeApplicationFormSchemaForStorage(data.applicationFormSchema);
-
-    // Check if user is authenticated
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      throw new Error("Unauthorized: You must be logged in to update a job");
-    }
-
-    // Check if user is admin or superadmin
-    if (session.user.role !== "ADMIN" && session.user.role !== "SUPERADMIN") {
-      throw new Error("Unauthorized: Only admins can update job postings");
-    }
 
     // Use transaction to ensure all-or-nothing operation
     const updatedJob = await db.transaction(async (tx) => {
@@ -600,6 +581,8 @@ export const updateJob = async (
 };
 
 export const getJobs = async () => {
+  await requireRole("ADMIN");
+
   try {
     // Get all job postings with creator information and application counts
     const jobs = await db.query.jobPosting.findMany({
@@ -677,6 +660,8 @@ export const getJobs = async () => {
 };
 
 export const getJobBySlug = async (slug: string) => {
+  await requireRole("ADMIN");
+
   try {
     // Get job posting by slug
     const [job] = await db
@@ -819,17 +804,9 @@ export const getJobBySlug = async (slug: string) => {
 };
 
 export const deleteJob = async (jobId: string) => {
+  await requireRole("ADMIN");
+
   try {
-    const session = await auth.api.getSession({ headers: await headers() });
-
-    if (!session) {
-      throw new Error("Unauthorized: You must be logged in to delete a job");
-    }
-
-    if (session.user.role !== "ADMIN" && session.user.role !== "SUPERADMIN") {
-      throw new Error("Unauthorized: Only admins can delete job postings");
-    }
-
     // Use transaction to ensure all-or-nothing operation
     await db.transaction(async (tx) => {
       // jobRequirement cascade handles files; jobPosting cascade handles requirements
@@ -856,12 +833,9 @@ export async function pinJob(jobId: string): Promise<{
   success: boolean;
   message?: string;
 }> {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { success: false, message: "Unauthorized" };
-    }
+  const session = await requireRole("ADMIN");
 
+  try {
     // Check if already pinned
     const existing = await db.query.pinnedJob.findFirst({
       where: and(
@@ -894,12 +868,9 @@ export async function unpinJob(jobId: string): Promise<{
   success: boolean;
   message?: string;
 }> {
-  try {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session) {
-      return { success: false, message: "Unauthorized" };
-    }
+  const session = await requireRole("ADMIN");
 
+  try {
     await db
       .delete(pinnedJob)
       .where(

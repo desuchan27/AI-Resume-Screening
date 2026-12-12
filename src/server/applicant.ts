@@ -8,9 +8,12 @@ import {
 } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
+import { requireRole } from "@/server/auth/guards";
 
 // Get all unique applicants (grouped by email)
 export const getAllUniqueApplicants = async () => {
+  await requireRole("ADMIN");
+
   try {
     // We want to fetch the latest application for each unique email
     // Postgres DISTINCT ON is perfect for this:
@@ -58,6 +61,8 @@ export const getAllUniqueApplicants = async () => {
 
 // Get details for a specific applicant by email
 export const getApplicantDetails = async (email: string) => {
+  await requireRole("ADMIN");
+
   try {
     const applications = await db
       .select({
