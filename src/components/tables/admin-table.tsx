@@ -10,32 +10,34 @@ import {
   ArrowDown,
   Edit2,
   Trash2,
+  Send,
+  KeyRound,
 } from "lucide-react";
 import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
 import { Button } from "@/components/buttons/button";
-import { deleteAdmin } from "@/server/admin";
+import { deleteAdmin, getAdminJobCount, resendAdminSetupLink, sendAdminResetLink } from "@/server/admin";
 import { useRouter } from "next/navigation";
+import { canManage, ROLE_LABELS } from "@/lib/roles";
+import type { AdminListItem } from "@/server/data/admin-accounts";
 
-type Admin = {
-  id: string;
-  name: string;
-  firstName: string;
-  middleInitial: string | null;
-  lastName: string;
-  email: string;
-  role: "ADMIN" | "SUPERADMIN";
-  createdAt: Date;
-};
+type Admin = AdminListItem;
 
 type AdminTableProps = {
   admins: Admin[];
+  me: { id: string; role: string };
   onEdit: (admin: Admin) => void;
 };
 
 type SortOption = "name" | "email" | "role" | "createdAt";
 
-export function AdminTable({ admins, onEdit }: AdminTableProps) {
+const ROLE_BADGE: Record<Admin["role"], string> = {
+  OWNER: "bg-amber-100 text-amber-800",
+  SUPERADMIN: "bg-slate-800 text-white",
+  ADMIN: "bg-slate-100 text-slate-700",
+};
+
+export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -46,6 +48,8 @@ export function AdminTable({ admins, onEdit }: AdminTableProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [adminToDelete, setAdminToDelete] = useState<Admin | null>(null);
+  const [jobCount, setJobCount] = useState<number | null>(null);
+  const [sendingId, setSendingId] = useState<string | null>(null);
 
   // Handle column header click for sorting
   const handleColumnSort = (column: SortOption) => {
@@ -121,10 +125,32 @@ export function AdminTable({ admins, onEdit }: AdminTableProps) {
     });
   };
 
-  // Handle delete
-  const handleDeleteClick = (admin: Admin) => {
+  const handleDeleteClick = async (admin: Admin) => {
     setAdminToDelete(admin);
+    setJobCount(null);
     setShowDeleteConfirm(true);
+    const result = await getAdminJobCount(admin.id);
+    if (result.ok) setJobCount(result.jobCount);
+  };
+
+  const handleResendLink = async (admin: Admin) => {
+    setSendingId(admin.id);
+    const result = await resendAdminSetupLink(admin.id);
+    setSendingId(null);
+    if (!result.ok) {
+      alert(result.message);
+    } else {
+      alert(result.emailSent ? `A new setup link was emailed to ${admin.email}. Earlier links no longer work.` : "The setup email didn't send. Try again later.");
+      router.refresh();
+    }
+  };
+
+  const handleResetLink = async (admin: Admin) => {
+    if (!confirm(`Email a password reset link to ${admin.email}?`)) return;
+    setSendingId(admin.id);
+    const result = await sendAdminResetLink(admin.id);
+    setSendingId(null);
+    alert(result.ok ? `A password reset link was emailed to ${admin.email}.` : result.message);
   };
 
   const handleConfirmDelete = async () => {
@@ -133,12 +159,12 @@ export function AdminTable({ admins, onEdit }: AdminTableProps) {
     setDeletingId(adminToDelete.id);
     const result = await deleteAdmin(adminToDelete.id);
 
-    if (result.success) {
+    if (result.ok) {
       setShowDeleteConfirm(false);
       setAdminToDelete(null);
       router.refresh();
     } else {
-      alert(result.message || "Failed to delete admin");
+      alert(result.message);
     }
     setDeletingId(null);
   };
@@ -210,6 +236,7 @@ export function AdminTable({ admins, onEdit }: AdminTableProps) {
                   >
                     Role{renderSortIcon("role")}
                   </th>
+                  <th className="font-medium text-slate-600">Status</th>
                   <th
                     className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
                       sortBy === "createdAt"
@@ -229,38 +256,75 @@ export function AdminTable({ admins, onEdit }: AdminTableProps) {
                     key={admin.id}
                     className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem]"
                   >
-                    <td className="font-semibold text-slate-900 w-[30%]">
+                    <td className="font-semibold text-slate-900 w-[25%]">
                       {`${admin.firstName} ${admin.middleInitial ? admin.middleInitial.charAt(0) + '.' : ''} ${admin.lastName}`.trim()}
+                      {admin.id === me.id && (
+                        <span className="ml-2 text-xs font-normal text-slate-500">(you)</span>
+                      )}
                     </td>
-                    <td className="text-slate-600 w-[30%]">{admin.email}</td>
-                    <td className="w-[20%]">
-                      {admin.role}
+                    <td className="text-slate-600 w-[25%]">{admin.email}</td>
+                    <td className="w-[10%]">
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${ROLE_BADGE[admin.role]}`}>
+                        {ROLE_LABELS[admin.role]}
+                      </span>
                     </td>
-                    <td className="text-slate-500 font-normal w-[20%]">
+                    <td className="w-[15%] text-sm">
+                      {admin.status === "ACTIVE" ? (
+                        <span className="text-green-700">Active</span>
+                      ) : (
+                        <span className="text-amber-700" title={admin.setupLinkExpiresAt ? `Link expires ${new Date(admin.setupLinkExpiresAt).toLocaleString()}` : "No working link; resend one"}>
+                          Waiting for setup{admin.setupLinkExpiresAt ? "" : " (link expired)"}
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-slate-500 font-normal w-[10%]">
                       {formatDate(admin.createdAt)}
                     </td>
-                    <td className="w-[10%]">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => onEdit(admin)}
-                          rightIcon={<Edit2 className="w-4 h-4" />}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteClick(admin)}
-                          disabled={deletingId === admin.id}
-                          rightIcon={
-                            <Trash2 className="w-4 h-4 text-red-500" />
-                          }
-                        >
-                          {deletingId === admin.id ? "Deleting..." : "Delete"}
-                        </Button>
-                      </div>
+                    <td className="w-[15%]">
+                      {admin.id !== me.id && canManage(me.role, admin.role) && (
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onEdit(admin)}
+                            rightIcon={<Edit2 className="w-4 h-4" />}
+                          >
+                            Edit
+                          </Button>
+                          {admin.status === "ACTIVE" ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleResetLink(admin)}
+                              disabled={sendingId === admin.id}
+                              rightIcon={<KeyRound className="w-4 h-4" />}
+                            >
+                              Reset password
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleResendLink(admin)}
+                              disabled={sendingId === admin.id}
+                              rightIcon={<Send className="w-4 h-4" />}
+                            >
+                              Resend link
+                            </Button>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteClick(admin)}
+                            disabled={deletingId === admin.id}
+                            rightIcon={
+                              <Trash2 className="w-4 h-4 text-red-500" />
+                            }
+                          >
+                            {deletingId === admin.id ? "Deleting..." : "Delete"}
+                          </Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -378,6 +442,13 @@ export function AdminTable({ admins, onEdit }: AdminTableProps) {
               Are you sure you want to delete{" "}
               <strong>{adminToDelete.name}</strong>? This action cannot be
               undone.
+            </p>
+            <p className="text-slate-600 mb-4 text-sm">
+              {jobCount === null
+                ? "Checking their job postings..."
+                : jobCount === 0
+                ? "They haven't created any job postings."
+                : `They created ${jobCount} job posting${jobCount === 1 ? "" : "s"}. ${jobCount === 1 ? "It stays" : "They stay"}, with all applications.`}
             </p>
             <div className="flex justify-end gap-3">
               <Button

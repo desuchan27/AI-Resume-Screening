@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
 import { X } from "lucide-react";
-import { inviteAdmin, updateAdmin } from "@/server/admin";
+import { createAdmin, updateAdmin } from "@/server/admin";
 import { useRouter } from "next/navigation";
+import { ROLE_LABELS, type Role } from "@/lib/roles";
 
 type AdminFormProps = {
   admin?: {
@@ -14,54 +15,30 @@ type AdminFormProps = {
     middleInitial: string | null;
     lastName: string;
     email: string;
-    role: "ADMIN" | "SUPERADMIN";
+    role: Role;
   } | null;
+  assignableRoles: Role[];
   onClose: () => void;
 };
 
-export function AdminForm({ admin, onClose }: AdminFormProps) {
+export function AdminForm({ admin, assignableRoles, onClose }: AdminFormProps) {
   const router = useRouter();
-  const [formData, setFormData] = useState({
-    firstName: "",
-    middleInitial: "",
-    lastName: "",
-    email: "",
-    password: "",
-    role: "ADMIN" as "ADMIN" | "SUPERADMIN",
-  });
-  const [initialData, setInitialData] = useState({
-    firstName: "",
-    middleInitial: "",
-    lastName: "",
-    email: "",
-    role: "ADMIN" as "ADMIN" | "SUPERADMIN",
-  });
+  const initialData = {
+    firstName: admin?.firstName ?? "",
+    middleInitial: admin?.middleInitial ?? "",
+    lastName: admin?.lastName ?? "",
+    email: admin?.email ?? "",
+    role: admin?.role ?? assignableRoles[assignableRoles.length - 1] ?? "ADMIN",
+  };
+  const [formData, setFormData] = useState(initialData);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (admin) {
-      const data = {
-        firstName: admin.firstName,
-        middleInitial: admin.middleInitial || "",
-        lastName: admin.lastName,
-        email: admin.email,
-        role: admin.role,
-      };
-      setFormData({ ...data, password: "" });
-      setInitialData(data);
-    }
-  }, [admin]);
-
-  // Check if form has changes
   const hasChanges = admin
-    ? formData.firstName !== initialData.firstName ||
-      formData.middleInitial !== initialData.middleInitial ||
-      formData.lastName !== initialData.lastName ||
-      formData.email !== initialData.email ||
-      formData.role !== initialData.role ||
-      formData.password !== ""
-    : true; // Always allow submit for new admin
+    ? (Object.keys(initialData) as (keyof typeof initialData)[]).some(
+        (key) => formData[key] !== initialData[key],
+      )
+    : true;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,56 +46,35 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
     setIsSubmitting(true);
 
     try {
+      const input = {
+        firstName: formData.firstName,
+        middleInitial: formData.middleInitial || null,
+        lastName: formData.lastName,
+        email: formData.email,
+        role: formData.role,
+      };
+
       if (admin) {
-        // Update existing admin
-        const updateData: {
-          firstName: string;
-          middleInitial?: string;
-          lastName: string;
-          email: string;
-          role: "ADMIN" | "SUPERADMIN";
-          password?: string;
-        } = {
-          firstName: formData.firstName,
-          middleInitial: formData.middleInitial || undefined,
-          lastName: formData.lastName,
-          email: formData.email,
-          role: formData.role,
-        };
-
-        // Only include password if it's provided
-        if (formData.password) {
-          updateData.password = formData.password;
-        }
-
-        const result = await updateAdmin(admin.id, updateData);
-
-        if (result.success) {
-          router.refresh();
-          onClose();
-        } else {
-          setError(result.message || "Failed to update admin");
+        const result = await updateAdmin(admin.id, input);
+        if (!result.ok) {
+          setError(result.message);
+          return;
         }
       } else {
-        // Invite new admin (no password needed)
-        const result = await inviteAdmin(
-          formData.email,
-          formData.firstName,
-          formData.middleInitial,
-          formData.lastName,
-          formData.role
-        );
-
-        if (result?.success) {
-          router.refresh();
-          onClose();
-          // Show success message
-          alert(result.message || "Invitation sent successfully!");
-        } else {
-          setError(result?.message || "Failed to send invitation");
+        const result = await createAdmin(input);
+        if (!result.ok) {
+          setError(result.message);
+          return;
         }
+        alert(
+          result.emailSent
+            ? `Account created. A setup link was emailed to ${input.email}.`
+            : "Account created, but the setup email didn't send. Use \"Resend link\" in the list to try again.",
+        );
       }
-    } catch (err) {
+      router.refresh();
+      onClose();
+    } catch {
       setError("An error occurred. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -128,10 +84,9 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-slate-200 sticky top-0 bg-white">
           <h2 className="text-xl font-semibold">
-            {admin ? "Edit Admin" : "Invite Admin"}
+            {admin ? "Edit Admin" : "Add Admin"}
           </h2>
           <button
             onClick={onClose}
@@ -141,7 +96,6 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
           </button>
         </div>
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
@@ -161,7 +115,7 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
             />
             <Input
               type="text"
-              label="Middle Name"
+              label="Middle Initial"
               value={formData.middleInitial}
               onChange={(e) =>
                 setFormData({ ...formData, middleInitial: e.target.value })
@@ -189,17 +143,6 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
             isMandatory
           />
 
-          {admin && (
-            <Input
-              type="password"
-              label="New Password (leave blank to keep current)"
-              value={formData.password}
-              onChange={(e) =>
-                setFormData({ ...formData, password: e.target.value })
-              }
-            />
-          )}
-
           <div className="flex flex-col gap-2">
             <label className="text-sm font-medium text-gray-700">
               Role <span className="text-red-500">*</span>
@@ -207,20 +150,25 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
             <select
               value={formData.role}
               onChange={(e) =>
-                setFormData({
-                  ...formData,
-                  role: e.target.value as "ADMIN" | "SUPERADMIN",
-                })
+                setFormData({ ...formData, role: e.target.value as Role })
               }
               className="px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               required
             >
-              <option value="ADMIN">Admin</option>
-              <option value="SUPERADMIN">Super Admin</option>
+              {assignableRoles.map((role) => (
+                <option key={role} value={role}>
+                  {ROLE_LABELS[role]}
+                </option>
+              ))}
             </select>
           </div>
 
-          {/* Actions */}
+          {!admin && (
+            <p className="text-sm text-slate-500">
+              The new admin gets an email with a one-time link to set their own password.
+            </p>
+          )}
+
           <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
             <Button
               type="button"
@@ -238,10 +186,10 @@ export function AdminForm({ admin, onClose }: AdminFormProps) {
               {isSubmitting
                 ? admin
                   ? "Updating..."
-                  : "Sending Invitation..."
+                  : "Creating..."
                 : admin
                 ? "Update Admin"
-                : "Send Invitation"}
+                : "Create Account"}
             </Button>
           </div>
         </form>

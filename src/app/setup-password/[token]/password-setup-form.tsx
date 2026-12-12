@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { acceptInvitation } from "@/server/admin";
+import { completeSetup } from "@/server/admin";
 import { Input } from "@/components/forms/input";
 import { Button } from "@/components/buttons/button";
 import { Eye, EyeOff } from "lucide-react";
@@ -21,7 +21,6 @@ export function PasswordSetupForm({ token }: { token: string }) {
     e.preventDefault();
     setError("");
 
-    // Validation
     if (password.length < MIN_PASSWORD_LENGTH) {
       setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long`);
       return;
@@ -35,15 +34,14 @@ export function PasswordSetupForm({ token }: { token: string }) {
     setIsSubmitting(true);
 
     try {
-      const result = await acceptInvitation(token, password);
+      const result = await completeSetup(token, password);
 
-      if (result.success) {
-        // Redirect to login with success message
-        router.push("/login?message=Account created successfully. Please log in.");
+      if (result.ok) {
+        router.push("/login?message=Your password is set. Please log in.");
       } else {
-        setError(result.message || "Failed to create account");
+        setError(result.message);
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -105,7 +103,7 @@ export function PasswordSetupForm({ token }: { token: string }) {
           disabled={isSubmitting || !password || !confirmPassword}
           className="w-full"
         >
-          {isSubmitting ? "Creating Account..." : "Set Password & Complete Setup"}
+          {isSubmitting ? "Setting password..." : "Set Password & Complete Setup"}
         </Button>
       </div>
 

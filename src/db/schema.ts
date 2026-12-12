@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   pgTable,
   text,
@@ -8,11 +8,13 @@ import {
   jsonb,
   real,
   integer,
+  uniqueIndex,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { ApplicationFormFieldType, ApplicationFormGroup } from "@/types/application-form";
 
 // --- ENUMS ---
-export const userRoleEnum = pgEnum("user_role", ["ADMIN", "SUPERADMIN"]);
+export const userRoleEnum = pgEnum("user_role", ["ADMIN", "SUPERADMIN", "OWNER"]);
 export const jobStatusEnum = pgEnum("job_status", ["DRAFT", "ACTIVE", "CLOSED", "ARCHIVED"]);
 export const applicationStatusEnum = pgEnum("application_status", [
   "PENDING", 
@@ -52,8 +54,23 @@ export const user = pgTable("user", {
   emailVerified: boolean("email_verified").default(false).notNull(),
   image: text("image"),
   role: userRoleEnum("role").notNull(),
+  createdBy: text("created_by").references((): AnyPgColumn => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (t) => [
+  // At most one owner, enforced by the database.
+  uniqueIndex("user_single_owner").on(t.role).where(sql`${t.role} = 'OWNER'`),
+]).enableRLS();
+
+// One-time links for a new admin to set their first password. Only the SHA-256 of the token is stored.
+export const accountSetupToken = pgTable("account_setup_token", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
 }).enableRLS();
 
 export const session = pgTable("session", {
@@ -119,7 +136,8 @@ export const jobPosting = pgTable("job_posting", {
   passingScore: real("passing_score").notNull().default(75),
   applicationFormSchema: jsonb("application_form_schema").$type<ApplicationFormGroup[]>(),
 
-  createdBy: text("created_by").references(() => user.id, { onDelete: "cascade" }),
+  // Deleting the admin who created a job keeps the job and its applications.
+  createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
 }).enableRLS();
@@ -447,6 +465,7 @@ export const schema = {
   session,
   verification,
   adminInvitation,
+  accountSetupToken,
 
   jobPosting,
   hiringBatch,

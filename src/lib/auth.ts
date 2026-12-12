@@ -18,7 +18,8 @@ export const auth = betterAuth({
     autoSignIn: false,
     minPasswordLength: MIN_PASSWORD_LENGTH,
     resetPasswordTokenExpiresIn: PASSWORD_RESET_LINK_MINUTES * 60,
-    sendResetPassword: async ({ user, url, token }, request) => {
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
       const { sendPasswordResetEmail } = await import("@/server/actions/password-reset");
       await sendPasswordResetEmail(user.email, url);
     },
@@ -46,7 +47,7 @@ export const auth = betterAuth({
         // Admins are created only by src/server/services/admin-accounts.ts, which inserts with Drizzle and never reaches this hook.
         // If sign-up is re-enabled by mistake, or a plugin creates users through better-auth, this still refuses.
         before: async () => {
-          throw new APIError("FORBIDDEN", { message: "Account creation is invitation only." });
+          throw new APIError("FORBIDDEN", { message: "Accounts are created by an owner or superadmin." });
         },
       },
     },

@@ -18,6 +18,7 @@ import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/analysis-prompt-template";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 import type { ApplicationFormFieldType } from "@/types/application-form";
 import type { AIScreeningResult } from "@/types/job";
+import type { Role } from "@/lib/roles";
 
 const APPLY = process.argv.includes("--apply");
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -30,7 +31,7 @@ type SeedAdmin = {
   email: string;
   firstName: string;
   lastName: string;
-  role: "ADMIN" | "SUPERADMIN";
+  role: Role;
 };
 
 type SeedQualification = { key: string; name: string; description: string; weight: number };
@@ -68,6 +69,7 @@ type SeedApplicant = {
 
 const ADMINS: SeedAdmin[] = [
   { email: "superadmin@example.com", firstName: "Alex", lastName: "Rivera", role: "SUPERADMIN" },
+  { email: "owner@example.com", firstName: "Sam", lastName: "Reyes", role: "OWNER" },
   { email: "admin@example.com", firstName: "Jamie", lastName: "Cruz", role: "ADMIN" },
 ];
 
@@ -474,7 +476,7 @@ async function seedDev(): Promise<void> {
 
   await recomputeAndPersistSawScoresForJob(frontendJobId);
 
-  console.log(`\nSeeded. Sign in at /login with either admin email and the password "${SEED_PASSWORD}".`);
+  console.log(`\nSeeded. Sign in at /login with any seeded account (owner, superadmin or admin) and the password "${SEED_PASSWORD}".`);
 }
 
 seedDev()

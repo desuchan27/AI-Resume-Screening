@@ -1,4 +1,5 @@
-import { getInvitation } from "@/server/admin";
+import { getSetupLink } from "@/server/admin";
+import { ROLE_LABELS } from "@/lib/roles";
 import { PasswordSetupForm } from "./password-setup-form";
 import { LinkButton } from "@/components/buttons/link-button";
 
@@ -8,14 +9,14 @@ export default async function SetupPasswordPage({
   params: { token: string };
 }) {
   const { token } = await params;
-  const result = await getInvitation(token);
+  const result = await getSetupLink(token);
 
-  if (!result.success || !result.invitation) {
+  if (!result.ok) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="bg-white rounded-[1rem] border border-slate-200 p-[1.5rem] xl:p-[2rem] max-w-md w-full text-center">
           <h1 className="text-[1rem] lg:text-[2rem] font-bold text-slate-900 mb-2">
-            Invalid or Expired Invitation
+            Invalid or Expired Link
           </h1>
           <p className="text-[0.875rem] text-slate-600 mb-6">{result.message}</p>
           <LinkButton
@@ -28,7 +29,7 @@ export default async function SetupPasswordPage({
     );
   }
 
-  const { invitation } = result;
+  const { account } = result;
 
   return (
     <div className="min-h-screen flex items-center justify-center">
@@ -45,11 +46,11 @@ export default async function SetupPasswordPage({
         <div className="mb-6 p-4 bg-slate-50 rounded-lg text-left">
           <p className="text-[0.875rem] text-slate-600 mb-1">Setting up account for:</p>
           <p className="font-semibold text-slate-900">
-            {invitation.firstName} {invitation.middleInitial ? invitation.middleInitial + "." : ""} {invitation.lastName}
+            {account.firstName} {account.middleInitial ? account.middleInitial + "." : ""} {account.lastName}
           </p>
-          <p className="text-[0.875rem] text-slate-600">{invitation.email}</p>
+          <p className="text-[0.875rem] text-slate-600">{account.email}</p>
           <p className="text-[0.75rem] text-slate-500">
-            Role: <span className="font-medium">{invitation.role}</span>
+            Role: <span className="font-medium">{ROLE_LABELS[account.role]}</span>
           </p>
         </div>
 
