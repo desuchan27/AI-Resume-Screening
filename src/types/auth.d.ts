@@ -1,6 +1,6 @@
 // src/types/auth.d.ts (or in the same file for now)
 
-export type UserRole = "ADMIN" | "SUPERADMIN";
+export type UserRole = import("@/lib/roles").Role;
 
 export interface SessionUser {
   id: string;

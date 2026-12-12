@@ -7,7 +7,7 @@ import ts from "typescript";
 
 const SRC_DIR = path.join(process.cwd(), "src");
 const ALLOW_LIST_PATH = path.join(process.cwd(), "scripts", "public-actions.json");
-const GUARD_CALL = /^(const\s+\w+\s*=\s*)?await\s+(requireSession|requireRole)\s*\(/;
+const GUARD_CALL = /^(const\s+(\w+|\{[^}]*\})\s*=\s*)?await\s+(requireSession|requireRole|requireCanManage)\s*\(/;
 
 type AllowList = Record<string, Record<string, string>>;
 
@@ -83,7 +83,7 @@ function checkActionGuards(): number {
         continue;
       }
       if (!startsWithGuard(action.body, sourceFile)) {
-        problems.push(`${relative}: ${action.name} must start with await requireSession() or await requireRole(...)`);
+        problems.push(`${relative}: ${action.name} must start with await requireSession(), requireRole(...) or requireCanManage(...)`);
       }
     }
   }
