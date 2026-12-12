@@ -1,10 +1,8 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { db } from "@/db/drizzle";
-import { user } from "@/db/schema";
-import { eq } from "drizzle-orm";
 import { LoginForm } from "@/components/forms/admin-forms";
+import { isFirstRun } from "@/server/data/admin-accounts";
 
 export default async function LoginPage() {
   const session = await auth.api.getSession({
@@ -15,12 +13,7 @@ export default async function LoginPage() {
     redirect("/");
   }
 
-  const superAdmins = await db
-    .select()
-    .from(user)
-    .where(eq(user.role, "SUPERADMIN"));
-
-  if (superAdmins.length === 0) {
+  if (await isFirstRun()) {
     redirect("/getting-started");
   }
 

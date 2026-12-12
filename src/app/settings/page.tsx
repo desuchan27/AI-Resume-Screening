@@ -1,13 +1,13 @@
-import { FileText, Users, UserCircle, MailIcon } from "lucide-react";
+import { Users, UserCircle, MailIcon } from "lucide-react";
 import Link from "next/link";
 import Separator from "@/components/layout/separator";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
+import { hasAtLeast } from "@/lib/roles";
 
 async function SettingsPage() {
-  // Check if user is SUPERADMIN
   const session = await auth.api.getSession({ headers: await headers() });
-  const isSuperAdmin = session?.user?.role === "SUPERADMIN";
+  const canManageAdmins = hasAtLeast(session?.user?.role, "SUPERADMIN");
 
   const pages = [
 
@@ -50,7 +50,7 @@ async function SettingsPage() {
           </Link>
         ))}
 
-        {isSuperAdmin && (
+        {canManageAdmins && (
           <Link
             href="/settings/admins"
             className="group flex flex-col gap-[1rem] p-6 border border-slate-200 rounded-lg hover:border-slate-300 hover:shadow-md transition-all"

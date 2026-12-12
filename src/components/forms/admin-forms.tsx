@@ -1,6 +1,6 @@
 "use client";
 
-import { createFirstSuperadminAction, signIn } from "@/server/admin";
+import { createFirstOwnerAction, signIn } from "@/server/admin";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -47,7 +47,7 @@ export function NewAdminForm() {
       return setError("Passwords do not match!");
 
     try {
-      const result = await createFirstSuperadminAction(
+      const result = await createFirstOwnerAction(
         formData.email,
         formData.password,
         formData.firstName,
@@ -55,7 +55,7 @@ export function NewAdminForm() {
         formData.lastName
       );
 
-      if (result?.success) {
+      if (result.ok) {
         setSuccess(true);
         setFormData({
           email: "",
@@ -67,10 +67,7 @@ export function NewAdminForm() {
         });
         router.push("/login");
       } else {
-        setError(
-          (result?.message as string) ||
-            "Please Fill out or correct missing credentials"
-        );
+        setError(result.message);
       }
     } catch (error) {
       return error;

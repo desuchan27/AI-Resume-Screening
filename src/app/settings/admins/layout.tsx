@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { assignableRoles, hasAtLeast } from "@/lib/roles";
 import { AdminManagementLayoutClient } from "./layout-client";
 
 export default async function AdminManagementLayout({
@@ -8,12 +9,15 @@ export default async function AdminManagementLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Check if user is SUPERADMIN
   const session = await auth.api.getSession({ headers: await headers() });
 
-  if (!session || session.user.role !== "SUPERADMIN") {
+  if (!session || !hasAtLeast(session.user.role, "SUPERADMIN")) {
     redirect("/settings");
   }
 
-  return <AdminManagementLayoutClient>{children}</AdminManagementLayoutClient>;
+  return (
+    <AdminManagementLayoutClient assignableRoles={assignableRoles(session.user.role)}>
+      {children}
+    </AdminManagementLayoutClient>
+  );
 }

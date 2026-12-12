@@ -1,207 +1,79 @@
 "use server";
-import crypto from "crypto";
 
-import { db } from "@/db/drizzle";
-import { user, account, adminInvitation } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { sendAdminInvitationEmail } from "@/server/actions/email";
+import { requireCanManage, requireRole } from "@/server/auth/guards";
 import {
-  AccountCreationError,
-  acceptAdminInvitation,
-  createFirstSuperadmin,
+  AccountError,
+  completeAccountSetup,
+  createAdminAccount,
+  createFirstOwner,
+  deleteAdminAccount,
+  getSetupLinkProfile,
+  resendSetupLink,
+  sendPasswordResetLink,
+  updateAdminAccount,
+  type AdminProfileInput,
 } from "@/server/services/admin-accounts";
+import { countJobsCreatedBy, listAdminAccounts } from "@/server/data/admin-accounts";
 
-import { eq, and } from "drizzle-orm";
-import { requireRole } from "@/server/auth/guards";
+type AdminFormInput = AdminProfileInput & { role: string };
 
-export const inviteAdmin = async (
-  email: string,
-  firstName: string,
-  middleInitial: string,
-  lastName: string,
-  role: "ADMIN" | "SUPERADMIN"
-) => {
-  const session = await requireRole("SUPERADMIN");
+type Failure = { ok: false; code: string; message: string };
+type ActionResult<T = object> = ({ ok: true } & T) | Failure;
 
-  try {
-    const existingUser = await db
-      .select()
-      .from(user)
-      .where(eq(user.email, email))
-      .limit(1);
-
-    if (existingUser.length > 0) {
-      return { success: false, message: "Email already exists" };
-    }
-
-    const existingInvitation = await db
-      .select()
-      .from(adminInvitation)
-      .where(eq(adminInvitation.email, email))
-      .limit(1);
-
-    if (existingInvitation.length > 0) {
-      return { success: false, message: "An invitation has already been sent to this email" };
-    }
-
-    const token = crypto.randomBytes(32).toString("hex");
-    
-    const expiresAt = new Date();
-    expiresAt.setHours(expiresAt.getHours() + 24);
-
-    await db.insert(adminInvitation).values({
-      id: crypto.randomUUID(),
-      email,
-      token,
-      role,
-      invitedBy: session.user.id,
-      firstName,
-      middleInitial: middleInitial || null,
-      lastName,
-      expiresAt,
-    });
-
-    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL || 'https://ai-resume-screening-amber.vercel.app'}/setup-password/${token}`;
-    const emailResult = await sendAdminInvitationEmail(
-      email,
-      firstName,
-      lastName,
-      inviteLink
-    );
-
-    if (!emailResult.success) {
-      // Nobody received the link, so the invitation could never be used.
-      await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
-      return { success: false, message: "Failed to send invitation email" };
-    }
-
-    return { success: true, message: `Invitation sent to ${email}` };
-  } catch (error) {
-    console.error("Error inviting admin:", error);
-    return { success: false, message: "Something went wrong." };
+function toFailure(error: unknown, fallback: string): Failure {
+  if (error instanceof AccountError) {
+    return { ok: false, code: error.code, message: error.message };
   }
-};
+  console.error(fallback, error);
+  return { ok: false, code: "INTERNAL", message: fallback };
+}
 
-export const getInvitation = async (token: string) => {
-  try {
-    const invitation = await db
-      .select()
-      .from(adminInvitation)
-      .where(eq(adminInvitation.token, token))
-      .limit(1);
+function formInput(input: AdminFormInput): AdminFormInput {
+  return {
+    email: String(input?.email ?? ""),
+    firstName: String(input?.firstName ?? ""),
+    middleInitial: input?.middleInitial ? String(input.middleInitial) : null,
+    lastName: String(input?.lastName ?? ""),
+    role: String(input?.role ?? ""),
+  };
+}
 
-    if (invitation.length === 0) {
-      return { success: false, message: "Invalid invitation token" };
-    }
-
-    const inv = invitation[0];
-
-    if (new Date() > inv.expiresAt) {
-      await db.delete(adminInvitation).where(eq(adminInvitation.token, token));
-      return { success: false, message: "This invitation has expired" };
-    }
-
-    return {
-      success: true,
-      invitation: {
-        email: inv.email,
-        firstName: inv.firstName,
-        middleInitial: inv.middleInitial,
-        lastName: inv.lastName,
-        role: inv.role,
-        expiresAt: inv.expiresAt,
-      },
-    };
-  } catch (error) {
-    console.error("Error getting invitation:", error);
-    return { success: false, message: "Failed to retrieve invitation" };
-  }
-};
-
-export const acceptInvitation = async (token: string, password: string) => {
-  try {
-    await acceptAdminInvitation(String(token), String(password));
-    return { success: true, message: "Account created successfully" };
-  } catch (error) {
-    if (error instanceof AccountCreationError) {
-      return { success: false, code: error.code, message: error.message };
-    }
-    console.error("Error accepting invitation:", error);
-    return { success: false, message: "Failed to create account" };
-  }
-};
-
-export const getPendingInvitations = async () => {
-  await requireRole("SUPERADMIN");
-
-  try {
-    const invitations = await db
-      .select({
-        id: adminInvitation.id,
-        email: adminInvitation.email,
-        firstName: adminInvitation.firstName,
-        middleInitial: adminInvitation.middleInitial,
-        lastName: adminInvitation.lastName,
-        role: adminInvitation.role,
-        expiresAt: adminInvitation.expiresAt,
-        createdAt: adminInvitation.createdAt,
-      })
-      .from(adminInvitation)
-      .orderBy(adminInvitation.createdAt);
-
-    const now = new Date();
-    const validInvitations = [];
-    
-    for (const inv of invitations) {
-      if (now > inv.expiresAt) {
-        await db.delete(adminInvitation).where(eq(adminInvitation.id, inv.id));
-      } else {
-        validInvitations.push(inv);
-      }
-    }
-
-    return { success: true, invitations: validInvitations };
-  } catch (error) {
-    console.error("Error getting pending invitations:", error);
-    return { success: false, message: "Failed to retrieve invitations" };
-  }
-};
-
-export const cancelInvitation = async (invitationId: string) => {
-  await requireRole("SUPERADMIN");
-
-  try {
-    await db.delete(adminInvitation).where(eq(adminInvitation.id, invitationId));
-
-    return { success: true, message: "Invitation cancelled successfully" };
-  } catch (error) {
-    console.error("Error cancelling invitation:", error);
-    return { success: false, message: "Failed to cancel invitation" };
-  }
-};
-
-export const createFirstSuperadminAction = async (
+export const createFirstOwnerAction = async (
   email: string,
   password: string,
   firstName: string,
   middleInitial: string,
   lastName: string,
-) => {
+): Promise<ActionResult> => {
   try {
-    await createFirstSuperadmin({
+    await createFirstOwner({
       email: String(email),
       password: String(password),
       firstName: String(firstName),
       middleInitial: middleInitial ? String(middleInitial) : null,
       lastName: String(lastName),
     });
-    return { success: true };
+    return { ok: true };
   } catch (error) {
-    if (error instanceof AccountCreationError) {
-      return { success: false, code: error.code, message: error.message };
-    }
-    console.error("Error creating the first superadmin:", error);
-    return { success: false, message: "Something went wrong." };
+    return toFailure(error, "Something went wrong.");
+  }
+};
+
+export const getSetupLink = async (token: string) => {
+  try {
+    return { ok: true as const, account: await getSetupLinkProfile(String(token)) };
+  } catch (error) {
+    return toFailure(error, "Failed to check the setup link.");
+  }
+};
+
+export const completeSetup = async (token: string, password: string): Promise<ActionResult> => {
+  try {
+    await completeAccountSetup(String(token), String(password));
+    return { ok: true };
+  } catch (error) {
+    return toFailure(error, "Failed to set the password.");
   }
 };
 
@@ -227,138 +99,80 @@ export const signIn = async (email: string, password: string) => {
 };
 
 export const getAllAdmins = async () => {
-  await requireRole("SUPERADMIN");
-
-  try {
-    const admins = await db
-      .select({
-        id: user.id,
-        name: user.name,
-        firstName: user.firstName,
-        middleInitial: user.middleInitial,
-        lastName: user.lastName,
-        email: user.email,
-        role: user.role,
-        createdAt: user.createdAt,
-      })
-      .from(user);
-
-    return { success: true, admins };
-  } catch (error) {
-    console.error("Error fetching admins:", error);
-    return { success: false, message: "Failed to fetch admins" };
-  }
-};
-
-export const updateAdmin = async (
-  id: string,
-  data: {
-    firstName: string;
-    middleInitial?: string;
-    lastName: string;
-    email: string;
-    role: "ADMIN" | "SUPERADMIN";
-    password?: string;
-  }
-) => {
-  await requireRole("SUPERADMIN");
-
-  try {
-    // Keep at least one SUPERADMIN, or nobody could manage admins.
-    if (data.role === "ADMIN") {
-      const currentUser = await db
-        .select()
-        .from(user)
-        .where(eq(user.id, id))
-        .limit(1);
-
-      if (currentUser[0]?.role === "SUPERADMIN") {
-        const superAdminCount = await db
-          .select()
-          .from(user)
-          .where(eq(user.role, "SUPERADMIN"));
-
-        if (superAdminCount.length <= 1) {
-          return {
-            success: false,
-            message: "Cannot demote the last SUPERADMIN",
-          };
-        }
-      }
-    }
-
-    const name = `${data.firstName} ${
-      data.middleInitial ? data.middleInitial + "." : ""
-    } ${data.lastName}`;
-
-    await db
-      .update(user)
-      .set({
-        firstName: data.firstName,
-        middleInitial: data.middleInitial || null,
-        lastName: data.lastName,
-        email: data.email,
-        role: data.role,
-        name,
-      })
-      .where(eq(user.id, id));
-
-    if (data.password) {
-      const crypto_module = await import("crypto");
-      const salt = crypto_module.randomBytes(16).toString("hex");
-      const hashedPassword = crypto_module
-        .pbkdf2Sync(data.password, salt, 10000, 64, "sha256")
-        .toString("hex");
-      const storedPassword = `${salt}:${hashedPassword}`;
-
-      await db
-        .update(account)
-        .set({ password: storedPassword })
-        .where(eq(account.userId, id));
-    }
-
-    return { success: true, message: "Admin updated successfully" };
-  } catch (error) {
-    console.error("Error updating admin:", error);
-    return { success: false, message: "Failed to update admin" };
-  }
-};
-
-export const deleteAdmin = async (id: string) => {
   const session = await requireRole("SUPERADMIN");
 
   try {
-    if (session.user.id === id) {
-      return { success: false, message: "Cannot delete your own account" };
-    }
-
-    // Keep at least one SUPERADMIN, or nobody could manage admins.
-    const targetUser = await db
-      .select()
-      .from(user)
-      .where(eq(user.id, id))
-      .limit(1);
-
-    if (targetUser[0]?.role === "SUPERADMIN") {
-      const superAdminCount = await db
-        .select()
-        .from(user)
-        .where(eq(user.role, "SUPERADMIN"));
-
-      if (superAdminCount.length <= 1) {
-        return {
-          success: false,
-          message: "Cannot delete the last SUPERADMIN",
-        };
-      }
-    }
-
-    await db.delete(user).where(eq(user.id, id));
-
-    return { success: true, message: "Admin deleted successfully" };
+    const admins = await listAdminAccounts();
+    return { ok: true as const, admins, me: { id: session.user.id, role: session.user.role as string } };
   } catch (error) {
-    console.error("Error deleting admin:", error);
-    return { success: false, message: "Failed to delete admin" };
+    return toFailure(error, "Failed to fetch admins");
   }
 };
 
+export const createAdmin = async (input: AdminFormInput): Promise<ActionResult<{ emailSent: boolean }>> => {
+  const session = await requireRole("SUPERADMIN");
+
+  try {
+    const { emailSent } = await createAdminAccount(
+      { id: session.user.id, role: session.user.role as string },
+      formInput(input),
+    );
+    return { ok: true, emailSent };
+  } catch (error) {
+    return toFailure(error, "Failed to create the account");
+  }
+};
+
+export const updateAdmin = async (id: string, input: AdminFormInput): Promise<ActionResult> => {
+  const { session, target } = await requireCanManage(String(id));
+
+  try {
+    await updateAdminAccount({ id: session.user.id, role: session.user.role as string }, target, formInput(input));
+    return { ok: true };
+  } catch (error) {
+    return toFailure(error, "Failed to update admin");
+  }
+};
+
+export const resendAdminSetupLink = async (id: string): Promise<ActionResult<{ emailSent: boolean }>> => {
+  const { session } = await requireCanManage(String(id));
+
+  try {
+    const { emailSent } = await resendSetupLink({ id: session.user.id, role: session.user.role as string }, String(id));
+    return { ok: true, emailSent };
+  } catch (error) {
+    return toFailure(error, "Failed to resend the setup link");
+  }
+};
+
+export const sendAdminResetLink = async (id: string): Promise<ActionResult> => {
+  const { target } = await requireCanManage(String(id));
+
+  try {
+    await sendPasswordResetLink(target);
+    return { ok: true };
+  } catch (error) {
+    return toFailure(error, "Failed to send the reset link");
+  }
+};
+
+export const getAdminJobCount = async (id: string): Promise<ActionResult<{ jobCount: number }>> => {
+  await requireCanManage(String(id));
+
+  try {
+    return { ok: true, jobCount: await countJobsCreatedBy(String(id)) };
+  } catch (error) {
+    return toFailure(error, "Failed to count the admin's jobs");
+  }
+};
+
+export const deleteAdmin = async (id: string): Promise<ActionResult> => {
+  await requireCanManage(String(id));
+
+  try {
+    await deleteAdminAccount(String(id));
+    return { ok: true };
+  } catch (error) {
+    return toFailure(error, "Failed to delete admin");
+  }
+};

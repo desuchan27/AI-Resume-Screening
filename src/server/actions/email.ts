@@ -67,58 +67,6 @@ export async function sendApplicantEmail(
   }
 }
 
-export async function sendAdminInvitationEmail(
-  email: string,
-  firstName: string,
-  lastName: string,
-  inviteLink: string
-): Promise<SendEmailResponse> {
-  try {
-    const resend = getResendClient();
-    if (!resend) {
-      return { success: false, error: "Missing Resend API Key" };
-    }
-
-    const { getAdminInvitationEmailHTML } = await import("@/lib/email-templates/admin-invitation");
-    
-    const htmlContent = getAdminInvitationEmailHTML(
-      firstName,
-      lastName,
-      inviteLink,
-      "24 hours"
-    );
-
-    const { data, error } = await resend.emails.send({
-      from: "Recruitment <recruitment@ai-resume-screening-project.me>",
-      to: [email],
-      subject: "Admin Invitation - Set Your Password",
-      html: htmlContent,
-    });
-
-    if (error) {
-      console.error("Resend error:", error);
-      return { success: false, error: error.message };
-    }
-
-    try {
-      await db.insert(emailLogs).values({
-        id: crypto.randomUUID(),
-        recipientEmail: email,
-        subject: "Admin Invitation - Set Your Password",
-        message: `Invitation sent to ${firstName} ${lastName}`,
-        status: "SENT",
-      });
-    } catch (logError) {
-      console.error("Failed to log email to database:", logError);
-    }
-
-    return { success: true, data };
-  } catch (error) {
-    console.error("Server action error:", error);
-    return { success: false, error: "Failed to send invitation email" };
-  }
-}
-
 export async function getApplicantEmails(email: string) {
     await requireRole("ADMIN");
 

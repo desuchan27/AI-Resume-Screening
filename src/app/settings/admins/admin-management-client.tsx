@@ -3,44 +3,26 @@
 import { useState } from "react";
 import { AdminTable } from "@/components/tables/admin-table";
 import { AdminForm } from "@/components/forms/admin-form";
-
-type Admin = {
-  id: string;
-  name: string;
-  firstName: string;
-  middleInitial: string | null;
-  lastName: string;
-  email: string;
-  role: "ADMIN" | "SUPERADMIN";
-  createdAt: Date;
-};
+import { assignableRoles } from "@/lib/roles";
+import type { AdminListItem } from "@/server/data/admin-accounts";
 
 type AdminManagementClientProps = {
-  admins: Admin[];
+  admins: AdminListItem[];
+  me: { id: string; role: string };
 };
 
-export function AdminManagementClient({ admins }: AdminManagementClientProps) {
-  const [showForm, setShowForm] = useState(false);
-  const [editingAdmin, setEditingAdmin] = useState<Admin | null>(null);
-
-  const handleEdit = (admin: Admin) => {
-    setEditingAdmin(admin);
-    setShowForm(true);
-  };
-
-  const handleCloseForm = () => {
-    setShowForm(false);
-    setEditingAdmin(null);
-  };
+export function AdminManagementClient({ admins, me }: AdminManagementClientProps) {
+  const [editingAdmin, setEditingAdmin] = useState<AdminListItem | null>(null);
 
   return (
     <>
-      <AdminTable admins={admins} onEdit={handleEdit} />
+      <AdminTable admins={admins} me={me} onEdit={setEditingAdmin} />
 
-      {showForm && (
+      {editingAdmin && (
         <AdminForm
           admin={editingAdmin}
-          onClose={handleCloseForm}
+          assignableRoles={assignableRoles(me.role)}
+          onClose={() => setEditingAdmin(null)}
         />
       )}
     </>
