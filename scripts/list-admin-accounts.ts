@@ -1,8 +1,8 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, inArray } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { emailLogs, user } from "@/db/schema";
 
-const INVITATION_SUBJECT = "Admin Invitation - Set Your Password";
+const INVITATION_SUBJECTS = ["Admin Invitation - Set Your Password", "Set up your AI Resume Screening account"];
 
 async function listAdminAccounts(): Promise<void> {
   const host = new URL(process.env.DATABASE_URL ?? "postgresql://unset").host;
@@ -18,16 +18,16 @@ async function listAdminAccounts(): Promise<void> {
       await db
         .select({ email: emailLogs.recipientEmail })
         .from(emailLogs)
-        .where(eq(emailLogs.subject, INVITATION_SUBJECT))
+        .where(inArray(emailLogs.subject, INVITATION_SUBJECTS))
     ).map((row) => row.email.toLowerCase()),
   );
 
-  // The first superadmin comes from first-run setup, so it never has an invitation; everyone else should.
-  const firstSuperadminId = users.find((row) => row.role === "SUPERADMIN")?.id;
+  // The first-run account (the owner, or before SEC-09 the first superadmin) never has an invitation; everyone else should.
+  const firstRunId = (users.find((row) => row.role === "OWNER") ?? users.find((row) => row.role === "SUPERADMIN"))?.id;
 
   const rows = users.map((row) => {
     const invited = invitedEmails.has(row.email.toLowerCase());
-    const firstRun = row.id === firstSuperadminId;
+    const firstRun = row.id === firstRunId;
     return {
       email: row.email,
       role: row.role,
@@ -41,7 +41,7 @@ async function listAdminAccounts(): Promise<void> {
 
   const toCheck = rows.filter((row) => row.review === "CHECK").length;
   console.log(
-    `\n${rows.length} accounts, ${toCheck} to check. "CHECK" means no invitation email was logged and it isn't the first superadmin:`,
+    `\n${rows.length} accounts, ${toCheck} to check. "CHECK" means no invitation email was logged and it isn't the first-run account:`,
   );
   console.log("it may have come from the old open sign-up. Delete unknown ones in Settings → Admins.");
 }

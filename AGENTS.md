@@ -6,7 +6,7 @@ This file defines the **target** standard, not a description of the current code
 
 ## Role of this app
 
-- Authenticated admin dashboard for recruiters (ADMIN, SUPERADMIN).
+- Authenticated admin dashboard for recruiters. Roles rank `OWNER` > `SUPERADMIN` > `ADMIN`; the matrix lives in `src/lib/roles.ts`.
 - Owner of the database schema, AI screening (Gemini), SAW scoring, email (Resend) and file storage (UploadThing).
 - Exposes a **narrow public API** consumed only by `job-screening-portal`. Nothing else is public.
 
@@ -17,7 +17,7 @@ This file defines the **target** standard, not a description of the current code
 | Framework | Next.js (App Router) + React 19, TypeScript `strict` |
 | Styling | Tailwind CSS v4 |
 | Database | PostgreSQL via Drizzle ORM (`src/db/schema.ts` is the only schema source) |
-| Auth | better-auth (email + password, sign-up disabled, invite only) |
+| Auth | better-auth (email + password, sign-up disabled; accounts created by an owner or superadmin) |
 | Validation | zod, on every server boundary |
 | AI | `@google/genai` (server only) |
 | Email | Resend (server only) |
@@ -41,7 +41,7 @@ src/
     <feature>/              feature components (applicant, job, interview, email)
   lib/                      pure helpers, no I/O, safe on client and server
   server/
-    auth/                   session + role guards (requireSession, requireRole)
+    auth/                   session + role guards (requireSession, requireRole, requireCanManage)
     data/                   read functions returning DTOs, `import "server-only"`
     actions/                "use server" mutations, one file per feature
     services/               gemini, email, uploadthing, saw: `import "server-only"`
@@ -79,12 +79,12 @@ Default exports only where Next.js requires them (`page`, `layout`, `route`, `er
 
 ## Security rules (non-negotiable)
 
-1. **Every server action authenticates.** The first line of every exported function in a `"use server"` file is `await requireSession()` or `await requireRole("SUPERADMIN")`. A `"use server"` file is a public HTTP endpoint; treat it as one.
+1. **Every server action authenticates.** The first line of every exported function in a `"use server"` file is `await requireSession()`, `await requireRole("SUPERADMIN")` or, for actions on another account, `await requireCanManage(id)`. `npm run check:actions` enforces it. A `"use server"` file is a public HTTP endpoint; treat it as one.
 2. **Never export internal helpers from a `"use server"` file.** Email senders, password-reset senders, SAW recompute, Gemini calls live in `src/server/services/*` with `import "server-only"`, never in `"use server"` files.
 3. **Validate every input with zod** in actions and route handlers. Never trust IDs, enums, URLs, or object shapes from the client.
 4. **Return DTOs, not rows.** Data functions select only the columns the UI needs. Never return `session`, `account`, password hashes, tokens, or full `user` rows.
 5. **Authorization is checked in the data layer**, not only in `proxy.ts`. `proxy.ts` is an optimistic redirect, not a security boundary.
-6. **Sign-up is disabled** (`emailAndPassword.disableSignUp: true`). Admins are created only by invitation or the first-run superadmin flow, which must itself be locked once a SUPERADMIN exists.
+6. **Sign-up is disabled** (`emailAndPassword.disableSignUp: true`). Accounts are created only by `src/server/services/admin-accounts.ts`: an owner or superadmin adds the profile and the new admin sets a password from a one-time link, or the first-run flow creates the single `OWNER` while the `user` table is empty. Never create users through a better-auth endpoint.
 7. **Public API (`/api/public/v1/*`)**
    - Authenticated server-to-server with a shared secret (`PORTAL_API_SECRET`) or HMAC signature. Never called from a browser.
    - No `Access-Control-Allow-Origin: *`. No CORS at all unless a browser genuinely needs it.
