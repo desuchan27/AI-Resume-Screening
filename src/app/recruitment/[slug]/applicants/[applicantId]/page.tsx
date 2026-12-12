@@ -149,7 +149,8 @@ export default async function ApplicantDetailPage({
     responseValuesByKey,
     /^\+?[\d\s()\-]{7,}$/,
   );
-  const hasEmailForMessaging = resolvedEmail !== "N/A";
+  // Messages go to the address on the application, which is the one the server sends to.
+  const messagingEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(app.email ?? "") ? app.email : null;
 
   // Format date
   const formatDate = (date: Date) => {
@@ -491,10 +492,10 @@ export default async function ApplicantDetailPage({
                   </div>
                 )}
 
-                {hasEmailForMessaging && (
+                {messagingEmail && (
                   <ApplicantMessageButton
                     applicantId={app.id}
-                    applicantEmail={resolvedEmail}
+                    applicantEmail={messagingEmail}
                     applicantName={app.name}
                     currentStatus={app.status}
                     jobTitle={job.title}

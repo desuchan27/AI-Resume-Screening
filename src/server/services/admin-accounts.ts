@@ -7,7 +7,8 @@ import { account, accountSetupToken, session, user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { assignableRoles, hasAtLeast, type Role } from "@/lib/roles";
-import { sendAccountSetupEmail } from "@/server/services/account-emails";
+import { appUrl } from "@/server/app-url";
+import { sendAccountSetupEmail } from "@/server/services/email/admin";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -46,8 +47,6 @@ export const SETUP_LINK_HOURS = 72;
 
 // Any fixed number works; it only has to be the same for every first-run request so they queue on one lock.
 const BOOTSTRAP_LOCK_ID = 590_210_001;
-
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://ai-resume-screening-amber.vercel.app";
 
 function normalizeProfile(input: AdminProfileInput): AdminProfileInput {
   const profile = {
@@ -126,7 +125,7 @@ async function issueSetupToken(tx: Tx, userId: string, createdBy: string): Promi
 function sendSetupLink(profile: AdminProfileInput, token: string): Promise<boolean> {
   return sendAccountSetupEmail(
     { email: profile.email, firstName: profile.firstName, lastName: profile.lastName },
-    `${APP_URL}/setup-password/${token}`,
+    appUrl(`/setup-password/${token}`),
     `${SETUP_LINK_HOURS} hours`,
   );
 }
@@ -300,6 +299,6 @@ export async function sendPasswordResetLink(target: { id: string; email: string 
     throw new AccountError("NOT_SET_UP", "This account isn't set up yet. Resend the setup link instead.");
   }
   await auth.api.requestPasswordReset({
-    body: { email: target.email, redirectTo: `${APP_URL}/reset-password` },
+    body: { email: target.email, redirectTo: appUrl("/reset-password") },
   });
 }

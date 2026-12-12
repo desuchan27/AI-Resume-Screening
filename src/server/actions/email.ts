@@ -1,69 +1,63 @@
 "use server";
 
-import { getResendClient } from "@/server/services/resend";
-
 import { db } from "@/db/drizzle";
-import { emailLogs } from "@/db/schema";
+import { emailLogs, jobApplication } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { requireRole } from "@/server/auth/guards";
+import { sendApplicantMessage as deliverApplicantMessage } from "@/server/services/email/applicant";
 
-interface SendEmailResponse {
-  success: boolean;
-  error?: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Resend's response data; typed when email moves to a service in SEC-04
-  data?: any;
-}
+const MAX_SUBJECT_LENGTH = 200;
+const MAX_MESSAGE_LENGTH = 10_000;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export async function sendApplicantEmail(
-  email: string,
-  subject: string,
-  message: string
-): Promise<SendEmailResponse> {
+type MessageResult = { ok: true } | { ok: false; code: string; message: string };
+
+// The caller names an application, never an address: the recipient is looked up here, so an admin session can only
+// email people who applied.
+export async function sendApplicantMessage(raw: {
+  applicationId: string;
+  subject: string;
+  message: string;
+}): Promise<MessageResult> {
   await requireRole("ADMIN");
 
+  const applicationId = typeof raw?.applicationId === "string" ? raw.applicationId : "";
+  const subject = typeof raw?.subject === "string" ? raw.subject.trim() : "";
+  const message = typeof raw?.message === "string" ? raw.message.trim() : "";
+  if (!applicationId || !subject || !message) {
+    return { ok: false, code: "INVALID_INPUT", message: "A subject and a message are required." };
+  }
+  if (subject.length > MAX_SUBJECT_LENGTH || message.length > MAX_MESSAGE_LENGTH) {
+    return {
+      ok: false,
+      code: "INVALID_INPUT",
+      message: `The subject can be at most ${MAX_SUBJECT_LENGTH} characters and the message ${MAX_MESSAGE_LENGTH}.`,
+    };
+  }
+
   try {
-    const resend = getResendClient();
-    if (!resend) {
-      return { success: false, error: "Missing Resend API Key" };
+    const [application] = await db
+      .select({ email: jobApplication.email })
+      .from(jobApplication)
+      .where(eq(jobApplication.id, applicationId))
+      .limit(1);
+    if (!application) {
+      return { ok: false, code: "NOT_FOUND", message: "Application not found." };
+    }
+    if (!EMAIL_PATTERN.test(application.email ?? "")) {
+      return { ok: false, code: "NO_EMAIL", message: "This applicant has no email address on file." };
     }
 
-    const { getApplicantEmailHTML } = await import("@/lib/email-templates/applicant-layout");
-
-    const htmlContent = getApplicantEmailHTML(
-      "", // Recipient name is embedded in the message usually, or we could extract it if we changed the potential caller signature
-      subject,
-      message
-    );
-
-    const { data, error } = await resend.emails.send({
-      from: "Recruitment <recruitment@ai-resume-screening-project.me>",
-      to: [email],
-      subject: subject,
-      html: htmlContent,
-    });
-
-    if (error) {
-      console.error("Resend error:", error);
-      return { success: false, error: error.message };
+    const result = await deliverApplicantMessage({ to: application.email, subject, message });
+    if (!result.ok) {
+      return result.reason === "NOT_CONFIGURED"
+        ? { ok: false, code: "EMAIL_OFF", message: "Email isn't configured on this server." }
+        : { ok: false, code: "DELIVERY_FAILED", message: "The email couldn't be sent. Try again later." };
     }
-
-    try {
-      await db.insert(emailLogs).values({
-        id: crypto.randomUUID(),
-        recipientEmail: email,
-        subject: subject,
-        message: message,
-        status: "SENT",
-      });
-    } catch (logError) {
-      console.error("Failed to log email to database:", logError);
-      // A logging failure doesn't fail the send.
-    }
-
-    return { success: true, data };
+    return { ok: true };
   } catch (error) {
-    console.error("Server action error:", error);
-    return { success: false, error: "Failed to send email internal server error" };
+    console.error("Failed to send applicant message:", error);
+    return { ok: false, code: "INTERNAL", message: "The email couldn't be sent." };
   }
 }
 
@@ -75,56 +69,10 @@ export async function getApplicantEmails(email: string) {
             .from(emailLogs)
             .where(eq(emailLogs.recipientEmail, email))
             .orderBy(desc(emailLogs.sentAt));
-        
+
         return { success: true, logs };
     } catch (error) {
         console.error("Failed to fetch email logs:", error);
         return { success: false, logs: [] };
-    }
-}
-
-export async function sendApplicationConfirmationEmail(
-  email: string,
-  jobTitle: string,
-  applicantData: any // Using any to avoid complex type imports here, or we can import ApplicantData if needed
-): Promise<SendEmailResponse> {
-    try {
-        const resend = getResendClient();
-        if (!resend) {
-            return { success: false, error: "Missing Resend API Key" };
-        }
-
-        const { getApplicationConfirmationEmailHTML } = await import("@/lib/email-templates/application-confirmation");
-        const htmlContent = getApplicationConfirmationEmailHTML(jobTitle, applicantData);
-        const subject = `Application Received - ${jobTitle}`;
-
-        const { data, error } = await resend.emails.send({
-            from: "Recruitment <recruitment@ai-resume-screening-project.me>",
-            to: [email],
-            subject: subject,
-            html: htmlContent,
-        });
-
-        if (error) {
-            console.error("Resend error:", error);
-            return { success: false, error: error.message };
-        }
-
-        try {
-            await db.insert(emailLogs).values({
-                id: crypto.randomUUID(),
-                recipientEmail: email,
-                subject: subject,
-                message: "Application Confirmation Email",
-                status: "SENT",
-            });
-        } catch (logError) {
-             console.error("Failed to log email:", logError);
-        }
-
-        return { success: true, data };
-    } catch (error) {
-        console.error("Failed to send confirmation email:", error);
-        return { success: false, error: "Failed to send confirmation email" };
     }
 }

@@ -102,7 +102,7 @@ export async function createInterview(data: CreateInterviewData) {
         }
 
         if (subject && message) {
-            const { sendApplicantEmail } = await import("@/server/actions/email");
+            const { sendApplicantMessage } = await import("@/server/services/email/applicant");
             
             // Custom messages can contain placeholders too.
             
@@ -119,7 +119,7 @@ export async function createInterview(data: CreateInterviewData) {
                 .replace(/{location}/g, location)
                 .replace(/{notes}/g, notes ? `Note: ${notes}` : "");
 
-            await sendApplicantEmail(applicant.email, subject, message);
+            await sendApplicantMessage({ to: applicant.email, subject, message });
         }
       }
     } catch (emailError) {
