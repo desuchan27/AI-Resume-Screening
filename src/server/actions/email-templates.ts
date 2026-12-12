@@ -5,6 +5,7 @@ import { emailTemplate, applicationStatusEnum } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/server/auth/guards";
+import { findUnknownPlaceholders, MESSAGE_PLACEHOLDERS } from "@/lib/email/render-message";
 
 type ApplicationStatus = typeof applicationStatusEnum.enumValues[number];
 
@@ -142,8 +143,36 @@ export async function getAllEmailTemplates() {
     }
 }
 
-export async function updateEmailTemplate(status: ApplicationStatus, subject: string, message: string) {
+const MAX_SUBJECT_LENGTH = 200;
+const MAX_MESSAGE_LENGTH = 10_000;
+
+type SaveResult = { ok: true } | { ok: false; code: string; message: string };
+
+// Templates are stored as plain text and escaped only when an email is rendered.
+export async function updateEmailTemplate(status: ApplicationStatus, subject: string, message: string): Promise<SaveResult> {
   await requireRole("ADMIN");
+
+  if (!(applicationStatusEnum.enumValues as readonly string[]).includes(status)) {
+    return { ok: false, code: "INVALID_INPUT", message: "Unknown application status." };
+  }
+  if (typeof subject !== "string" || typeof message !== "string" || !subject.trim() || !message.trim()) {
+    return { ok: false, code: "INVALID_INPUT", message: "A subject and a message are required." };
+  }
+  if (subject.length > MAX_SUBJECT_LENGTH || message.length > MAX_MESSAGE_LENGTH) {
+    return {
+      ok: false,
+      code: "INVALID_INPUT",
+      message: `The subject can be at most ${MAX_SUBJECT_LENGTH} characters and the message ${MAX_MESSAGE_LENGTH}.`,
+    };
+  }
+  const unknown = findUnknownPlaceholders(`${subject}\n${message}`);
+  if (unknown.length > 0) {
+    return {
+      ok: false,
+      code: "UNKNOWN_PLACEHOLDER",
+      message: `Unknown placeholder ${unknown.map((name) => `{${name}}`).join(", ")}. Available: ${MESSAGE_PLACEHOLDERS.map((name) => `{${name}}`).join(", ")}.`,
+    };
+  }
 
   try {
     const existing = await db.query.emailTemplate.findFirst({
@@ -164,9 +193,9 @@ export async function updateEmailTemplate(status: ApplicationStatus, subject: st
     }
 
     revalidatePath("/settings/email-management");
-    return { success: true };
+    return { ok: true };
   } catch (error) {
     console.error("Error updating email template:", error);
-    return { success: false, error: "Failed to update template" };
+    return { ok: false, code: "INTERNAL", message: "Failed to save the template." };
   }
 }

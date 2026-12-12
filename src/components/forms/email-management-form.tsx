@@ -1,22 +1,23 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Button } from "@/components/buttons/button";
 import { Input } from "@/components/forms/input";
 import { updateEmailTemplate } from "@/server/actions/email-templates";
-import { Save, Trash2, Edit2, Mail, Check, AlignLeft } from "lucide-react";
-import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
+import { Save, Edit2 } from "lucide-react";
+import { EmailPreview } from "@/components/email/email-preview";
+import { MESSAGE_PLACEHOLDERS } from "@/lib/email/render-message";
+import type { ApplicationStatus } from "@/types/job";
 
 type Template = {
   id: string;
-  status: string;
+  status: ApplicationStatus;
   subject: string;
   message: string;
   updatedAt: Date;
 };
 
-// Map status to a nice description
-const STATUS_LABELS: Record<string, string> = {
+const STATUS_LABELS: Record<ApplicationStatus, string> = {
   PENDING: "Pending Application",
   QUALIFIED: "Qualified",
   UNQUALIFIED: "Unqualified",
@@ -24,35 +25,26 @@ const STATUS_LABELS: Record<string, string> = {
   INTERVIEW: "Interview Invitation",
 };
 
-import { EmailPreview } from "@/components/email/email-preview";
-
 export function EmailManagementForm({
   initialTemplates,
 }: {
   initialTemplates: Template[];
 }) {
   const [templates, setTemplates] = useState(initialTemplates);
-  const [selectedStatus, setSelectedStatus] = useState<string>(
+  const [selectedStatus, setSelectedStatus] = useState<ApplicationStatus>(
     initialTemplates[0]?.status || "QUALIFIED",
   );
-  const [savingStatus, setSavingStatus] = useState<string | null>(null);
-
-  // Local state for the form to allow editing before saving
-  const [formState, setFormState] = useState<{
-    subject: string;
-    message: string;
-  }>({
-    subject: "",
-    message: "",
+  const [savingStatus, setSavingStatus] = useState<ApplicationStatus | null>(null);
+  const [formState, setFormState] = useState({
+    subject: initialTemplates[0]?.subject ?? "",
+    message: initialTemplates[0]?.message ?? "",
   });
 
-  // Update form state when selection changes
-  useEffect(() => {
-    const tmpl = templates.find((t) => t.status === selectedStatus);
-    if (tmpl) {
-      setFormState({ subject: tmpl.subject, message: tmpl.message });
-    }
-  }, [selectedStatus, templates]);
+  const selectStatus = (status: ApplicationStatus) => {
+    setSelectedStatus(status);
+    const tmpl = templates.find((t) => t.status === status);
+    setFormState({ subject: tmpl?.subject ?? "", message: tmpl?.message ?? "" });
+  };
 
   const handleInputChange = (field: "subject" | "message", value: string) => {
     setFormState((prev) => ({ ...prev, [field]: value }));
@@ -62,13 +54,12 @@ export function EmailManagementForm({
     setSavingStatus(selectedStatus);
     try {
       const result = await updateEmailTemplate(
-        selectedStatus as any,
+        selectedStatus,
         formState.subject,
         formState.message,
       );
 
-      if (result.success) {
-        // Update local source of truth
+      if (result.ok) {
         setTemplates((prev) =>
           prev.map((t) =>
             t.status === selectedStatus
@@ -76,11 +67,10 @@ export function EmailManagementForm({
               : t,
           ),
         );
-        // Simple success feedback could go here
       } else {
-        alert("Failed to save template");
+        alert(result.message);
       }
-    } catch (error) {
+    } catch {
       alert("An error occurred");
     } finally {
       setSavingStatus(null);
@@ -88,7 +78,6 @@ export function EmailManagementForm({
   };
 
   const handleCancel = () => {
-    // Revert to saved state
     const tmpl = templates.find((t) => t.status === selectedStatus);
     if (tmpl) {
       setFormState({ subject: tmpl.subject, message: tmpl.message });
@@ -96,16 +85,13 @@ export function EmailManagementForm({
   };
 
   return (
-    <div className="flex flex-col xl:flex-row gap-8 items-start h-[calc(100vh-140px)]">
-
-       {/* Middle Column: Editor (spans 4 cols on XL) */}
-       <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
+    <div className="flex flex-col xl:flex-row gap-8 items-start h-[calc(100vh-140px)]">       <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-6 h-full">
           <div className="flex flex-col gap-4 flex-1">
             <div className="flex flex-col gap-1.5">
               <label className="text-sm font-medium text-slate-500">Subject Line</label>
               <Input
-                label="" // Hidden label
+                label=""
                 value={formState.subject}
                 onChange={(e) => handleInputChange("subject", e.target.value)}
                 isMandatory
@@ -128,19 +114,12 @@ export function EmailManagementForm({
                 placeholder="Type your email message here..."
               />
               <p className="text-xs text-slate-500 mt-1">
-                Variables: <strong>{`{name}`}</strong> (Applicant Name), <strong>{`{jobTitle}`}</strong> (Job Position).
-                {selectedStatus === "INTERVIEW" && (
-                  <>
-                    <br />
-                    Additional variables: <strong>{`{date}, {time}, {location}, {notes}`}</strong>
-                  </>
-                )}
+                Plain text: a blank line starts a paragraph, and https links become clickable. Variables:{" "}
+                <strong>{MESSAGE_PLACEHOLDERS.map((name) => `{${name}}`).join(", ")}</strong>
+                {selectedStatus !== "INTERVIEW" && " (date, time, location and notes apply to interview emails)"}.
               </p>
             </div>
-          </div>
-
-          {/* Footer Actions */}
-          <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
+          </div>          <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
             <Button variant="outlined" onClick={handleCancel}>
               Cancel
             </Button>
@@ -154,10 +133,7 @@ export function EmailManagementForm({
             </Button>
           </div>
         </div>
-      </div>
-
-      {/* Right Column: Live Preview (spans 4 cols on XL) */}
-      <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
+      </div>      <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
          <div className="flex items-center gap-2 mb-[-1rem]">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Live Preview</span>
          </div>
@@ -173,10 +149,7 @@ export function EmailManagementForm({
                 } 
             />
          </div>
-      </div>
-
-            {/* Left Column: Editor (spans 4 cols on XL) */}
-      <div className="xl:col-span-4 flex flex-col gap-6 h-full">
+      </div>      <div className="xl:col-span-4 flex flex-col gap-6 h-full">
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col h-full">
             <div className="p-4 border-b border-slate-200 bg-slate-50">
                 <h3 className="font-semibold text-slate-900">Select Template</h3>
@@ -189,14 +162,12 @@ export function EmailManagementForm({
               return (
                 <button
                   key={template.status}
-                  onClick={() => setSelectedStatus(template.status)}
+                  onClick={() => selectStatus(template.status)}
                   className={`w-full text-left p-4 flex items-center justify-between transition-colors hover:bg-slate-50 ${
                     isSelected ? "bg-blue-50/50" : ""
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    {/* Only show active indicator if selected */}
-                    <div
+                  <div className="flex items-center gap-3">                    <div
                       className={`w-1 h-8 rounded-full transition-colors ${
                         isSelected ? "bg-accent" : "bg-transparent"
                       }`}
@@ -218,9 +189,7 @@ export function EmailManagementForm({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    {/* Edit Icon visual only since clicking the row selects it */}
-                    <div
+                  <div className="flex items-center gap-2">                    <div
                       className={`p-2 rounded-lg ${
                         isSelected
                           ? "bg-white text-blue-600 shadow-sm"
