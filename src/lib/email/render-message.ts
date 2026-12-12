@@ -49,17 +49,17 @@ export function applicantEmailLayout(input: { subject: string; trustedBodyHtml: 
       <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f4f4f5;">
         <table role="presentation" style="width: 100%; border-collapse: collapse;">
           <tr>
-            <td align="center" style="padding: 40px 0;">
-              <table role="presentation" style="width: 600px; max-width: 100%; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);">
+            <td class="email-outer" align="center" style="padding: 40px 0;">
+              <table class="email-card" role="presentation" style="width: 100%; max-width: 600px; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);">
                 <tr>
-                  <td style="padding: 40px 40px 24px; text-align: center; background: linear-gradient(135deg, #8fa31e 0%, #6d7d17 100%); border-radius: 8px 8px 0 0;">
+                  <td class="email-header" style="padding: 40px 40px 24px; text-align: center; background: linear-gradient(135deg, #8fa31e 0%, #6d7d17 100%); border-radius: 8px 8px 0 0;">
                     <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 600; line-height: 1.2;">
                       ${subject}
                     </h1>
                   </td>
                 </tr>
                 <tr>
-                  <td style="padding: 40px;">
+                  <td class="email-content" style="padding: 40px;">
                     <div style="font-size: 16px; line-height: 24px; color: #3f3f46;">
                       ${input.trustedBodyHtml}
                     </div>
@@ -71,7 +71,7 @@ export function applicantEmailLayout(input: { subject: string; trustedBodyHtml: 
                   </td>
                 </tr>
                 <tr>
-                  <td style="padding: 24px 40px; background-color: #f4f4f5; border-radius: 0 0 8px 8px;">
+                  <td class="email-footer" style="padding: 24px 40px; background-color: #f4f4f5; border-radius: 0 0 8px 8px;">
                     <p style="margin: 0; font-size: 12px; line-height: 18px; color: #71717a; text-align: center;">
                       © ${new Date().getFullYear()} Recruitment Team. All rights reserved.
                     </p>

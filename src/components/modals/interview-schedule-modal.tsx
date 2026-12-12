@@ -32,12 +32,10 @@ export function InterviewScheduleModal({
   applicantLink,
   applicantName = "Applicant",
 }: InterviewScheduleModalProps) {
-  // Initialize state from existingInterview if available
   const [date, setDate] = useState(
     existingInterview ? new Date(existingInterview.date).toISOString().split("T")[0] : ""
   );
   
-  // Extract time from Date object if existing
   const getInitialTime = () => {
       if (!existingInterview) return "";
       const d = new Date(existingInterview.date);
@@ -50,39 +48,29 @@ export function InterviewScheduleModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Email Preview State
   const [showEmailPreview, setShowEmailPreview] = useState(false);
   const [emailSubject, setEmailSubject] = useState("");
   const [emailMessage, setEmailMessage] = useState("");
   const [originalTemplate, setOriginalTemplate] = useState({ subject: "", message: "" });
-  const [isLoadingTemplate, setIsLoadingTemplate] = useState(false);
 
-  // Fetch template on open (only if creating new or if we want to allow re-sending update email? 
-  // For now, let's assume we allow sending email on create and maybe update if desired.
-  // The user request specifically mentioned "sending messages", implying the creation flow primarily.)
   useEffect(() => {
     if (isOpen) {
       const fetchTemplate = async () => {
-        setIsLoadingTemplate(true);
         const { template } = await getEmailTemplate("INTERVIEW");
         if (template) {
           setOriginalTemplate({ subject: template.subject, message: template.message });
-          // Initialize editable fields with template defaults
           setEmailSubject(template.subject);
           setEmailMessage(template.message);
         }
-        setIsLoadingTemplate(false);
       };
       
       fetchTemplate();
     }
   }, [isOpen]);
 
-  // Generate preview content based on current inputs
   const getPreviewMessage = () => {
-    let msg = emailMessage || originalTemplate.message;
+    const msg = emailMessage || originalTemplate.message;
     
-    // Format date/time for preview
     const dateObj = date ? new Date(date) : new Date();
     const dateStr = dateObj.toLocaleDateString("en-US", { 
         weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' 
@@ -117,24 +105,8 @@ export function InterviewScheduleModal({
       }
 
       let result;
-      
-      const emailData = showEmailPreview ? {
-          subject: emailSubject,
-          message: emailMessage, // Note: We pass the RAW message with placeholders needed by server? 
-          // ACTUALLY: The server action usually handles placeholder replacement.
-          // IF we allow the user to EDIT the text, they might have removed placeholders or typed static text.
-          // Strategy: Pass the fully formulated message?
-          // The server action currently does placeholder replacement on the TEMPLATE.
-          // If we pass custom message, we probably want to send the FINAL message from here OR 
-          // we pass the message with placeholders preserved if the user didn't touch them.
-          // BUT: The user sees the PREVIEW with replacements.
-          // BETTER APPROACH: The user edits the TEMPLATE (with placeholders) but sees the PREVIEW.
-          // If they type static text "Monday at 10am", that's fine too.
-          // Let's rely on the server to replace placeholders if they exist.
-      } : undefined;
 
       if (existingInterview?.id) {
-          // Update existing
           result = await updateInterview(existingInterview.id, {
               jobApplicationId: applicationId,
               date: interviewDate,
@@ -142,13 +114,11 @@ export function InterviewScheduleModal({
               notes,
           });
       } else {
-          // Create new
           result = await createInterview({
             jobApplicationId: applicationId,
             date: interviewDate,
             location,
             notes,
-            // Pass email data
             emailData: showEmailPreview ? {
                 subject: emailSubject,
                 message: emailMessage
@@ -162,7 +132,7 @@ export function InterviewScheduleModal({
       } else {
         setError(result.error as string);
       }
-    } catch (err) {
+    } catch {
       setError("An unexpected error occurred");
     } finally {
       setLoading(false);
@@ -175,7 +145,6 @@ export function InterviewScheduleModal({
         className={`bg-white rounded-xl shadow-xl w-full ${showEmailPreview ? 'max-w-4xl' : 'max-w-md'} transition-all duration-300 overflow-hidden animate-in fade-in zoom-in-95`}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <h2 className="text-lg font-semibold text-slate-900">
             {existingInterview ? "Edit Interview Details" : "Schedule Interview"}
@@ -189,7 +158,6 @@ export function InterviewScheduleModal({
         </div>
 
         <div className="flex flex-col md:flex-row">
-            {/* Form Side */}
             <form onSubmit={handleSubmit} className="p-6 space-y-4 flex-1 min-w-[320px]">
             <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-4">
@@ -229,8 +197,6 @@ export function InterviewScheduleModal({
                 rows={3}
                 />
             </div>
-
-            {/* Email Toggle */}
             {!existingInterview && (
                 <div className="border border-slate-200 rounded-lg p-3 bg-slate-50">
                     <button
@@ -305,7 +271,6 @@ export function InterviewScheduleModal({
             )}
             </form>
 
-            {/* Preview Side */}
             {showEmailPreview && (
                 <div className="border-t md:border-t-0 md:border-l border-slate-200 p-6 flex-1 bg-slate-50 flex flex-col gap-4 min-w-[400px]">
                     <h3 className="text-sm font-semibold text-slate-900">Email Configuration</h3>
@@ -319,20 +284,15 @@ export function InterviewScheduleModal({
                     <div className="flex-1 flex flex-col gap-2 min-h-[300px]">
                         <label className="text-sm font-medium text-slate-700">Message & Preview</label>
                          <div className="flex-1 border border-slate-200 rounded-lg overflow-hidden bg-white">
-                             {/* Tabs like switcher for Edit vs Preview could go here, but split view is handled by just editing raw text and seeing preview?
-                                 Or just show the preview and assume 'edit' means editing the variables in the form?
-                                 User request: "preview to modal... especially modifiable interview date".
-                                 So they likely want to edit the TEXT of the email.
-                              */}
                                <textarea 
                                     className="w-full p-3 text-sm h-[120px] border-b border-slate-200 resize-none focus:outline-none focus:bg-slate-50"
                                     value={emailMessage}
                                     onChange={(e) => setEmailMessage(e.target.value)}
                                     placeholder="Email message..."
                                />
-                               <div className="h-[300px] bg-slate-100 p-2 overflow-y-auto">
+                               <div className="bg-slate-100 p-2">
                                     <div className="text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wider text-center">Live Preview</div>
-                                    <div className="h-full">
+                                    <div>
                                         <EmailPreview 
                                             subject={emailSubject}
                                             message={getPreviewMessage()}
