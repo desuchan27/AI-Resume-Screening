@@ -57,9 +57,7 @@ export function getGeminiClient(): GoogleGenAI {
   return client;
 }
 
-let hasLoggedGeminiRegionUnsupported = false;
-
-function isGeminiRegionUnsupportedError(error: unknown): boolean {
+export function isGeminiRegionUnsupportedError(error: unknown): boolean {
   const message =
     error instanceof Error
       ? error.message
@@ -378,66 +376,3 @@ export async function analyzeApplication(params: {
     throw new Error("Failed to analyze application");
   }
 }
-
-/**
- * Extract text from uploaded files for downstream analysis.
- */
-export async function extractTextFromURL(fileUrl: string): Promise<string> {
-  if (!isGeminiConfigured()) {
-    return "";
-  }
-
-  try {
-    const fetchResponse = await fetch(fileUrl);
-
-    if (!fetchResponse.ok) {
-      console.error(
-        `[Gemini] Failed to fetch file: ${fetchResponse.status} ${fetchResponse.statusText}`,
-      );
-      return "";
-    }
-
-    const contentType = fetchResponse.headers.get("content-type") || "";
-    const arrayBuffer = await fetchResponse.arrayBuffer();
-    const base64Data = Buffer.from(arrayBuffer).toString("base64");
-
-    let mimeType = "application/pdf";
-    if (contentType.includes("image/png")) mimeType = "image/png";
-    else if (contentType.includes("image/jpeg")) mimeType = "image/jpeg";
-    else if (contentType.includes("image/webp")) mimeType = "image/webp";
-    else if (contentType.includes("pdf")) mimeType = "application/pdf";
-
-    const aiResponse = await getGeminiClient().models.generateContent({
-      model: "gemini-2.5-flash",
-      contents: [
-        {
-          text: "Extract all readable text from this file. Return only the extracted text.",
-        },
-        {
-          inlineData: {
-            data: base64Data,
-            mimeType,
-          },
-        },
-      ],
-    });
-
-    return aiResponse.text || "";
-  } catch (error) {
-    if (isGeminiRegionUnsupportedError(error)) {
-      if (!hasLoggedGeminiRegionUnsupported) {
-        console.warn(
-          "[Gemini] Text extraction is unavailable in this region. Continuing without Gemini OCR.",
-        );
-        hasLoggedGeminiRegionUnsupported = true;
-      }
-      return "";
-    }
-
-    console.error("Error extracting text from URL:", error);
-    return "";
-  }
-}
-
-export const extractTextFromPDF = extractTextFromURL;
-export const extractTextFromImage = extractTextFromURL;

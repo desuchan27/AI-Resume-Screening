@@ -246,6 +246,8 @@ export const jobApplication = pgTable("job_application", {
   email: text("email").notNull(),
   phone: text("phone").notNull(),
   image: text("image"),
+  // UploadThing key of the photo; null on rows saved before keys were stored.
+  imageKey: text("image_key"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
@@ -269,6 +271,8 @@ export const applicationAttachment = pgTable("application_attachment", {
   jobApplicationId: text("job_application_id").notNull().references(() => jobApplication.id, { onDelete: "cascade" }),
   jobRequirementId: text("job_requirement_id").references(() => jobRequirement.id), 
   fileUrl: text("file_url").notNull(),
+  // UploadThing key the URL was built from; null on rows saved before keys were stored.
+  fileKey: text("file_key"),
   fileName: text("file_name"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),

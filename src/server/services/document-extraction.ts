@@ -1,5 +1,7 @@
 import "server-only";
-import { getGeminiClient, isGeminiConfigured } from "@/lib/gemini";
+import { getGeminiClient, isGeminiConfigured, isGeminiRegionUnsupportedError } from "@/lib/gemini";
+import { StorageError, type AllowedMimeType } from "@/lib/uploaded-files";
+import { downloadUploadedFile } from "@/server/services/storage";
 import {
   PERSONAL_FIELD_ALIASES,
   PERSONAL_FIELD_KEYS,
@@ -17,6 +19,44 @@ export type SourceMatcher = {
 
 const GEMINI_MODEL = "gemini-2.5-flash";
 const MAX_PROMPT_TEXT_LENGTH = 18_000;
+
+let regionWarningLogged = false;
+
+export async function extractText(file: { bytes: Buffer; mimeType: AllowedMimeType }): Promise<string> {
+  if (!isGeminiConfigured()) return "";
+
+  try {
+    const response = await getGeminiClient().models.generateContent({
+      model: GEMINI_MODEL,
+      contents: [
+        { text: "Extract all readable text from this file. Return only the extracted text." },
+        { inlineData: { data: file.bytes.toString("base64"), mimeType: file.mimeType } },
+      ],
+    });
+    return response.text || "";
+  } catch (error) {
+    if (isGeminiRegionUnsupportedError(error)) {
+      if (!regionWarningLogged) {
+        console.warn("[Gemini] Text extraction is unavailable in this region. Continuing without Gemini OCR.");
+        regionWarningLogged = true;
+      }
+      return "";
+    }
+    console.error("Text extraction failed:", error);
+    return "";
+  }
+}
+
+// For follow-up work on a saved application: a file that can't be downloaded is logged and skipped.
+export async function extractTextFromKey(key: string): Promise<string> {
+  try {
+    return await extractText(await downloadUploadedFile(key));
+  } catch (error) {
+    if (!(error instanceof StorageError)) throw error;
+    console.warn(`[storage] skipped file ${key}: ${error.code}`);
+    return "";
+  }
+}
 
 function cleanExtractedValue(value?: string): string | undefined {
   if (!value) return undefined;

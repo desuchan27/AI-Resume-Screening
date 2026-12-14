@@ -182,7 +182,7 @@ function toPublicFormSchema(schema: ApplicationFormGroup[]): PublicFormGroup[] {
   return first ? [normalizeFirstGroup(first), ...rest] : [];
 }
 
-async function loadDocumentRequirements(jobId: string): Promise<PublicDocumentRequirement[]> {
+export async function loadDocumentRequirements(jobId: string): Promise<PublicDocumentRequirement[]> {
   const rows = await db
     .select({
       id: jobRequirement.id,

@@ -13,12 +13,14 @@ import {
   jobScoringBand,
 } from "@/db/schema";
 import { normalizeFieldKey, normalizeRecordKeys } from "@/lib/applicant-fields";
-import { analyzeApplication, extractTextFromURL, GeminiNotConfiguredError } from "@/lib/gemini";
+import { analyzeApplication, GeminiNotConfiguredError } from "@/lib/gemini";
+import { extractTextFromKey } from "@/server/services/document-extraction";
 import { sendApplicationConfirmation } from "@/server/services/email/applicant";
+import { fileUrlFromKey } from "@/server/services/storage";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 import type { SubmitInput, SubmitResult } from "./contract";
 import { PublicApiError } from "./errors";
-import { requireOpenJob } from "./jobs";
+import { loadDocumentRequirements, requireOpenJob } from "./jobs";
 
 type PersonalDetails = {
   firstName: string;
@@ -28,7 +30,7 @@ type PersonalDetails = {
   phone: string;
 };
 
-type Attachment = { requirementId: string; urls: string[] };
+type Attachment = { requirementId: string; keys: string[] };
 
 type Submission = {
   applicationId: string;
@@ -36,7 +38,7 @@ type Submission = {
   personal: PersonalDetails;
   screeningAnswers: Record<string, unknown>;
   rawFormResponses: Record<string, unknown> | undefined;
-  applicantImage: string | null;
+  photoKey: string | null;
   attachments: Attachment[];
 };
 
@@ -61,13 +63,20 @@ function resolvePersonalDetails(
   };
 }
 
-function toAttachments(requirements: SubmitInput["step1"]["requirements"]): Attachment[] {
-  return Object.entries(requirements)
-    .map(([requirementId, value]) => ({
-      requirementId,
-      urls: (Array.isArray(value) ? value : [value]).filter((url): url is string => Boolean(url)),
-    }))
-    .filter((attachment) => attachment.urls.length > 0);
+async function toAttachments(jobId: string, documents: SubmitInput["documents"]): Promise<Attachment[]> {
+  const requirementIds = new Set((await loadDocumentRequirements(jobId)).map((requirement) => requirement.id));
+  const byRequirement = new Map<string, string[]>();
+
+  documents.forEach((document, index) => {
+    if (!requirementIds.has(document.requirementId)) {
+      throw new PublicApiError("VALIDATION_FAILED", [
+        { path: `documents.${index}.requirementId`, message: "Not a requirement of this job." },
+      ]);
+    }
+    byRequirement.set(document.requirementId, [...(byRequirement.get(document.requirementId) ?? []), document.fileKey]);
+  });
+
+  return Array.from(byRequirement, ([requirementId, keys]) => ({ requirementId, keys }));
 }
 
 async function saveApplication(submission: Submission, storedResponses: Record<string, unknown>): Promise<void> {
@@ -103,7 +112,8 @@ async function saveApplication(submission: Submission, storedResponses: Record<s
       lastName: personal.lastName,
       email: personal.email,
       phone: personal.phone,
-      image: submission.applicantImage,
+      image: submission.photoKey ? fileUrlFromKey(submission.photoKey) : null,
+      imageKey: submission.photoKey,
     });
 
     const responseRows = Object.entries(storedResponses).flatMap(([fieldKey, value]) => {
@@ -114,13 +124,14 @@ async function saveApplication(submission: Submission, storedResponses: Record<s
     });
     if (responseRows.length > 0) await tx.insert(applicationFormResponse).values(responseRows);
 
-    const attachmentRows = submission.attachments.flatMap(({ requirementId, urls }) =>
-      urls.map((fileUrl) => ({
+    const attachmentRows = submission.attachments.flatMap(({ requirementId, keys }) =>
+      keys.map((fileKey) => ({
         id: crypto.randomUUID(),
         jobApplicationId: applicationId,
         jobRequirementId: requirementId,
-        fileUrl,
-        fileName: fileUrl.split("/").pop() || "Unknown File",
+        fileUrl: fileUrlFromKey(fileKey),
+        fileKey,
+        fileName: fileKey,
       })),
     );
     if (attachmentRows.length > 0) await tx.insert(applicationAttachment).values(attachmentRows);
@@ -128,9 +139,9 @@ async function saveApplication(submission: Submission, storedResponses: Record<s
 }
 
 async function sendConfirmation(submission: Submission, requirementNames: Map<string, string>): Promise<void> {
-  const documentNames = submission.attachments.flatMap(({ requirementId, urls }) => {
+  const documentNames = submission.attachments.flatMap(({ requirementId, keys }) => {
     const name = requirementNames.get(requirementId) || "Document";
-    return urls.map((_, index) => (urls.length > 1 ? `${name} ${index + 1}` : name));
+    return keys.map((_, index) => (keys.length > 1 ? `${name} ${index + 1}` : name));
   });
 
   await sendApplicationConfirmation(submission.personal.email, {
@@ -149,16 +160,16 @@ async function analyzeSubmission(
   const requirementNames = new Map(requirements.map((requirement) => [requirement.id, requirement.name]));
 
   const documents: { fileName: string; text: string; fileUrl: string }[] = [];
-  for (const { requirementId, urls } of submission.attachments) {
+  for (const { requirementId, keys } of submission.attachments) {
     const name = requirementNames.get(requirementId) || "Document";
-    for (const url of urls) {
+    for (const key of keys) {
       // Same naming as re-analysis, so results from both read the same way.
-      const fileName = urls.length > 1 ? `${name} - ${url.split("/").pop() || "file"}` : name;
-      const text = await extractTextFromURL(url);
+      const fileName = keys.length > 1 ? `${name} - ${key}` : name;
+      const text = await extractTextFromKey(key);
       if (text) {
-        documents.push({ fileName, text, fileUrl: url });
+        documents.push({ fileName, text, fileUrl: fileUrlFromKey(key) });
       } else {
-        console.warn(`[public-api] no text extracted from ${fileName} (${url})`);
+        console.warn(`[public-api] no text extracted from ${fileName} (${key})`);
       }
     }
   }
@@ -192,7 +203,7 @@ async function analyzeSubmission(
       screeningAnswers: { ...submission.screeningAnswers, dynamicFormResponses: submission.rawFormResponses },
       documents,
     },
-    applicantPhotoUrl: submission.applicantImage || undefined,
+    applicantPhotoUrl: submission.photoKey ? fileUrlFromKey(submission.photoKey) : undefined,
     jobRequirementPreferences: requirements.map((requirement) => ({ requirementName: requirement.name })),
     scoringBands: scoringBands.map((band) => ({
       minScore: band.minScore,
@@ -273,8 +284,8 @@ export async function submitApplication(input: SubmitInput): Promise<SubmitResul
     personal,
     screeningAnswers,
     rawFormResponses: input.applicationFormResponses ?? undefined,
-    applicantImage: input.step1.applicantImage?.trim() || null,
-    attachments: toAttachments(input.step1.requirements),
+    photoKey: input.photoKey ?? null,
+    attachments: await toAttachments(job.id, input.documents),
   };
 
   await saveApplication(submission, storedResponses);
