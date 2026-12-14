@@ -20,6 +20,7 @@ export const RATE_LIMIT_RULES = {
   "submit-email-job": [{ max: 3, seconds: DAY }],
   "verify-send-email": [{ max: 3, seconds: 15 * MINUTE }],
   "verify-send-ip": [{ max: 10, seconds: HOUR }],
+  "upload-ip": [{ max: 30, seconds: 10 * MINUTE }],
   "gemini-global": [{ max: 300, seconds: HOUR }],
   "sign-in-email": [
     { max: 5, seconds: MINUTE },

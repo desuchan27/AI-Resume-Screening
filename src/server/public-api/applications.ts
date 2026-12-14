@@ -12,6 +12,7 @@ import { enforceLimit } from "@/server/services/rate-limit";
 import type { ApplicantContext } from "./auth";
 import type { SubmitInput, SubmitResult } from "./contract";
 import { readVerificationToken } from "./email-verification";
+import { claimUploads, requireOwnedUploads } from "./uploads";
 import { PublicApiError, type FieldError } from "./errors";
 import { buildResponsesSchema } from "./form-validation";
 import { loadDocumentRequirements, loadFormSchema, loadPublicFormSchema, requireOpenJob } from "./jobs";
@@ -117,6 +118,11 @@ export async function submitApplication(input: SubmitInput, applicant: Applicant
   const personal = personalDetails(responses);
   if (personal.email !== verified.email) throw new PublicApiError("EMAIL_NOT_VERIFIED");
 
+  const uploadedKeys = [
+    ...(input.photoKey ? [{ key: input.photoKey, path: "photoKey" }] : []),
+    ...input.documents.map((document, index) => ({ key: document.fileKey, path: `documents.${index}.fileKey` })),
+  ];
+  await requireOwnedUploads(uploadedKeys, applicant);
   const attachments = await validateDocuments(job.id, input);
   const itemIds = await formItemIds(job.id);
   const applicationId = crypto.randomUUID();
@@ -147,6 +153,9 @@ export async function submitApplication(input: SubmitInput, applicant: Applicant
       consentGivenAt: new Date(),
       consentNoticeVersion: input.consent.noticeVersion,
     });
+
+    // Claimed inside the transaction, so two submissions can't both take the same files.
+    await claimUploads(tx, uploadedKeys.map((entry) => entry.key), applicant, applicationId);
 
     const responseRows = Object.entries(responses).flatMap(([fieldKey, value]) => {
       const itemId = itemIds.get(fieldKey);
