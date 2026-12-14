@@ -1,5 +1,5 @@
 import "server-only";
-import { getApplicantEmailHTML } from "@/lib/email-templates/applicant-layout";
+import { renderApplicantEmail } from "@/lib/email/render-message";
 import {
   getApplicationConfirmationEmailHTML,
   type ApplicantData,
@@ -10,7 +10,7 @@ export function sendApplicantMessage(input: { to: string; subject: string; messa
   return sendEmail({
     to: input.to,
     subject: input.subject,
-    html: getApplicantEmailHTML("", input.subject, input.message),
+    html: renderApplicantEmail({ subject: input.subject, message: input.message }),
     logMessage: input.message,
   });
 }

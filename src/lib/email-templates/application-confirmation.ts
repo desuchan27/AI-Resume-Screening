@@ -1,5 +1,5 @@
 
-import { getApplicantEmailHTML } from "./applicant-layout";
+import { applicantEmailLayout } from "@/lib/email/render-message";
 
 
 export type ApplicantData = {
@@ -62,9 +62,7 @@ export function getApplicationConfirmationEmailHTML(
   data: ApplicantData
 ): string {
   const { documents, step2, step3 = {}, fieldLabels = {} } = data;
-  const name = `${step2.firstName} ${step2.lastName}`; // Keep it simple for email greeting
 
-  // Build Personal Info Section
   const personalInfoHtml = `
     <h3 style="color: #334155; font-size: 16px; margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px;">Personal Information</h3>
     <table style="width: 100%; border-collapse: collapse; font-size: 14px; color: #475569;">
@@ -106,12 +104,10 @@ export function getApplicationConfirmationEmailHTML(
     `
     : "";
 
-  // Build Documents Section with Black Buttons
   let documentsHtml = "";
   if (documents && documents.length > 0) {
     let buttonsHtml = "";
     
-    // Explicitly iterate the structured documents
     for (const doc of documents) {
         if (!doc.url) continue;
 
@@ -149,22 +145,9 @@ export function getApplicationConfirmationEmailHTML(
     <p style="margin-top: 24px;">We will review your application and get back to you soon.</p>
   `;
 
-  return getApplicantEmailHTML(
-    name,
-    `Application Received - ${jobTitle}`,
-    messageBody
-  );
+  return applicantEmailLayout({
+    subject: `Application Received - ${jobTitle}`,
+    trustedBodyHtml: messageBody,
+  });
 }
 
-// Helper to decode filename from URL if encoded
-function decodedFilename(filename: string): string {
-    try {
-        return decodeURIComponent(filename);
-    } catch {
-        return filename;
-    }
-}
-
-function truncate(str: string, n: number) {
-  return (str.length > n) ? str.slice(0, n-1) + '&hellip;' : str;
-}

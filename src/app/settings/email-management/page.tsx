@@ -18,8 +18,7 @@ export default async function EmailManagementPage() {
                     Error loading templates: {error}
                 </div>
             ) : (
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                <EmailManagementForm initialTemplates={templates as any[]} />
+                <EmailManagementForm initialTemplates={templates ?? []} />
             )}
         </>
     );
