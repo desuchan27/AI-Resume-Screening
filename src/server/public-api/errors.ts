@@ -1,4 +1,5 @@
 import { ZodError } from "zod";
+import { RateLimitError, retryMessage } from "@/lib/rate-limit-error";
 import type { PublicApiErrorCode } from "./contract";
 
 export type { PublicApiErrorCode };
@@ -33,6 +34,13 @@ export function toErrorResponse(error: unknown, headers?: HeadersInit): Response
   if (error instanceof ZodError) {
     const fields = error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
     return Response.json(errorBody("VALIDATION_FAILED", fields), { status: 400, headers });
+  }
+
+  if (error instanceof RateLimitError) {
+    const body = { ok: false as const, error: { code: "RATE_LIMITED" as const, message: retryMessage(error.retryAfterSeconds) } };
+    const withRetry = new Headers(headers);
+    withRetry.set("Retry-After", String(error.retryAfterSeconds));
+    return Response.json(body, { status: 429, headers: withRetry });
   }
 
   if (error instanceof PublicApiError) {

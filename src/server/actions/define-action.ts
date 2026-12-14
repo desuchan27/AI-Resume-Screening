@@ -2,6 +2,7 @@ import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { z, ZodError, type ZodType } from "zod";
 import { AuthError, requireCanManage, requireRole, requireSession, type Role } from "@/server/auth/guards";
+import { RateLimitError, retryMessage } from "@/lib/rate-limit-error";
 import { AccountError } from "@/server/services/admin-accounts";
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
@@ -14,6 +15,7 @@ export type ActionErrorCode =
   | "NOT_FOUND"
   | "CONFLICT"
   | "UNAVAILABLE"
+  | "RATE_LIMITED"
   | "INTERNAL";
 
 export type ActionFailure = {
@@ -59,6 +61,7 @@ function toActionError(error: unknown, name: string): ActionFailure {
   if (error instanceof ActionError) {
     return { ok: false, code: error.code, message: error.message, ...(error.fields && { fields: error.fields }) };
   }
+  if (error instanceof RateLimitError) return { ok: false, code: "RATE_LIMITED", message: retryMessage(error.retryAfterSeconds) };
   if (error instanceof AccountError) return { ok: false, code: error.code, message: error.message };
   console.error(`[action] ${name} failed:`, error);
   return { ok: false, code: "INTERNAL", message: "Something went wrong. Try again." };
