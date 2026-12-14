@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth";
 import { adminProfileSchema, firstOwnerSchema } from "@/schemas/account";
 import { id, noInput } from "@/schemas/common";
 import { ActionError, defineAction } from "@/server/actions/define-action";
+import { enforceLimit } from "@/server/services/rate-limit";
 import { countJobsCreatedBy, listAdminAccounts } from "@/server/data/admin-accounts";
 import {
   completeAccountSetup,
@@ -46,6 +47,8 @@ export const signIn = defineAction({
   access: "public",
   input: z.object({ email: z.string().trim().max(254), password: z.string().max(200) }),
   handler: async ({ email, password }) => {
+    // Server actions call auth.api directly, which skips better-auth's HTTP rate limit.
+    await enforceLimit("sign-in-email", email);
     try {
       await auth.api.signInEmail({ body: { email, password } });
     } catch (error) {

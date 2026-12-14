@@ -4,6 +4,7 @@ import { buildBarsRubricText, DEFAULT_BARS_SCORING_BANDS, type ScoringBandInput 
 import { detectInjectionSignals, UNTRUSTED_DATA_RULE, wrapUntrusted } from "@/lib/prompt-safety";
 import { DOCUMENT_AUTHENTICITY, screeningResponseSchema, screeningResult, type ScreeningResult } from "@/schemas/ai-screening";
 import { analysisModel, getGeminiClient } from "@/server/services/gemini";
+import { enforceLimit } from "@/server/services/rate-limit";
 import type { AIScreeningResult, RedFlagAnalysis } from "@/types/job";
 
 export type AnalysisInput = {
@@ -140,6 +141,7 @@ function toStoredResult(input: AnalysisInput, output: ScreeningResult, signals: 
 
 export async function analyzeApplication(input: AnalysisInput): Promise<AIScreeningResult> {
   const ai = getGeminiClient();
+  await enforceLimit("gemini-global", "global");
   const answers = JSON.stringify({ personalInfo: input.applicant.personalInfo, answers: input.applicant.answers }, null, 2);
   const parts = [
     { text: jobContext(input) },

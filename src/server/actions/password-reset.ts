@@ -7,12 +7,15 @@ import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { email } from "@/schemas/common";
 import { ActionError, defineAction } from "@/server/actions/define-action";
 import { appUrl } from "@/server/app-url";
+import { enforceLimit } from "@/server/services/rate-limit";
 
 export const requestPasswordReset = defineAction({
   name: "requestPasswordReset",
   access: "public",
   input: z.object({ email }),
   handler: async ({ email: address }) => {
+    // Server actions call auth.api directly, which skips better-auth's HTTP rate limit.
+    await enforceLimit("reset-email", address);
     try {
       await auth.api.requestPasswordReset({
         body: { email: address, redirectTo: appUrl("/reset-password") },

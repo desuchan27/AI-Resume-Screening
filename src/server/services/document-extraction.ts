@@ -9,6 +9,8 @@ import {
   isGeminiRegionUnsupportedError,
 } from "@/server/services/gemini";
 import { StorageError, type AllowedMimeType } from "@/lib/uploaded-files";
+import { RateLimitError } from "@/lib/rate-limit-error";
+import { enforceLimit } from "@/server/services/rate-limit";
 import { downloadUploadedFile } from "@/server/services/storage";
 import {
   PERSONAL_FIELD_ALIASES,
@@ -32,6 +34,7 @@ export async function extractText(file: { bytes: Buffer; mimeType: AllowedMimeTy
   if (!isGeminiConfigured()) return "";
 
   try {
+    await enforceLimit("gemini-global", "global");
     const response = await getGeminiClient().models.generateContent({
       model: extractionModel(),
       config: {
@@ -43,6 +46,10 @@ export async function extractText(file: { bytes: Buffer; mimeType: AllowedMimeTy
     });
     return response.text || "";
   } catch (error) {
+    if (error instanceof RateLimitError) {
+      console.warn("[Gemini] hourly call limit reached; text extraction skipped.");
+      return "";
+    }
     if (isGeminiRegionUnsupportedError(error)) {
       if (!regionWarningLogged) {
         console.warn("[Gemini] Text extraction is unavailable in this region. Continuing without Gemini OCR.");
@@ -200,6 +207,7 @@ async function extractValuesWithGemini(text: string, sourceMatchers: SourceMatch
   ) as [string, ...string[]];
 
   try {
+    await enforceLimit("gemini-global", "global");
     const { values } = await generateValidated(
       async () => {
         const response = await getGeminiClient().models.generateContent({
@@ -228,6 +236,7 @@ async function extractValuesWithGemini(text: string, sourceMatchers: SourceMatch
     return mapped;
   } catch (error) {
     if (error instanceof AiOutputError) console.warn(`[prefill] ${error.message}`);
+    else if (error instanceof RateLimitError) console.warn("[Gemini] hourly call limit reached; prefill extraction skipped.");
     else console.error("Gemini structured extraction failed:", error);
     return {};
   }

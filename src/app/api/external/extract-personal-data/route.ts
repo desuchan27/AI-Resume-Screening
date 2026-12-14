@@ -3,6 +3,7 @@ import { z } from "zod";
 import { PublicApiError, toErrorResponse } from "@/server/public-api/errors";
 import { requireOpenJob } from "@/server/public-api/jobs";
 import { prefillNamedDocuments } from "@/server/public-api/prefill";
+import { enforceLimit } from "@/server/services/rate-limit";
 import { keyFromFileUrl } from "@/server/services/storage";
 
 // Superseded by POST /api/public/v1/applications/prefill. API-03 deletes this route once the portal has switched.
@@ -27,6 +28,8 @@ export function OPTIONS() {
 
 export async function POST(req: NextRequest) {
   try {
+    const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    await enforceLimit("prefill-ip", clientIp);
     const input = legacyPrefillInput.parse(await req.json().catch(() => null));
     const job = await requireOpenJob(input.jobId);
 
