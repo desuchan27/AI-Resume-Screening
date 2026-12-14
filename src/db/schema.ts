@@ -250,6 +250,9 @@ export const jobApplication = pgTable("job_application", {
   // UploadThing key of the photo; null on rows saved before keys were stored.
   imageKey: text("image_key"),
   analysisStatus: analysisStatusEnum("analysis_status").default("PENDING").notNull(),
+  // Null on rows saved before consent was captured from the applicant (it used to be hard-coded).
+  consentGivenAt: timestamp("consent_given_at", { withTimezone: true }),
+  consentNoticeVersion: text("consent_notice_version"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),

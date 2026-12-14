@@ -154,6 +154,8 @@ export const getApplicationById = defineAction({
         phone: jobApplication.phone,
         image: jobApplication.image,
         analysisStatus: jobApplication.analysisStatus,
+        consentGivenAt: jobApplication.consentGivenAt,
+        consentNoticeVersion: jobApplication.consentNoticeVersion,
         createdAt: jobApplication.createdAt,
         updatedAt: jobApplication.updatedAt,
         analysisScore: aiAnalysis.score,
@@ -252,6 +254,8 @@ export const getApplicationById = defineAction({
       analysis: app.analysisText || "No AI analysis available yet",
       analysisResultJson: app.analysisResultJson,
       analysisStatus: app.analysisStatus,
+      consentGivenAt: app.consentGivenAt,
+      consentNoticeVersion: app.consentNoticeVersion,
       submittedAt: app.createdAt,
       updatedAt: app.updatedAt,
       attachments: attachments.map((att) => ({
