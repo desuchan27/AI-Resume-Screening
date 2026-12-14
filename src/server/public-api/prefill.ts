@@ -16,6 +16,7 @@ import type { PrefillInput, PrefillResult } from "./contract";
 import { enforceLimit } from "@/server/services/rate-limit";
 import type { ApplicantContext } from "./auth";
 import { PublicApiError } from "./errors";
+import { requireOwnedUploads } from "./uploads";
 import { loadDocumentRequirements, loadFormSchema, requireOpenJob } from "./jobs";
 
 type PrefillValue = string | string[];
@@ -202,6 +203,10 @@ async function prefillNamedDocuments(
 export async function prefillApplication(input: PrefillInput, applicant: ApplicantContext): Promise<PrefillResult> {
   await enforceLimit("prefill-ip", applicant.ip ?? "unknown");
   const job = await requireOpenJob(input.jobId);
+  await requireOwnedUploads(
+    input.documents.map((document, index) => ({ key: document.fileKey, path: `documents.${index}.fileKey` })),
+    applicant,
+  );
   const requirementNames = new Map(
     (await loadDocumentRequirements(job.id)).map((requirement) => [requirement.id, requirement.name]),
   );

@@ -9,6 +9,7 @@ import {
   real,
   integer,
   uniqueIndex,
+  index,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { ApplicationFormFieldType, ApplicationFormGroup } from "@/types/application-form";
@@ -274,6 +275,21 @@ export const emailVerification = pgTable("email_verification", {
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }).enableRLS();
+
+export const uploadKindEnum = pgEnum("upload_kind", ["photo", "document"]);
+
+// Every file an applicant uploads through the portal, tied to the applicant session that uploaded it.
+// Prefill and submit accept only the caller's own unclaimed uploads; submit claims them, and unclaimed
+// rows older than a day are deleted with their files by /api/cron/cleanup-uploads.
+export const applicantUpload = pgTable("applicant_upload", {
+  key: text("key").primaryKey(),
+  sessionId: text("session_id").notNull(),
+  kind: uploadKindEnum("kind").notNull(),
+  fileName: text("file_name").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  jobApplicationId: text("job_application_id").references(() => jobApplication.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("applicant_upload_session_idx").on(t.sessionId)]).enableRLS();
 
 // Fixed-window request counters for rate limits (src/server/services/rate-limit.ts), shared by every
 // server instance. One row per rule, window length and identifier.
