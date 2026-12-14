@@ -2,8 +2,8 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { user } from "@/db/schema";
-import { getAccountSetupEmailHTML } from "@/lib/email-templates/account-setup";
-import { getPasswordResetEmailHTML } from "@/lib/email-templates/password-reset";
+import { buildAccountSetupEmail } from "@/emails/account-setup";
+import { buildPasswordResetEmail } from "@/emails/password-reset";
 import { PASSWORD_RESET_LINK_MINUTES } from "@/lib/password-policy";
 import { isEmailConfigured, sendEmail } from "@/server/services/email/client";
 
@@ -15,10 +15,11 @@ export async function sendAccountSetupEmail(to: Recipient, setupLink: string, ex
     console.info(`[account setup] email is off; setup link for ${to.email}: ${setupLink}`);
     return false;
   }
+  const email = buildAccountSetupEmail({ firstName: to.firstName, lastName: to.lastName, setupLink, expiresIn });
   const result = await sendEmail({
     to: to.email,
-    subject: "Set up your AI Resume Screening account",
-    html: getAccountSetupEmailHTML(to.firstName, to.lastName, setupLink, expiresIn),
+    subject: email.subject,
+    html: email.html,
     logMessage: `Account setup link sent to ${to.firstName} ${to.lastName}`,
   });
   return result.ok;
@@ -34,15 +35,16 @@ export async function sendPasswordReset(email: string, resetLink: string): Promi
   if (!account) {
     return;
   }
+  const message = buildPasswordResetEmail({
+    firstName: account.firstName,
+    lastName: account.lastName,
+    resetLink,
+    expiresIn: `${PASSWORD_RESET_LINK_MINUTES} minutes`,
+  });
   await sendEmail({
     to: email,
-    subject: "Password Reset Request",
-    html: getPasswordResetEmailHTML(
-      account.firstName,
-      account.lastName,
-      resetLink,
-      `${PASSWORD_RESET_LINK_MINUTES} minutes`,
-    ),
+    subject: message.subject,
+    html: message.html,
     logMessage: `Password reset link sent to ${account.firstName} ${account.lastName}`,
   });
 }
