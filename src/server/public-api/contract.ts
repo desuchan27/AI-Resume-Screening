@@ -41,13 +41,24 @@ export const prefillInput = z.object({
   mode: z.enum(["first-group", "all-groups"]).default("first-group"),
 });
 
+const email = z.email().max(254);
+
+export const emailVerificationInput = z.object({ jobId: id, email });
+
+export const emailVerificationConfirmInput = z.object({
+  jobId: id,
+  email,
+  code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code."),
+});
+
+// `responses` is keyed by the fieldKey values in the job's formSchema; the server checks each answer
+// against that job's form, so unknown keys, missing mandatory answers and invalid options fail.
 export const submitInput = z.object({
   jobId: id,
+  verificationToken: z.string().min(1).max(2_000),
   photoKey: fileKey.nullish(),
   documents: z.array(uploadedDocument).max(50).default([]),
-  step2: z.record(z.string(), z.unknown()).nullish(),
-  step3: z.record(z.string(), z.unknown()).nullish(),
-  applicationFormResponses: z.record(z.string(), z.unknown()).nullish(),
+  responses: z.record(z.string().max(100), z.unknown()),
 });
 
 export const publicFormItem = z.object({
@@ -109,6 +120,16 @@ export const submitResult = z.object({
   applicationId: z.string(),
 });
 
+export const emailVerificationResult = z.object({
+  expiresInSeconds: z.number(),
+  resendAfterSeconds: z.number(),
+});
+
+export const emailVerificationConfirmResult = z.object({
+  verificationToken: z.string(),
+  hasExistingApplication: z.boolean(),
+});
+
 export type PublicApiErrorCode = (typeof PUBLIC_API_ERROR_CODES)[number];
 export type PrefillInput = z.infer<typeof prefillInput>;
 export type SubmitInput = z.infer<typeof submitInput>;
@@ -119,3 +140,7 @@ export type PublicJobSummary = z.infer<typeof publicJobSummary>;
 export type PublicJobDetail = z.infer<typeof publicJobDetail>;
 export type PrefillResult = z.infer<typeof prefillResult>;
 export type SubmitResult = z.infer<typeof submitResult>;
+export type EmailVerificationInput = z.infer<typeof emailVerificationInput>;
+export type EmailVerificationConfirmInput = z.infer<typeof emailVerificationConfirmInput>;
+export type EmailVerificationResult = z.infer<typeof emailVerificationResult>;
+export type EmailVerificationConfirmResult = z.infer<typeof emailVerificationConfirmResult>;

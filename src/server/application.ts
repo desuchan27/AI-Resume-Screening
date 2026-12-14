@@ -9,14 +9,12 @@ import {
   applicationFormResponse,
   jobRequirement,
   jobQualification,
-  jobPosting,
-  jobScoringBand,
 } from "@/db/schema";
 import { eq, desc, and } from "drizzle-orm";
-import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 import { requireRole } from "@/server/auth/guards";
-import { extractTextFromKey } from "@/server/services/document-extraction";
-import { fileUrlFromKey, keyFromFileUrl } from "@/server/services/storage";
+import { revalidatePath } from "next/cache";
+import { GeminiNotConfiguredError } from "@/lib/gemini";
+import { analyzeStoredApplication, ScreeningError } from "@/server/services/screening";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
   await requireRole("ADMIN");
@@ -193,6 +191,7 @@ export const getApplicationById = async (applicationId: string) => {
         email: jobApplication.email,
         phone: jobApplication.phone,
         image: jobApplication.image,
+        analysisStatus: jobApplication.analysisStatus,
         createdAt: jobApplication.createdAt,
         updatedAt: jobApplication.updatedAt,
         analysisScore: aiAnalysis.score,
@@ -295,6 +294,7 @@ export const getApplicationById = async (applicationId: string) => {
       gradeLabel,
       analysis: app.analysisText || "No AI analysis available yet",
       analysisResultJson: app.analysisResultJson,
+      analysisStatus: app.analysisStatus,
       submittedAt: app.createdAt,
       updatedAt: app.updatedAt,
       attachments: attachments.map((att) => ({
@@ -333,207 +333,15 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
   await requireRole("ADMIN");
 
   try {
-    const [app] = await db
-      .select()
-      .from(jobApplication)
-      .where(eq(jobApplication.id, applicationId))
-      .limit(1);
-
-    if (!app) {
-      throw new Error("Application not found");
-    }
-
-    const jobId = app.jobPostingId;
-
-    if (!jobId) {
-      throw new Error("Job ID missing from application");
-    }
-
-    const [job] = await db
-      .select()
-      .from(jobPosting)
-      .where(eq(jobPosting.id, jobId))
-      .limit(1);
-
-    if (!job) {
-      throw new Error("Job posting not found");
-    }
-
-    const jobQualificationsList = await db
-      .select()
-      .from(jobQualification)
-      .where(eq(jobQualification.jobPostingId, jobId))
-      .orderBy(jobQualification.order);
-    const jobRequirementsList = await db
-      .select()
-      .from(jobRequirement)
-      .where(eq(jobRequirement.jobPostingId, jobId))
-      .orderBy(jobRequirement.order);
-
-    const processedPreferences: { requirementName: string }[] = [];
-    const expectedDocuments: string[] = [];
-    const documentRequirements: { name: string; description?: string; isMandatory: boolean }[] = [];
-
-    const { 
-        analyzeApplication 
-    } = await import("@/lib/gemini"); 
-
-    for (const reqDef of jobRequirementsList) {
-        expectedDocuments.push(reqDef.name);
-        documentRequirements.push({
-            name: reqDef.name,
-          description: reqDef.description || undefined,
-            isMandatory: reqDef.isMandatory || false,
-        });
-        processedPreferences.push({
-            requirementName: reqDef.name,
-        });
-    }
-
-    const attachments = await db
-      .select({
-         url: applicationAttachment.fileUrl,
-         fileKey: applicationAttachment.fileKey,
-         fileName: applicationAttachment.fileName,
-         reqId: applicationAttachment.jobRequirementId
-      })
-      .from(applicationAttachment)
-      .where(eq(applicationAttachment.jobApplicationId, applicationId));
-
-    const applicantDocuments: { fileName: string; text: string; fileUrl: string }[] = [];
-
-    const responseRows = await db
-      .select({
-        fieldKey: applicationFormResponse.fieldKey,
-        value: applicationFormResponse.value,
-      })
-      .from(applicationFormResponse)
-      .where(eq(applicationFormResponse.jobApplicationId, applicationId));
-
-    const dynamicFormResponses = responseRows.reduce<Record<string, unknown>>((acc, row) => {
-      if (!row.fieldKey) return acc;
-      acc[row.fieldKey] = row.value;
-      return acc;
-    }, {});
-
-    const attachmentsByRequirement = new Map<string, typeof attachments>();
-    
-    for (const att of attachments) {
-        const reqId = att.reqId || 'no-requirement';
-        if (!attachmentsByRequirement.has(reqId)) {
-            attachmentsByRequirement.set(reqId, []);
-        }
-        attachmentsByRequirement.get(reqId)!.push(att);
-    }
-
-    for (const att of attachments) {
-         let docLabel = att.fileName || "Document";
-         if (att.reqId) {
-             const jr = await db.query.jobRequirement.findFirst({ where: (r, { eq }) => eq(r.id, att.reqId!) });
-             if (jr) {
-                 const filesInSameReq = attachmentsByRequirement.get(att.reqId) || [];
-                 if (filesInSameReq.length > 1 && att.fileName) {
-                     docLabel = `${jr.name} - ${att.fileName}`;
-                 } else {
-                     docLabel = jr.name;
-                 }
-             }
-         }
-
-         // Rows saved before file keys were stored only have a URL; only URLs on our own UploadThing
-         // host are downloaded, anything else is noted in the analysis instead.
-         let fileKey: string | null = null;
-         let text = "";
-         try {
-             fileKey = att.fileKey ?? keyFromFileUrl(att.url);
-             text = fileKey
-               ? await extractTextFromKey(fileKey)
-               : "[File not analyzed: it is not stored in this system's file storage.]";
-         } catch {
-             console.error("Failed to extract text from attachment:", att.url);
-             text = "Failed to extract text.";
-         }
-
-         if (text) {
-             applicantDocuments.push({
-                 fileName: docLabel,
-                 text,
-                 fileUrl: fileKey ? fileUrlFromKey(fileKey) : att.url,
-             });
-         }
-    }
-
-    // Gemini only scores each qualification; the weighted SAW ranking is computed in code.
-    const result = await analyzeApplication({
-        jobDescription: job.description,
-      qualifications: jobQualificationsList.map((q) => ({
-        id: q.id,
-        name: q.name,
-        description: q.description || undefined,
-        weight: q.weight || 0,
-      })),
-        expectedDocuments,
-        documentRequirements,
-        applicantData: {
-            personalInfo: {
-                firstName: app.firstName,
-                lastName: app.lastName,
-                email: app.email,
-                phone: app.phone
-            },
-          screeningAnswers: {
-            dynamicFormResponses,
-          },
-            documents: applicantDocuments
-        },
-        applicantPhotoUrl: app.image || undefined,
-        jobRequirementPreferences: processedPreferences,
-        scoringBands: await db
-          .select()
-          .from(jobScoringBand)
-          .where(eq(jobScoringBand.jobPostingId, job.id))
-          .orderBy(jobScoringBand.order)
-          .then((bands) => bands.map((b) => ({ minScore: b.minScore, maxScore: b.maxScore, label: b.label, description: b.description }))),
-    });
-
-    const existingAnalysis = await db.query.aiAnalysis.findFirst({
-        where: (a, { eq }) => eq(a.jobApplicationId, applicationId)
-    });
-
-    if (existingAnalysis) {
-        await db
-          .update(aiAnalysis)
-          .set({
-              score: 0,
-              analysis: result.description + "\n\n" + result.overallAnalysis,
-              resultJson: result,
-              updatedAt: new Date()
-          })
-          .where(eq(aiAnalysis.id, existingAnalysis.id));
-    } else {
-        await db.insert(aiAnalysis).values({
-            id: crypto.randomUUID(),
-            jobApplicationId: applicationId,
-          score: 0,
-            analysis: result.description + "\n\n" + result.overallAnalysis,
-            resultJson: result,
-        });
-    }
-
-      await recomputeAndPersistSawScoresForJob(jobId);
-
-    if (revalidatePathUrl) {
-      const { revalidatePath } = await import("next/cache");
-      revalidatePath(revalidatePathUrl);
-    }
-
+    await analyzeStoredApplication(String(applicationId));
+    if (revalidatePathUrl) revalidatePath(revalidatePathUrl);
     return { success: true, message: "Analysis completed successfully" };
-
   } catch (error) {
     console.error("Error re-analyzing application:", error);
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Failed to re-analyze application"
-    };
+    const message =
+      error instanceof ScreeningError || error instanceof GeminiNotConfiguredError
+        ? error.message
+        : "Failed to re-analyze application";
+    return { success: false, message };
   }
 };

@@ -1,7 +1,8 @@
 import "server-only";
 import { buildApplicantMessageEmail } from "@/emails/applicant-message";
 import { buildApplicationConfirmationEmail } from "@/emails/application-confirmation";
-import { sendEmail, type SendResult } from "@/server/services/email/client";
+import { buildVerificationCodeEmail } from "@/emails/verification-code";
+import { isEmailConfigured, sendEmail, type SendResult } from "@/server/services/email/client";
 
 export function sendApplicantMessage(input: { to: string; subject: string; message: string }): Promise<SendResult> {
   const email = buildApplicantMessageEmail(input);
@@ -14,4 +15,18 @@ export function sendApplicationConfirmation(
 ): Promise<SendResult> {
   const email = buildApplicationConfirmationEmail(input);
   return sendEmail({ to, subject: email.subject, html: email.html, logMessage: "Application Confirmation Email" });
+}
+
+export async function sendVerificationCode(
+  to: string,
+  input: Parameters<typeof buildVerificationCodeEmail>[0],
+): Promise<boolean> {
+  // Locally, without email configured, the code is printed so the application flow can still be tested.
+  if (!isEmailConfigured() && process.env.NODE_ENV !== "production") {
+    console.info(`[email verification] email is off; code for ${to}: ${input.code}`);
+    return true;
+  }
+  const email = buildVerificationCodeEmail(input);
+  const result = await sendEmail({ to, subject: email.subject, html: email.html, logMessage: "Email verification code" });
+  return result.ok;
 }
