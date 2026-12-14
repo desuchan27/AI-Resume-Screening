@@ -174,7 +174,7 @@ async function readDocument(document: NamedDocument): Promise<string> {
   }
 }
 
-export async function prefillNamedDocuments(
+async function prefillNamedDocuments(
   jobId: string,
   mode: PrefillInput["mode"],
   namedDocuments: NamedDocument[],
