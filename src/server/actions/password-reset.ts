@@ -1,60 +1,43 @@
 "use server";
 
 import { headers } from "next/headers";
+import { z } from "zod";
 import { auth } from "@/lib/auth";
+import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
+import { email } from "@/schemas/common";
+import { ActionError, defineAction } from "@/server/actions/define-action";
 import { appUrl } from "@/server/app-url";
 
-interface PasswordResetResponse {
-  success: boolean;
-  message?: string;
-  error?: string;
-}
+export const requestPasswordReset = defineAction({
+  name: "requestPasswordReset",
+  access: "public",
+  input: z.object({ email }),
+  handler: async ({ email: address }) => {
+    try {
+      await auth.api.requestPasswordReset({
+        body: { email: address, redirectTo: appUrl("/reset-password") },
+        headers: await headers(),
+      });
+    } catch (error) {
+      // Same answer either way, so the form can't be used to find out which emails have accounts.
+      console.error("Password reset request error:", error);
+    }
+  },
+});
 
-export async function requestPasswordReset(
-  email: string
-): Promise<PasswordResetResponse> {
-  try {
-    await auth.api.requestPasswordReset({
-      body: {
-        email,
-        redirectTo: appUrl("/reset-password"),
-      },
-      headers: await headers(),
-    });
-
-    return {
-      success: true,
-      message: "If an account exists with that email, a password reset link has been sent.",
-    };
-  } catch (error) {
-    console.error("Password reset request error:", error);
-    // Same answer either way, so the form can't be used to find out which emails have accounts.
-    return {
-      success: true,
-      message: "If an account exists with that email, a password reset link has been sent.",
-    };
-  }
-}
-
-export async function resetPassword(
-  token: string,
-  newPassword: string
-): Promise<PasswordResetResponse> {
-  try {
-    await auth.api.resetPassword({
-      body: { token, newPassword },
-      headers: await headers(),
-    });
-
-    return {
-      success: true,
-      message: "Your password has been reset successfully.",
-    };
-  } catch (error) {
-    console.error("Password reset error:", error);
-    return {
-      success: false,
-      error: "Failed to reset password. The link may be invalid or expired.",
-    };
-  }
-}
+export const resetPassword = defineAction({
+  name: "resetPassword",
+  access: "public",
+  input: z.object({
+    token: z.string().min(1).max(500),
+    newPassword: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`).max(200),
+  }),
+  handler: async ({ token, newPassword }) => {
+    try {
+      await auth.api.resetPassword({ body: { token, newPassword }, headers: await headers() });
+    } catch (error) {
+      console.error("Password reset error:", error);
+      throw new ActionError("INVALID_TOKEN", "Failed to reset password. The link may be invalid or expired.");
+    }
+  },
+});

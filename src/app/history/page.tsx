@@ -123,8 +123,8 @@ export default function HistoryPage() {
     async function fetchData() {
       setLoading(true);
       const result = await getAllBatches();
-      if (result.success && result.batches) {
-        setBatches(result.batches);
+      if (result.ok) {
+        setBatches(result.data);
       }
       setLoading(false);
     }

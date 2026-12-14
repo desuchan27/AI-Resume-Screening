@@ -93,11 +93,13 @@ export function ApplicantApplicationsTable({
     setIsSaving(true);
     try {
       // Update all changed statuses
-      await Promise.all(
-        Object.entries(statusChanges).map(([id, status]) =>
-          updateApplicationStatus(id, status)
+      const results = await Promise.all(
+        Object.entries(statusChanges).map(([applicationId, status]) =>
+          updateApplicationStatus({ applicationId, status })
         )
       );
+      const failed = results.find((result) => !result.ok);
+      if (failed && !failed.ok) throw new Error(failed.message);
 
       // Clear changes and refresh
       setStatusChanges({});
