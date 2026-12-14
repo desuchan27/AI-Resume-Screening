@@ -13,7 +13,7 @@ import {
 import { eq, desc, and } from "drizzle-orm";
 import { requireRole } from "@/server/auth/guards";
 import { revalidatePath } from "next/cache";
-import { GeminiNotConfiguredError } from "@/lib/gemini";
+import { GeminiNotConfiguredError } from "@/server/services/gemini";
 import { analyzeStoredApplication, ScreeningError } from "@/server/services/screening";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {

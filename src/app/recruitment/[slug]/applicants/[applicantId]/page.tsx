@@ -567,6 +567,9 @@ export default async function ApplicantDetailPage({
                   <h2 className="text-xl font-bold text-slate-900">AI Analysis</h2>
                   {app.analysisStatus === "PENDING" && <AnalysisBadge variant="info" text="Analysis running" />}
                   {app.analysisStatus === "FAILED" && <AnalysisBadge variant="error" text="Analysis failed" />}
+                  {analysisData?.injectionSuspected && (
+                    <AnalysisBadge variant="warning" text="Possible manipulation attempt" />
+                  )}
                 </div>
 
                 {aiSummaryStats && (

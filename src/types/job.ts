@@ -128,6 +128,8 @@ export interface AIScreeningResult {
   redFlagAnalysis: RedFlagAnalysis[]; // NEW: Analysis of red flag traits
   overallAnalysis: string;
   conclusion: string;
+  // Set when the AI or our phrase check saw instructions aimed at the model in applicant content.
+  injectionSuspected?: boolean;
   saw?: {
     method: "SAW";
     normalization: string;

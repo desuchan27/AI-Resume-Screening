@@ -11,11 +11,12 @@ import {
   jobRequirement,
   jobScoringBand,
 } from "@/db/schema";
-import { analyzeApplication, GeminiNotConfiguredError } from "@/lib/gemini";
+import { GeminiNotConfiguredError } from "@/server/services/gemini";
+import { analyzeApplication } from "@/server/services/screening-ai";
 import { StorageError } from "@/lib/uploaded-files";
 import { extractTextFromKey } from "@/server/services/document-extraction";
 import { sendApplicationConfirmation } from "@/server/services/email/applicant";
-import { fileUrlFromKey, keyFromFileUrl } from "@/server/services/storage";
+import { keyFromFileUrl } from "@/server/services/storage";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 
 export class ScreeningError extends Error {
@@ -82,17 +83,11 @@ async function analyze(loaded: LoadedApplication): Promise<void> {
   const { application, job, requirements, attachments } = loaded;
   const labels = documentLabels(loaded);
 
-  const documents: { fileName: string; text: string; fileUrl: string }[] = [];
+  const documents: { fileName: string; text: string }[] = [];
   for (const attachment of attachments) {
     const fileKey = attachmentKey(attachment);
     const text = fileKey ? await extractTextFromKey(fileKey) : NOT_STORED_HERE;
-    if (text) {
-      documents.push({
-        fileName: labels.get(attachment.id) ?? "Document",
-        text,
-        fileUrl: fileKey ? fileUrlFromKey(fileKey) : attachment.fileUrl,
-      });
-    }
+    if (text) documents.push({ fileName: labels.get(attachment.id) ?? "Document", text });
   }
 
   const [qualifications, scoringBands, responses] = await Promise.all([
@@ -113,26 +108,21 @@ async function analyze(loaded: LoadedApplication): Promise<void> {
       description: qualification.description || undefined,
       weight: qualification.weight || 0,
     })),
-    expectedDocuments: requirements.map((requirement) => requirement.name),
     documentRequirements: requirements.map((requirement) => ({
       name: requirement.name,
       description: requirement.description || undefined,
       isMandatory: requirement.isMandatory || false,
     })),
-    applicantData: {
+    applicant: {
       personalInfo: {
         firstName: application.firstName,
         lastName: application.lastName,
         email: application.email,
         phone: application.phone,
       },
-      screeningAnswers: {
-        dynamicFormResponses: Object.fromEntries(responses.map((response) => [response.fieldKey, response.value])),
-      },
+      answers: Object.fromEntries(responses.map((response) => [response.fieldKey, response.value])),
       documents,
     },
-    applicantPhotoUrl: application.image || undefined,
-    jobRequirementPreferences: requirements.map((requirement) => ({ requirementName: requirement.name })),
     scoringBands: scoringBands.map((band) => ({
       minScore: band.minScore,
       maxScore: band.maxScore,
