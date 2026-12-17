@@ -41,7 +41,7 @@ export const auth = betterAuth({
       lastName: {
         type: "string",
       },
-    }
+    },
   },
   databaseHooks: {
     user: {
@@ -49,7 +49,9 @@ export const auth = betterAuth({
         // Admins are created only by src/server/services/admin-accounts.ts, which inserts with Drizzle and never reaches this hook.
         // If sign-up is re-enabled by mistake, or a plugin creates users through better-auth, this still refuses.
         before: async () => {
-          throw new APIError("FORBIDDEN", { message: "Accounts are created by an owner or superadmin." });
+          throw new APIError("FORBIDDEN", {
+            message: "Accounts are created by an owner or superadmin.",
+          });
         },
       },
     },

@@ -12,9 +12,7 @@ type BreadcrumbContextType = {
   setItems: (items: BreadcrumbItem[]) => void;
 };
 
-const BreadcrumbContext = createContext<BreadcrumbContextType | undefined>(
-  undefined
-);
+const BreadcrumbContext = createContext<BreadcrumbContextType | undefined>(undefined);
 
 export function useBreadcrumb() {
   const context = useContext(BreadcrumbContext);
@@ -28,8 +26,6 @@ export function BreadcrumbProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<BreadcrumbItem[]>([]);
 
   return (
-    <BreadcrumbContext.Provider value={{ items, setItems }}>
-      {children}
-    </BreadcrumbContext.Provider>
+    <BreadcrumbContext.Provider value={{ items, setItems }}>{children}</BreadcrumbContext.Provider>
   );
 }

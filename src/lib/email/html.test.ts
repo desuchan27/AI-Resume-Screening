@@ -8,7 +8,10 @@ test("escapeHtml escapes all five characters", () => {
 
 test("interpolated values are escaped", () => {
   const name = '<a href="https://evil.example">Click</a>';
-  assert.equal(String(html`<p>${name}</p>`), "<p>&lt;a href=&quot;https://evil.example&quot;&gt;Click&lt;/a&gt;</p>");
+  assert.equal(
+    String(html`<p>${name}</p>`),
+    "<p>&lt;a href=&quot;https://evil.example&quot;&gt;Click&lt;/a&gt;</p>",
+  );
 });
 
 test("nested templates and arrays are inserted once, not escaped twice", () => {
@@ -28,7 +31,12 @@ test("safeUrl allows https, mailto and http on localhost only", () => {
   assert.equal(safeUrl("https://example.com/a?b=1"), "https://example.com/a?b=1");
   assert.equal(safeUrl("mailto:hr@example.com"), "mailto:hr@example.com");
   assert.equal(safeUrl("http://localhost:3000/reset"), "http://localhost:3000/reset");
-  for (const bad of ["javascript:alert(1)", "http://example.com", "data:text/html,hi", "not a url"]) {
+  for (const bad of [
+    "javascript:alert(1)",
+    "http://example.com",
+    "data:text/html,hi",
+    "not a url",
+  ]) {
     assert.throws(() => safeUrl(bad));
   }
 });

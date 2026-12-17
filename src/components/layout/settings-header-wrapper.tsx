@@ -28,7 +28,7 @@ const PAGE_CONFIG: Record<string, { title: string; description: string }> = {
 export function SettingsHeaderWrapper() {
   const pathname = usePathname();
   const { items, setItems } = useBreadcrumb();
-  
+
   const config = PAGE_CONFIG[pathname] || {
     title: "Settings",
     description: "Manage your system configuration",
@@ -36,7 +36,7 @@ export function SettingsHeaderWrapper() {
 
   useEffect(() => {
     const breadcrumbItems = [];
-    
+
     // Only add breadcrumbs if not on main settings page
     if (pathname !== "/settings") {
       breadcrumbItems.push({ label: "Settings", href: "/settings" });
@@ -47,10 +47,6 @@ export function SettingsHeaderWrapper() {
   }, [pathname, config.title, setItems]);
 
   return (
-    <SettingsHeader
-      title={config.title}
-      description={config.description}
-      breadcrumbItems={items}
-    />
+    <SettingsHeader title={config.title} description={config.description} breadcrumbItems={items} />
   );
 }

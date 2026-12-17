@@ -82,7 +82,11 @@ export const getBatch = cache(async (slug: string, batchKey: string) => {
   const { start, end } = parseClosedAtFromUrl(dateStr);
   // The id suffix alone could collide; together with the closing date it practically can't.
   const [batch] = await db
-    .select({ id: hiringBatch.id, jobTitleSnapshot: hiringBatch.jobTitleSnapshot, closedAt: hiringBatch.closedAt })
+    .select({
+      id: hiringBatch.id,
+      jobTitleSnapshot: hiringBatch.jobTitleSnapshot,
+      closedAt: hiringBatch.closedAt,
+    })
     .from(hiringBatch)
     .where(
       and(
@@ -106,7 +110,10 @@ export const getBatch = cache(async (slug: string, batchKey: string) => {
       createdAt: true,
     },
     where: eq(jobApplication.batchId, batch.id),
-    with: { aiAnalysis: { columns: { score: true, analysis: true } }, interviews: { columns: { date: true } } },
+    with: {
+      aiAnalysis: { columns: { score: true, analysis: true } },
+      interviews: { columns: { date: true } },
+    },
     orderBy: (app, { desc }) => [desc(app.createdAt)],
   });
 

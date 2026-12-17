@@ -22,24 +22,24 @@ function StatusCountBadges({ batch }: { batch: BatchSummary }) {
   }
 
   return (
-    <div className="flex flex-wrap gap-2 mt-auto">
+    <div className="mt-auto flex flex-wrap gap-2">
       {statusCounts.map(({ status, count }) => {
         if (count === 0) return null;
         const config = APPLICATION_STATUS_CONFIG[status];
         return (
           <span
             key={status}
-            className={`px-[0.875rem] py-[0.25rem] rounded-full text-xs font-medium border border-slate-200 flex items-center`}
+            className={`flex items-center rounded-full border border-slate-200 px-[0.875rem] py-[0.25rem] text-xs font-medium`}
           >
             {status === "WAITLISTED" ? (
               <span
-                className="w-2 h-2 rounded-full mr-2"
+                className="mr-2 h-2 w-2 rounded-full"
                 style={{
                   background: "linear-gradient(90deg, #22C55E 50%, #e2e8f0 50%)",
                 }}
               />
             ) : (
-              <span className={`w-2 h-2 rounded-full mr-2 ${config.bgColor}`}></span>
+              <span className={`mr-2 h-2 w-2 rounded-full ${config.bgColor}`}></span>
             )}
             {count} {config.label}
           </span>
@@ -50,7 +50,6 @@ function StatusCountBadges({ batch }: { batch: BatchSummary }) {
 }
 
 function BatchHistoryCard({ batch }: { batch: BatchSummary }) {
-  
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -62,9 +61,9 @@ function BatchHistoryCard({ batch }: { batch: BatchSummary }) {
   return (
     <Link
       href={`/history/${batch.jobSlugSnapshot}/${formatBatchUrl(batch)}`}
-      className="block p-5 bg-white border border-slate-200 rounded-xl hover:border-black transition-all group"
+      className="group block rounded-xl border border-slate-200 bg-white p-5 transition-all hover:border-black"
     >
-      <div className="flex items-start justify-between mb-3">
+      <div className="mb-3 flex items-start justify-between">
         <div className="text-[1.125rem] font-semibold text-black">
           {batch.firstApplicationDate
             ? `${formatDate(new Date(batch.firstApplicationDate))} - ${formatDate(new Date(batch.closedAt))}`
@@ -81,24 +80,24 @@ function JobGroup({ title, batches }: { title: string; batches: BatchSummary[] }
   const [isOpen, setIsOpen] = useState(true);
 
   return (
-    <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
+    <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="w-full flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 transition-colors text-left"
+        className="flex w-full items-center justify-between bg-slate-50 p-4 text-left transition-colors hover:bg-slate-100"
       >
         <div className="flex items-center gap-2 font-semibold text-slate-800">
-          <Briefcase className="w-5 h-5 text-slate-500" />
+          <Briefcase className="h-5 w-5 text-slate-500" />
           {title}
         </div>
         {isOpen ? (
-          <ChevronDown className="w-5 h-5 text-slate-400" />
+          <ChevronDown className="h-5 w-5 text-slate-400" />
         ) : (
-          <ChevronRight className="w-5 h-5 text-slate-400" />
+          <ChevronRight className="h-5 w-5 text-slate-400" />
         )}
       </button>
-      
+
       {isOpen && (
-        <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 border-t border-slate-200">
+        <div className="grid grid-cols-1 gap-4 border-t border-slate-200 p-4 md:grid-cols-2 lg:grid-cols-3">
           {batches.map((batch) => (
             <BatchHistoryCard key={batch.id} batch={batch} />
           ))}
@@ -107,7 +106,6 @@ function JobGroup({ title, batches }: { title: string; batches: BatchSummary[] }
     </div>
   );
 }
-
 
 export function BatchHistoryGroups({ batches }: { batches: BatchSummary[] }) {
   const byJob = new Map<string, BatchSummary[]>();

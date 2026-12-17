@@ -32,10 +32,7 @@ export function formatResponseValue(value: unknown): string {
   return "N/A";
 }
 
-export function findFirstStringByPattern(
-  values: Record<string, unknown>,
-  pattern: RegExp,
-): string {
+export function findFirstStringByPattern(values: Record<string, unknown>, pattern: RegExp): string {
   for (const value of Object.values(values)) {
     if (typeof value !== "string") continue;
     const cleaned = value.trim();

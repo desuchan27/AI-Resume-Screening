@@ -13,7 +13,10 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 function requireSessionId(applicant: ApplicantContext): string {
   if (applicant.sessionId) return applicant.sessionId;
   throw new PublicApiError("VALIDATION_FAILED", [
-    { path: "session", message: "Your upload session expired. Reload the page and upload your files again." },
+    {
+      path: "session",
+      message: "Your upload session expired. Reload the page and upload your files again.",
+    },
   ]);
 }
 
@@ -26,7 +29,13 @@ export async function registerUpload(input: RegisterUploadInput, applicant: Appl
   const sessionId = requireSessionId(applicant);
   await db
     .insert(applicantUpload)
-    .values({ key: input.key, sessionId, kind: input.kind, fileName: input.name, sizeBytes: input.size })
+    .values({
+      key: input.key,
+      sessionId,
+      kind: input.kind,
+      fileName: input.name,
+      sizeBytes: input.size,
+    })
     .onConflictDoNothing();
   return { registered: true as const };
 }
@@ -38,7 +47,13 @@ export async function removeUpload(key: string, applicant: ApplicantContext) {
   const [upload] = await db
     .select({ key: applicantUpload.key })
     .from(applicantUpload)
-    .where(and(eq(applicantUpload.key, key), eq(applicantUpload.sessionId, sessionId), isNull(applicantUpload.jobApplicationId)))
+    .where(
+      and(
+        eq(applicantUpload.key, key),
+        eq(applicantUpload.sessionId, sessionId),
+        isNull(applicantUpload.jobApplicationId),
+      ),
+    )
     .limit(1);
   if (!upload) throw new PublicApiError("NOT_FOUND");
 
@@ -50,7 +65,11 @@ export async function removeUpload(key: string, applicant: ApplicantContext) {
 export type OwnedKey = { key: string; path: string };
 
 // Every key must be one this applicant session uploaded and no application has claimed yet.
-export async function requireOwnedUploads(keys: OwnedKey[], applicant: ApplicantContext, tx: Transaction | typeof db = db) {
+export async function requireOwnedUploads(
+  keys: OwnedKey[],
+  applicant: ApplicantContext,
+  tx: Transaction | typeof db = db,
+) {
   if (keys.length === 0) return;
   const sessionId = requireSessionId(applicant);
   const owned = await tx
@@ -58,7 +77,10 @@ export async function requireOwnedUploads(keys: OwnedKey[], applicant: Applicant
     .from(applicantUpload)
     .where(
       and(
-        inArray(applicantUpload.key, keys.map((entry) => entry.key)),
+        inArray(
+          applicantUpload.key,
+          keys.map((entry) => entry.key),
+        ),
         eq(applicantUpload.sessionId, sessionId),
         isNull(applicantUpload.jobApplicationId),
       ),
@@ -66,11 +88,19 @@ export async function requireOwnedUploads(keys: OwnedKey[], applicant: Applicant
   const ownedKeys = new Set(owned.map((row) => row.key));
   const missing: FieldError[] = keys
     .filter((entry) => !ownedKeys.has(entry.key))
-    .map((entry) => ({ path: entry.path, message: "Upload this file again; it isn't linked to your session." }));
+    .map((entry) => ({
+      path: entry.path,
+      message: "Upload this file again; it isn't linked to your session.",
+    }));
   if (missing.length > 0) throw new PublicApiError("VALIDATION_FAILED", missing);
 }
 
-export async function claimUploads(tx: Transaction, keys: string[], applicant: ApplicantContext, applicationId: string) {
+export async function claimUploads(
+  tx: Transaction,
+  keys: string[],
+  applicant: ApplicantContext,
+  applicationId: string,
+) {
   if (keys.length === 0) return;
   const claimed = await tx
     .update(applicantUpload)
@@ -84,7 +114,9 @@ export async function claimUploads(tx: Transaction, keys: string[], applicant: A
     )
     .returning({ key: applicantUpload.key });
   if (claimed.length !== new Set(keys).size) {
-    throw new PublicApiError("VALIDATION_FAILED", [{ path: "documents", message: "Some files are no longer available. Upload them again." }]);
+    throw new PublicApiError("VALIDATION_FAILED", [
+      { path: "documents", message: "Some files are no longer available. Upload them again." },
+    ]);
   }
 }
 

@@ -73,14 +73,14 @@ export function ConfirmationModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="mx-4 w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
         <div className="flex items-start gap-4">
           <div
-            className={`flex-shrink-0 w-10 h-10 rounded-full ${styles.iconBg} flex items-center justify-center`}
+            className={`h-10 w-10 flex-shrink-0 rounded-full ${styles.iconBg} flex items-center justify-center`}
           >
             <svg
-              className={`w-6 h-6 ${styles.iconColor}`}
+              className={`h-6 w-6 ${styles.iconColor}`}
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
@@ -94,24 +94,20 @@ export function ConfirmationModal({
             </svg>
           </div>
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">
-              {title}
-            </h3>
-            <p className="text-sm text-gray-600 mb-4">{description}</p>
+            <h3 className="mb-2 text-lg font-semibold text-gray-900">{title}</h3>
+            <p className="mb-4 text-sm text-gray-600">{description}</p>
 
             {requireSlugConfirmation && slug && (
               <>
                 <div
                   className={`${styles.highlightBg} border ${
                     styles.highlightBorder
-                  } rounded-lg p-3 mb-4 ${isShaking ? "animate-shake" : ""}`}
+                  } mb-4 rounded-lg p-3 ${isShaking ? "animate-shake" : ""}`}
                 >
                   <p className={`text-sm ${styles.highlightText}`}>
                     To confirm, please type the job slug:
                   </p>
-                  <p
-                    className={`text-sm font-mono font-semibold ${styles.highlightSlug} mt-1`}
-                  >
+                  <p className={`font-mono text-sm font-semibold ${styles.highlightSlug} mt-1`}>
                     {slug}
                   </p>
                 </div>
@@ -139,7 +135,7 @@ export function ConfirmationModal({
               </>
             )}
 
-            <div className="flex gap-2 mt-4">
+            <div className="mt-4 flex gap-2">
               <Button
                 type="button"
                 variant="outlined"

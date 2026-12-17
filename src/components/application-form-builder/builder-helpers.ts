@@ -1,8 +1,8 @@
 import { toCanonicalFieldKey } from "@/lib/form-fields";
 import type {
-ApplicationFormFieldType,
-ApplicationFormGroup,
-ApplicationFormItem,
+  ApplicationFormFieldType,
+  ApplicationFormGroup,
+  ApplicationFormItem,
 } from "@/types/application-form";
 
 export type ApplicationFormBuilderProps = {
@@ -73,7 +73,9 @@ export function getVisibleOptions(item: ApplicationFormItem): string[] {
   return item.options && item.options.length > 0 ? item.options : ["", ""];
 }
 
-export function reorderFirstGroupPrimaryFields(items: ApplicationFormItem[]): ApplicationFormItem[] {
+export function reorderFirstGroupPrimaryFields(
+  items: ApplicationFormItem[],
+): ApplicationFormItem[] {
   const fixedOrder: Map<string, number> = new Map(
     FIRST_GROUP_FIXED_FIELD_ORDER.map((fieldKey, index) => [fieldKey, index]),
   );

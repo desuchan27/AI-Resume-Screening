@@ -38,8 +38,13 @@ export function keyFromFileUrl(url: string): string | null {
   return parseFileUrl(url, uploadThingAppId());
 }
 
-export function downloadUploadedFile(key: string): Promise<{ bytes: Buffer; mimeType: AllowedMimeType }> {
-  return downloadWithLimits(fileUrlFromKey(key), { maxBytes: MAX_DOWNLOAD_BYTES, timeoutMs: DOWNLOAD_TIMEOUT_MS });
+export function downloadUploadedFile(
+  key: string,
+): Promise<{ bytes: Buffer; mimeType: AllowedMimeType }> {
+  return downloadWithLimits(fileUrlFromKey(key), {
+    maxBytes: MAX_DOWNLOAD_BYTES,
+    timeoutMs: DOWNLOAD_TIMEOUT_MS,
+  });
 }
 
 let utapi: UTApi | null = null;

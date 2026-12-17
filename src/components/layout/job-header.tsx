@@ -35,8 +35,8 @@ export function JobHeader({
   return (
     <div className="flex flex-col gap-[1rem]">
       <Breadcrumb items={breadcrumbItems} />
-      <div className="flex flex-col md:flex-row justify-between border-b border-slate-200">
-        <div className="flex flex-col justify-between items-start gap-0 pb-[1rem]">
+      <div className="flex flex-col justify-between border-b border-slate-200 md:flex-row">
+        <div className="flex flex-col items-start justify-between gap-0 pb-[1rem]">
           <Title
             title={jobTitle}
             subtitle={deadlineText}
@@ -48,7 +48,7 @@ export function JobHeader({
               href={jobSlugHistoryLink}
               variant="outlined"
               size="sm"
-              leftIcon={<Archive className="w-4 h-4" />}
+              leftIcon={<Archive className="h-4 w-4" />}
             >
               History
             </LinkButton>

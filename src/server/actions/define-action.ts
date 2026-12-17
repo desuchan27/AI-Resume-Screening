@@ -1,7 +1,13 @@
 import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import { z, ZodError, type ZodType } from "zod";
-import { AuthError, requireCanManage, requireRole, requireSession, type Role } from "@/server/auth/guards";
+import {
+  AuthError,
+  requireCanManage,
+  requireRole,
+  requireSession,
+  type Role,
+} from "@/server/auth/guards";
 import { RateLimitError, retryMessage } from "@/lib/rate-limit-error";
 import { AccountError } from "@/server/services/admin-accounts";
 
@@ -54,14 +60,26 @@ function fieldErrors(error: ZodError): Record<string, string[]> {
 }
 
 function toActionError(error: unknown, name: string): ActionFailure {
-  if (error instanceof AuthError) return { ok: false, code: error.code, message: AUTH_MESSAGES[error.code] };
+  if (error instanceof AuthError)
+    return { ok: false, code: error.code, message: AUTH_MESSAGES[error.code] };
   if (error instanceof ZodError) {
-    return { ok: false, code: "VALIDATION_FAILED", message: "Check the highlighted fields.", fields: fieldErrors(error) };
+    return {
+      ok: false,
+      code: "VALIDATION_FAILED",
+      message: "Check the highlighted fields.",
+      fields: fieldErrors(error),
+    };
   }
   if (error instanceof ActionError) {
-    return { ok: false, code: error.code, message: error.message, ...(error.fields && { fields: error.fields }) };
+    return {
+      ok: false,
+      code: error.code,
+      message: error.message,
+      ...(error.fields && { fields: error.fields }),
+    };
   }
-  if (error instanceof RateLimitError) return { ok: false, code: "RATE_LIMITED", message: retryMessage(error.retryAfterSeconds) };
+  if (error instanceof RateLimitError)
+    return { ok: false, code: "RATE_LIMITED", message: retryMessage(error.retryAfterSeconds) };
   if (error instanceof AccountError) return { ok: false, code: error.code, message: error.message };
   console.error(`[action] ${name} failed:`, error);
   return { ok: false, code: "INTERNAL", message: "Something went wrong. Try again." };
@@ -95,7 +113,9 @@ export function defineAction<S extends ZodType, T, const A extends Access>(confi
         context = { session: await requireRole(config.access) };
       } else {
         await requireRole("SUPERADMIN");
-        const targetId = z.object({ [config.access.canManage]: z.string().max(64) }).parse(raw)[config.access.canManage];
+        const targetId = z.object({ [config.access.canManage]: z.string().max(64) }).parse(raw)[
+          config.access.canManage
+        ];
         context = await requireCanManage(targetId as string);
       }
 

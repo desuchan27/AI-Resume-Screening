@@ -26,7 +26,9 @@ export const updateMyAccount = defineAction({
         .where(eq(user.id, session.user.id));
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ActionError("CONFLICT", "Another account already uses this email.", { email: ["Already in use."] });
+        throw new ActionError("CONFLICT", "Another account already uses this email.", {
+          email: ["Already in use."],
+        });
       }
       throw error;
     }
@@ -45,7 +47,10 @@ export const changeMyPassword = defineAction({
       });
     } catch (error) {
       console.error("Error changing password:", error);
-      throw new ActionError("INVALID_PASSWORD", "Failed to change password. Please check your current password.");
+      throw new ActionError(
+        "INVALID_PASSWORD",
+        "Failed to change password. Please check your current password.",
+      );
     }
   },
 });

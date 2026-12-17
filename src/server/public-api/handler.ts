@@ -17,7 +17,9 @@ function parseJson(body: string): unknown {
   try {
     return JSON.parse(body);
   } catch {
-    throw new PublicApiError("VALIDATION_FAILED", [{ path: "", message: "Body must be valid JSON." }]);
+    throw new PublicApiError("VALIDATION_FAILED", [
+      { path: "", message: "Body must be valid JSON." },
+    ]);
   }
 }
 
@@ -30,7 +32,9 @@ export function publicRoute<I = undefined, O = unknown>(config: {
       const body = await req.text();
       const applicant = verifyPortalRequest(req, body);
       if (Buffer.byteLength(body) > MAX_BODY_BYTES) {
-        throw new PublicApiError("VALIDATION_FAILED", [{ path: "", message: "Body is too large." }]);
+        throw new PublicApiError("VALIDATION_FAILED", [
+          { path: "", message: "Body is too large." },
+        ]);
       }
 
       const input = config.input ? config.input.parse(parseJson(body)) : (undefined as I);

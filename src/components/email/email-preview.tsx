@@ -25,7 +25,7 @@ export function EmailPreview({ subject, message }: { subject: string; message: s
       title="Email preview"
       sandbox=""
       srcDoc={previewHtml}
-      className="block w-full h-full min-h-[520px] bg-white"
+      className="block h-full min-h-[520px] w-full bg-white"
     />
   );
 }

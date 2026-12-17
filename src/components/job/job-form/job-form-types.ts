@@ -1,8 +1,5 @@
 import type { JobDetail } from "@/server/data/jobs";
-import type {
-ApplicationFormGroup,
-ApplicationFormItem,
-} from "@/types/application-form";
+import type { ApplicationFormGroup, ApplicationFormItem } from "@/types/application-form";
 
 export type JobFormProps = {
   type: "add" | "edit";

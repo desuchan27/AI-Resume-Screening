@@ -1,9 +1,4 @@
-type ApplicationStatus =
-  | "PENDING"
-  | "QUALIFIED"
-  | "UNQUALIFIED"
-  | "WAITLISTED"
-  | "INTERVIEW";
+type ApplicationStatus = "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW";
 
 export const APPLICATION_STATUS_CONFIG = {
   PENDING: {
@@ -45,4 +40,3 @@ export const APPLICATION_STATUS_CONFIG = {
 } as const;
 
 export type { ApplicationStatus };
-

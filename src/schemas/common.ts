@@ -8,6 +8,11 @@ export const pathname = z
   .max(300)
   .regex(/^\/[A-Za-z0-9/_\-[\]]*$/, "Must be an app path.");
 
-export const applicationStatus = z.enum(["PENDING", "QUALIFIED", "UNQUALIFIED", "WAITLISTED", "INTERVIEW"]);
+export const applicationStatus = z.enum([
+  "PENDING",
+  "QUALIFIED",
+  "UNQUALIFIED",
+  "WAITLISTED",
+  "INTERVIEW",
+]);
 export const jobStatus = z.enum(["DRAFT", "ACTIVE", "CLOSED", "ARCHIVED"]);
-

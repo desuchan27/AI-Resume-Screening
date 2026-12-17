@@ -7,7 +7,9 @@ import { ApplicantApplicationsTable } from "@/components/tables/applicant-applic
 import { ApplicantEmailView } from "@/components/applicant/applicant-email-view";
 import { Title } from "@/components/ui/title";
 
-type Application = NonNullable<Awaited<ReturnType<typeof getApplicantHistory>>>["applications"][number];
+type Application = NonNullable<
+  Awaited<ReturnType<typeof getApplicantHistory>>
+>["applications"][number];
 type EmailLog = Awaited<ReturnType<typeof listEmailsTo>>[number];
 
 interface ApplicantDetailsTabsProps {
@@ -21,21 +23,18 @@ interface ApplicantDetailsTabsProps {
 
 type Tab = "history" | "email";
 
-export function ApplicantDetailsTabs({
-  applications,
-  emailLogs,
-}: ApplicantDetailsTabsProps) {
+export function ApplicantDetailsTabs({ applications, emailLogs }: ApplicantDetailsTabsProps) {
   const [activeTab, setActiveTab] = useState<Tab>("history");
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-0">
         <Title
-              title="Application History"
-              subtitle="History of all job positions applied for by this candidate."
-              textAlign="left"
-            />
-        <div className="flex items-end justify-end border-b border-slate-200 w-full">
+          title="Application History"
+          subtitle="History of all job positions applied for by this candidate."
+          textAlign="left"
+        />
+        <div className="flex w-full items-end justify-end border-b border-slate-200">
           <TabButton
             label="Application History"
             isActive={activeTab === "history"}
@@ -57,9 +56,7 @@ export function ApplicantDetailsTabs({
           </div>
         ) : (
           <div className="h-full">
-            <ApplicantEmailView
-              initialLogs={emailLogs}
-            />
+            <ApplicantEmailView initialLogs={emailLogs} />
           </div>
         )}
       </div>

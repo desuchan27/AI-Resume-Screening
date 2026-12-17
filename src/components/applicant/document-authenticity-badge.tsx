@@ -11,10 +11,7 @@ interface DocumentAuthenticityBadgeProps {
   fileName: string;
 }
 
-export function DocumentAuthenticityBadge({
-  score,
-  issues = [],
-}: DocumentAuthenticityBadgeProps) {
+export function DocumentAuthenticityBadge({ score, issues = [] }: DocumentAuthenticityBadgeProps) {
   const [showIssues, setShowIssues] = useState(false);
 
   const getScoreConfig = (score: number) => {
@@ -53,36 +50,24 @@ export function DocumentAuthenticityBadge({
         label="Authenticity Score"
         percent={score}
         barColorClass={config.barColor}
-        badge={
-          <AnalysisBadge
-            variant={config.variant}
-            text={`${score}/100 • ${config.label}`}
-          />
-        }
+        badge={<AnalysisBadge variant={config.variant} text={`${score}/100 • ${config.label}`} />}
       />
 
       {issues && issues.length > 0 && (
         <div className="mt-3">
           <button
             onClick={() => setShowIssues(!showIssues)}
-            className="flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors"
+            className="flex items-center gap-2 text-sm font-medium text-slate-700 transition-colors hover:text-slate-900"
           >
-            <AlertTriangle className="w-4 h-4 text-amber-500" />
+            <AlertTriangle className="h-4 w-4 text-amber-500" />
             <span>Authenticity Issues ({issues.length})</span>
-            {showIssues ? (
-              <ChevronUp className="w-4 h-4" />
-            ) : (
-              <ChevronDown className="w-4 h-4" />
-            )}
+            {showIssues ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
 
           {showIssues && (
             <ul className="mt-2 space-y-1 pl-6">
               {issues.map((issue, idx) => (
-                <li
-                  key={idx}
-                  className="text-sm text-slate-600 list-disc leading-relaxed"
-                >
+                <li key={idx} className="list-disc text-sm leading-relaxed text-slate-600">
                   {issue}
                 </li>
               ))}

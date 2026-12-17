@@ -12,13 +12,12 @@ import { updateApplicationStatus } from "@/server/actions/applications";
 import Link from "next/link";
 import { Separator } from "@/components/ui/separator";
 
-
 type ApplicationRecord = {
   id: string;
   rank: number;
   jobTitle: string | null;
   jobSlug: string | null;
-  status: string; 
+  status: string;
   grade: number | null;
   gradeLabel: string;
   remarks: string;
@@ -31,14 +30,10 @@ type ApplicantApplicationsTableProps = {
 
 type SortOption = "job" | "date" | "grade";
 
-export function ApplicantApplicationsTable({
-  applications,
-}: ApplicantApplicationsTableProps) {
+export function ApplicantApplicationsTable({ applications }: ApplicantApplicationsTableProps) {
   const router = useRouter();
 
-  const [statusChanges, setStatusChanges] = useState<
-    Record<string, ApplicationStatus>
-  >({});
+  const [statusChanges, setStatusChanges] = useState<Record<string, ApplicationStatus>>({});
   const [isSaving, setIsSaving] = useState(false);
 
   const [sortBy, setSortBy] = useState<SortOption>("date");
@@ -54,13 +49,8 @@ export function ApplicantApplicationsTable({
 
   const hasChanges = Object.keys(statusChanges).length > 0;
 
-  const handleStatusChange = (
-    applicationId: string,
-    newStatus: ApplicationStatus
-  ) => {
-    const originalStatus = applications.find(
-      (app) => app.id === applicationId
-    )?.status;
+  const handleStatusChange = (applicationId: string, newStatus: ApplicationStatus) => {
+    const originalStatus = applications.find((app) => app.id === applicationId)?.status;
 
     if (originalStatus === newStatus) {
       const newChanges = { ...statusChanges };
@@ -86,8 +76,8 @@ export function ApplicantApplicationsTable({
     try {
       const results = await Promise.all(
         Object.entries(statusChanges).map(([applicationId, status]) =>
-          updateApplicationStatus({ applicationId, status })
-        )
+          updateApplicationStatus({ applicationId, status }),
+        ),
       );
       const failed = results.find((result) => !result.ok);
       if (failed && !failed.ok) throw new Error(failed.message);
@@ -113,21 +103,21 @@ export function ApplicantApplicationsTable({
       setSortBy(column);
       // Default directions: date=desc, grade=desc, job=asc
       if (column === "date" || column === "grade") {
-          setSortDirection("desc");
+        setSortDirection("desc");
       } else {
-          setSortDirection("asc");
+        setSortDirection("asc");
       }
     }
   };
 
   const renderSortIcon = (column: SortOption) => {
     if (sortBy !== column) {
-      return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
+      return <ArrowUpDown className="ml-1 inline-block h-4 w-4 opacity-40" />;
     }
     return sortDirection === "asc" ? (
-      <ArrowUp className="w-4 h-4 ml-1 inline-block" />
+      <ArrowUp className="ml-1 inline-block h-4 w-4" />
     ) : (
-      <ArrowDown className="w-4 h-4 ml-1 inline-block" />
+      <ArrowDown className="ml-1 inline-block h-4 w-4" />
     );
   };
 
@@ -135,19 +125,19 @@ export function ApplicantApplicationsTable({
     let comparison = 0;
 
     switch (sortBy) {
-        case "job":
-            comparison = (a.jobTitle || "").localeCompare(b.jobTitle || "");
-            break;
-        case "date":
-            comparison = new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime();
-            break;
-        case "grade":
-            const gradeA = a.grade ?? -1;
-            const gradeB = b.grade ?? -1;
-            comparison = gradeA - gradeB;
-            break;
-        default:
-            return 0;
+      case "job":
+        comparison = (a.jobTitle || "").localeCompare(b.jobTitle || "");
+        break;
+      case "date":
+        comparison = new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime();
+        break;
+      case "grade":
+        const gradeA = a.grade ?? -1;
+        const gradeB = b.grade ?? -1;
+        comparison = gradeA - gradeB;
+        break;
+      default:
+        return 0;
     }
 
     return sortDirection === "asc" ? comparison : -comparison;
@@ -155,139 +145,129 @@ export function ApplicantApplicationsTable({
 
   return (
     <div className="flex flex-col gap-[2rem]">
-        <TableContainer>
+      <TableContainer>
         <div className="overflow-x-auto">
-            <table className="w-full">
+          <table className="w-full">
             <thead>
-                <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:px-[0.875rem] [&>th]:py-[0.875rem]">
-                <th 
-                    className={`font-medium text-slate-600 cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                         sortBy === "job" ? "text-black font-bold" : ""
-                    }`}
-                    onClick={() => handleColumnSort("job")}
+              <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:px-[0.875rem] [&>th]:py-[0.875rem]">
+                <th
+                  className={`cursor-pointer font-medium text-slate-600 transition-colors select-none hover:bg-slate-50 ${
+                    sortBy === "job" ? "font-bold text-black" : ""
+                  }`}
+                  onClick={() => handleColumnSort("job")}
                 >
-                    Job Position{renderSortIcon("job")}
+                  Job Position{renderSortIcon("job")}
                 </th>
-                <th 
-                    className={`font-medium text-slate-600 cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                        sortBy === "date" ? "text-black font-bold" : ""
-                    }`}
-                    onClick={() => handleColumnSort("date")}
+                <th
+                  className={`cursor-pointer font-medium text-slate-600 transition-colors select-none hover:bg-slate-50 ${
+                    sortBy === "date" ? "font-bold text-black" : ""
+                  }`}
+                  onClick={() => handleColumnSort("date")}
                 >
-                    Date{renderSortIcon("date")}
+                  Date{renderSortIcon("date")}
                 </th>
-                <th 
-                    className={`font-medium text-slate-600 cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                        sortBy === "grade" ? "text-black font-bold" : ""
-                    }`}
-                    onClick={() => handleColumnSort("grade")}
+                <th
+                  className={`cursor-pointer font-medium text-slate-600 transition-colors select-none hover:bg-slate-50 ${
+                    sortBy === "grade" ? "font-bold text-black" : ""
+                  }`}
+                  onClick={() => handleColumnSort("grade")}
                 >
-                    Grade{renderSortIcon("grade")}
+                  Grade{renderSortIcon("grade")}
                 </th>
                 <th className="font-medium text-slate-600">Remarks</th>
                 <th className="font-medium text-slate-600">Status</th>
-                </tr>
+              </tr>
             </thead>
             <tbody>
-                {sortedApplications.map((app) => (
+              {sortedApplications.map((app) => (
                 <tr
-                    key={app.id}
-                    className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem] [&>td]:align-top"
+                  key={app.id}
+                  className="border-b border-slate-100 text-left text-[1rem] font-medium transition-colors hover:bg-slate-50 [&>td]:px-[0.875rem] [&>td]:py-[0.875rem] [&>td]:align-top"
                 >
-                    <td className="w-[20%]">
-                    <Link 
-                        href={`/recruitment/${app.jobSlug}/applicants/${app.id}`}
-                        className="flex flex-col group"
+                  <td className="w-[20%]">
+                    <Link
+                      href={`/recruitment/${app.jobSlug}/applicants/${app.id}`}
+                      className="group flex flex-col"
                     >
-                        <span className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
-                            {app.jobTitle || "Unknown Position"}
-                        </span>
+                      <span className="font-semibold text-slate-900 transition-colors group-hover:text-blue-600">
+                        {app.jobTitle || "Unknown Position"}
+                      </span>
                     </Link>
-                    </td>
-                    <td className="text-slate-500 font-normal w-[15%]">
-                        {formatDate(app.submittedAt)}
-                    </td>
-                    <td className="w-[10%]">
-                        <div className="flex flex-col items-start justify-start">
-                            {app.grade !== null ? (
-                                <ScoreCircle
-                                score={app.grade}
-                                size="small"
-                                showLabel={false}
-                                />
-                            ) : (
-                                <span className="text-sm text-slate-400">Not scored</span>
-                            )}
-                        </div>
-                    </td>
-                    <td className="w-full max-w-md flex flex-col justify-end items-start gap-[0.5rem]">
-                        <span className="text-[1rem] font-semibold">
-                            {app.gradeLabel}
-                        </span>
-                        <p className="line-clamp-2 text-sm text-slate-500">
-                            {app.remarks}
-                        </p>
-                        <Link
-                            href={app.jobSlug ? `/recruitment/${app.jobSlug}/applicants/${app.id}` : "#"}
-                            className="text-sm text-blue-500 font-semibold hover:underline justify-self-end inline-flex items-center gap-1"
-                        >
-                            Read more
-                            <ArrowRight className="w-4 h-4 ml-1" />
-                        </Link>
-                    </td>
-                    <td onClick={(e) => e.stopPropagation()}>
-                        <ApplicationStatusDropdown
-                            value={getCurrentStatus(app.id)}
-                            onChange={(newStatus) =>
-                                handleStatusChange(app.id, newStatus)
-                            }
-                            disabled={isSaving}
-                        />
-                    </td>
+                  </td>
+                  <td className="w-[15%] font-normal text-slate-500">
+                    {formatDate(app.submittedAt)}
+                  </td>
+                  <td className="w-[10%]">
+                    <div className="flex flex-col items-start justify-start">
+                      {app.grade !== null ? (
+                        <ScoreCircle score={app.grade} size="small" showLabel={false} />
+                      ) : (
+                        <span className="text-sm text-slate-400">Not scored</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="flex w-full max-w-md flex-col items-start justify-end gap-[0.5rem]">
+                    <span className="text-[1rem] font-semibold">{app.gradeLabel}</span>
+                    <p className="line-clamp-2 text-sm text-slate-500">{app.remarks}</p>
+                    <Link
+                      href={app.jobSlug ? `/recruitment/${app.jobSlug}/applicants/${app.id}` : "#"}
+                      className="inline-flex items-center gap-1 justify-self-end text-sm font-semibold text-blue-500 hover:underline"
+                    >
+                      Read more
+                      <ArrowRight className="ml-1 h-4 w-4" />
+                    </Link>
+                  </td>
+                  <td onClick={(e) => e.stopPropagation()}>
+                    <ApplicationStatusDropdown
+                      value={getCurrentStatus(app.id)}
+                      onChange={(newStatus) => handleStatusChange(app.id, newStatus)}
+                      disabled={isSaving}
+                    />
+                  </td>
                 </tr>
-                ))}
-                {applications.length === 0 && (
-                    <tr>
-                        <td colSpan={5} className="py-12 text-center text-slate-500">
-                        No applications found.
-                        </td>
-                    </tr>
-                )}
+              ))}
+              {applications.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-12 text-center text-slate-500">
+                    No applications found.
+                  </td>
+                </tr>
+              )}
             </tbody>
-            </table>
+          </table>
         </div>
-        </TableContainer>
+      </TableContainer>
 
-        <Separator />
+      <Separator />
 
-        <div className="flex justify-end items-center gap-4">
-            {hasChanges && (
-                <span className="text-sm text-slate-600">
-                {Object.keys(statusChanges).length} unsaved change
-                {Object.keys(statusChanges).length > 1 ? "s" : ""}
-                </span>
-            )}
-            <div className="flex gap-2">
-                <Button
-                type="button"
-                variant="outlined"
-                onClick={handleCancelAll}
-                disabled={!hasChanges || isSaving}
-                >
-                Cancel
-                </Button>
-                <Button
-                type="button"
-                variant="accent"
-                onClick={handleSaveAll}
-                disabled={!hasChanges || isSaving}
-                isLoading={isSaving}
-                rightIcon={!isSaving && <Check className="w-5 h-5" />}
-                >
-                {isSaving ? "Saving..." : "Save Changes"}
-                </Button>
-            </div>
+      <div className="flex items-center justify-end gap-4">
+        {hasChanges && (
+          <span className="text-sm text-slate-600">
+            {Object.keys(statusChanges).length} unsaved change
+            {Object.keys(statusChanges).length > 1 ? "s" : ""}
+          </span>
+        )}
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outlined"
+            onClick={handleCancelAll}
+            disabled={!hasChanges || isSaving}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="accent"
+            onClick={handleSaveAll}
+            disabled={!hasChanges || isSaving}
+            isLoading={isSaving}
+            rightIcon={!isSaving && <Check className="h-5 w-5" />}
+          >
+            {isSaving ? "Saving..." : "Save Changes"}
+          </Button>
         </div>
+      </div>
     </div>
   );
 }

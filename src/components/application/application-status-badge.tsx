@@ -1,7 +1,4 @@
-import {
-  APPLICATION_STATUS_CONFIG,
-  type ApplicationStatus,
-} from "@/lib/application-status-config";
+import { APPLICATION_STATUS_CONFIG, type ApplicationStatus } from "@/lib/application-status-config";
 
 type ApplicationStatusBadgeProps = {
   status: ApplicationStatus;
@@ -18,27 +15,24 @@ export function ApplicationStatusBadge({
     if (status === "WAITLISTED") {
       return (
         <div
-          className="w-2.5 h-2.5 rounded-full"
+          className="h-2.5 w-2.5 rounded-full"
           style={{
             background: "linear-gradient(90deg, #22C55E 50%, #e2e8f0 50%)",
           }}
         />
       );
     }
-    return <div className={`w-2.5 h-2.5 rounded-full ${config.bgColor}`} />;
+    return <div className={`h-2.5 w-2.5 rounded-full ${config.bgColor}`} />;
   };
 
   if (variant === "profile") {
-    const borderClass =
-      "borderColor" in config ? config.borderColor : "border-slate-200";
+    const borderClass = "borderColor" in config ? config.borderColor : "border-slate-200";
     return (
       <div
-        className={`inline-flex items-center gap-2 px-3 py-1.5 bg-white border ${borderClass} rounded-lg`}
+        className={`inline-flex items-center gap-2 border bg-white px-3 py-1.5 ${borderClass} rounded-lg`}
       >
         {renderIcon()}
-        <span className="text-sm font-medium text-slate-900">
-          {config.label.toUpperCase()}
-        </span>
+        <span className="text-sm font-medium text-slate-900">{config.label.toUpperCase()}</span>
       </div>
     );
   }
@@ -54,7 +48,7 @@ export function ApplicationStatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.bgLight} ${config.textColor}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${config.bgLight} ${config.textColor}`}
     >
       {config.label}
     </span>

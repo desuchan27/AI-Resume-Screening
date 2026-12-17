@@ -11,10 +11,7 @@ type ApplicationTimelineProps = {
   loading?: boolean;
 };
 
-export function ApplicationTimeline({
-  applications,
-  loading = false,
-}: ApplicationTimelineProps) {
+export function ApplicationTimeline({ applications, loading = false }: ApplicationTimelineProps) {
   const formatDate = (date: Date) => {
     const now = new Date();
     const appDate = new Date(date);
@@ -38,14 +35,11 @@ export function ApplicationTimeline({
     return (
       <div className="flex flex-col gap-3">
         {[1, 2, 3, 4, 5].map((i) => (
-          <div
-            key={i}
-            className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg animate-pulse"
-          >
-            <div className="w-9 h-9 rounded-full bg-slate-200" />
+          <div key={i} className="flex animate-pulse items-start gap-3 rounded-lg bg-slate-50 p-3">
+            <div className="h-9 w-9 rounded-full bg-slate-200" />
             <div className="flex-1 space-y-2">
-              <div className="h-4 bg-slate-200 rounded w-3/4" />
-              <div className="h-3 bg-slate-200 rounded w-1/2" />
+              <div className="h-4 w-3/4 rounded bg-slate-200" />
+              <div className="h-3 w-1/2 rounded bg-slate-200" />
             </div>
           </div>
         ))}
@@ -56,7 +50,7 @@ export function ApplicationTimeline({
   if (applications.length === 0) {
     return (
       <div className="py-8 text-center">
-        <ClockIcon className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+        <ClockIcon className="mx-auto mb-2 h-10 w-10 text-slate-300" />
         <p className="text-sm text-slate-500">No recent applications</p>
       </div>
     );
@@ -67,26 +61,26 @@ export function ApplicationTimeline({
       {applications.map((app) => (
         <TableSection
           key={app.id}
-          className="flex items-start gap-3 p-3 hover:bg-slate-50 transition-colors"
+          className="flex items-start gap-3 p-3 transition-colors hover:bg-slate-50"
         >
-          <div className="shrink-0 mt-0.5">
+          <div className="mt-0.5 shrink-0">
             {app.applicantImage ? (
               <Image
                 src={app.applicantImage}
                 alt={`${app.firstName} ${app.lastName}`}
                 width={36}
                 height={36}
-                className="rounded-full object-cover aspect-square"
+                className="aspect-square rounded-full object-cover"
               />
             ) : (
-              <div className="w-9 h-9 rounded-full bg-slate-200 flex items-center justify-center">
-                <UserCircleIcon className="w-5 h-5 text-slate-400" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-200">
+                <UserCircleIcon className="h-5 w-5 text-slate-400" />
               </div>
             )}
           </div>
 
-          <div className="flex-1 min-w-0">
-            <p className="text-sm text-slate-600 leading-relaxed">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm leading-relaxed text-slate-600">
               <Link
                 href={`/recruitment/${app.jobSlug}/applicants/${app.id}`}
                 className="font-semibold text-black hover:underline"
@@ -101,9 +95,7 @@ export function ApplicationTimeline({
                 {app.jobTitle}
               </Link>
             </p>
-            <p className="text-xs text-slate-400 mt-1">
-              {formatDate(app.createdAt)}
-            </p>
+            <p className="mt-1 text-xs text-slate-400">{formatDate(app.createdAt)}</p>
           </div>
         </TableSection>
       ))}

@@ -23,11 +23,11 @@ Sign in with `superadmin@example.com` or `admin@example.com`, password `dev-pass
 
 The app runs without any third-party key. Leave a key empty in `.env.local` to turn that feature off:
 
-| Key | Without it |
-| --- | --- |
-| `GEMINI_API_KEY` | Applications are saved with no AI analysis; document text extraction is skipped. |
-| `RESEND_API_KEY` | No email is sent (invitations, password resets, applicant notices). |
-| `UPLOADTHING_TOKEN` | File uploads are unavailable. |
+| Key                 | Without it                                                                       |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `GEMINI_API_KEY`    | Applications are saved with no AI analysis; document text extraction is skipped. |
+| `RESEND_API_KEY`    | No email is sent (invitations, password resets, applicant notices).              |
+| `UPLOADTHING_TOKEN` | File uploads are unavailable.                                                    |
 
 ### Running the portal against this app
 
@@ -60,8 +60,8 @@ One-off data scripts live in [`scripts/`](scripts/README.md).
 
 ## Environments
 
-| | Development | Production |
-| --- | --- | --- |
-| Env values | `.env.local` (git-ignored) | Vercel project settings |
-| Database | Docker Postgres from `docker-compose.yml` | Supabase |
-| Gemini, Resend, UploadThing | off (empty keys) unless you add your own | production keys |
+|                             | Development                               | Production              |
+| --------------------------- | ----------------------------------------- | ----------------------- |
+| Env values                  | `.env.local` (git-ignored)                | Vercel project settings |
+| Database                    | Docker Postgres from `docker-compose.yml` | Supabase                |
+| Gemini, Resend, UploadThing | off (empty keys) unless you add your own  | production keys         |
