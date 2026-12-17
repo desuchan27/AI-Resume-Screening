@@ -2,7 +2,7 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { assignableRoles, hasAtLeast } from "@/lib/roles";
-import { AdminManagementLayoutClient } from "./layout-client";
+import { AdminManagementLayoutClient } from "@/components/admin/admin-management-layout";
 
 export default async function AdminManagementLayout({
   children,

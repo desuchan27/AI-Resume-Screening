@@ -15,7 +15,7 @@ import {
   user,
 } from "@/db/schema";
 import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/analysis-prompt-template";
-import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
+import { recomputeAndPersistSawScoresForJob } from "@/server/services/saw";
 import type { ApplicationFormFieldType } from "@/types/application-form";
 import type { AIScreeningResult } from "@/types/job";
 import type { Role } from "@/lib/roles";
