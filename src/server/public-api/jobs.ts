@@ -1,8 +1,9 @@
+import { toCanonicalFieldKey } from "@/lib/form-fields";
 import "server-only";
 import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { applicationFormGroup, applicationFormItem, jobPosting, jobQualification, jobRequirement } from "@/db/schema";
-import { toCanonicalFieldKey } from "@/lib/applicant-fields";
+
 import { isPastDeadline } from "@/lib/dates";
 import type { ApplicationFormGroup } from "@/types/application-form";
 import type {

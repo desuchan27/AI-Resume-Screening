@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { hiringBatch, jobApplication } from "@/db/schema";
 import type { ApplicationStatus } from "@/lib/application-status-config";
-import { parseBatchUrl, parseClosedAtFromUrl } from "@/lib/batch-utils";
+import { parseBatchUrl, parseClosedAtFromUrl } from "@/lib/batch-url";
 import { requireRole } from "@/server/auth/guards";
 
 export type BatchSummary = {

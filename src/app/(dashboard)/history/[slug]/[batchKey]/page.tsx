@@ -5,7 +5,7 @@ import { TableBody, TableContainer, TableHeader, TableSection } from "@/componen
 import { HistoryRankingTable } from "@/components/tables/history-ranking-table";
 import { Title } from "@/components/typography/title";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
-import { formatBatchUrl } from "@/lib/batch-utils";
+import { formatBatchUrl } from "@/lib/batch-url";
 import { getBatch, listBatches, type BatchApplicationRow } from "@/server/data/batches";
 
 function formatDate(date: Date) {

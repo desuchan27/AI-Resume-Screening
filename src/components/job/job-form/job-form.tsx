@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
 import { Button } from "@/components/buttons/button";
 import { Switch } from "@/components/buttons/switch";
 import { ApplicationFormBuilder } from "@/components/application-form-builder/builder";
@@ -35,7 +36,7 @@ import { useEffect,useMemo,useState } from "react";
 import { BandCard } from "@/components/job/job-form/cards/band-card";
 import { SortableQualificationCard } from "@/components/job/job-form/cards/qualification-card";
 import { SortableRequirementCard } from "@/components/job/job-form/cards/requirement-card";
-import { LOCKED_NAME_FIELD_KEY_SET,ensureApplicationFormSchema,normalizeFieldKey,toCanonicalFieldKey } from "@/components/job/job-form/form-field-schema";
+import { LOCKED_NAME_FIELD_KEY_SET, ensureApplicationFormSchema } from "@/components/job/job-form/form-field-schema";
 import { clampPercentage,createEmptyQualification,createEmptyRequirement,formStateFromJob,getMaxWeightForQualification,safeWeight } from "@/components/job/job-form/form-values";
 import { JobFormProps,QualificationInput,RequirementInput,ScoringBandInput } from "@/components/job/job-form/job-form-types";
 export function JobForm({ type, slug, job: initialJob }: JobFormProps) {

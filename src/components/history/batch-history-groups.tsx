@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Briefcase, ChevronDown, ChevronRight } from "lucide-react";
 import { APPLICATION_STATUS_CONFIG, type ApplicationStatus } from "@/lib/application-status-config";
-import { formatBatchUrl } from "@/lib/batch-utils";
+import { formatBatchUrl } from "@/lib/batch-url";
 import type { BatchSummary } from "@/server/data/batches";
 
 function StatusCountBadges({ batch }: { batch: BatchSummary }) {

@@ -21,7 +21,7 @@ import {
   JOB_FILTER_TABS,
   JobSortOption,
 } from "@/lib/job-utils";
-import { getHistoryLink } from "@/lib/batch-utils";
+import { getHistoryLink } from "@/lib/batch-url";
 import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
