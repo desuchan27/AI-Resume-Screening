@@ -1,4 +1,4 @@
-import { JobForm} from "@/components/forms/job-form";
+import { JobForm} from "@/components/job/job-form/job-form";
 import Separator from "@/components/layout/separator";
 
 import { Title } from "@/components/typography/title";
