@@ -39,25 +39,20 @@ export const listApplicationsForJob = cache(async (jobPostingId: string) => {
     .from(jobApplication)
     .leftJoin(aiAnalysis, eq(aiAnalysis.jobApplicationId, jobApplication.id))
     .leftJoin(interviews, eq(interviews.jobApplicationId, jobApplication.id))
-    .where(
-      and(
-        eq(jobApplication.jobPostingId, jobPostingId),
-        isNull(jobApplication.batchId),
-      )
-    )
+    .where(and(eq(jobApplication.jobPostingId, jobPostingId), isNull(jobApplication.batchId)))
     .orderBy(desc(jobApplication.createdAt));
 
   // The interview join can return several rows per application; keep one.
   const uniqueApps = new Map<string, (typeof results)[number]>();
-  results.forEach(row => {
-      if (!uniqueApps.has(row.id)) {
-          uniqueApps.set(row.id, row);
-      } else {
-          const existing = uniqueApps.get(row.id)!;
-          if (!existing.interviewDate && row.interviewDate) {
-              uniqueApps.set(row.id, row);
-          }
+  results.forEach((row) => {
+    if (!uniqueApps.has(row.id)) {
+      uniqueApps.set(row.id, row);
+    } else {
+      const existing = uniqueApps.get(row.id)!;
+      if (!existing.interviewDate && row.interviewDate) {
+        uniqueApps.set(row.id, row);
       }
+    }
   });
 
   const applicationsWithRanking = Array.from(uniqueApps.values())
@@ -144,10 +139,7 @@ export const getApplicationDetail = cache(async (applicationId: string) => {
       createdAt: applicationAttachment.createdAt,
     })
     .from(applicationAttachment)
-    .leftJoin(
-      jobRequirement,
-      eq(applicationAttachment.jobRequirementId, jobRequirement.id)
-    )
+    .leftJoin(jobRequirement, eq(applicationAttachment.jobRequirementId, jobRequirement.id))
     .where(eq(applicationAttachment.jobApplicationId, applicationId))
     .orderBy(applicationAttachment.createdAt);
 
@@ -197,8 +189,7 @@ export const getApplicationDetail = cache(async (applicationId: string) => {
     email: app.email,
     phone: app.phone,
     image: app.image || null,
-    applicationFormResponses:
-      Object.keys(responseMap).length > 0 ? responseMap : null,
+    applicationFormResponses: Object.keys(responseMap).length > 0 ? responseMap : null,
     grade: score,
     gradeLabel: gradeLabel(score),
     analysis: app.analysisText || "No AI analysis available yet",

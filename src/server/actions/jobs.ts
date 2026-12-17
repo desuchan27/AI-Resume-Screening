@@ -20,13 +20,22 @@ import { generateSlug, generateUniqueSlug } from "@/lib/slug";
 import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/scoring-bands";
 import { clampPassingScore, normalizeApplicationFormSchemaForStorage } from "@/lib/job-form-schema";
 
-
 export const createJob = defineAction({
   name: "createJob",
   access: "ADMIN",
   input: createJobSchema,
   handler: async (
-    { title, description, qualifications, postingRequirements, applicationFormSchema, passingScore, deadline, status, scoringBands },
+    {
+      title,
+      description,
+      qualifications,
+      postingRequirements,
+      applicationFormSchema,
+      passingScore,
+      deadline,
+      status,
+      scoringBands,
+    },
     { session },
   ) => {
     const normalizedPassingScore = clampPassingScore(passingScore);
@@ -34,13 +43,13 @@ export const createJob = defineAction({
 
     const result = await db.transaction(async (tx) => {
       const baseSlug = generateSlug(title);
-      
+
       const existingJobs = await tx
         .select({ slug: jobPosting.slug })
         .from(jobPosting)
         .where(like(jobPosting.slug, `${baseSlug}%`));
-      
-      const existingSlugs = existingJobs.map(job => job.slug);
+
+      const existingSlugs = existingJobs.map((job) => job.slug);
       const uniqueSlug = generateUniqueSlug(baseSlug, existingSlugs);
 
       const jobId = crypto.randomUUID();
@@ -58,7 +67,8 @@ export const createJob = defineAction({
         })
         .returning();
 
-      const bands = scoringBands && scoringBands.length > 0 ? scoringBands : DEFAULT_BARS_SCORING_BANDS;
+      const bands =
+        scoringBands && scoringBands.length > 0 ? scoringBands : DEFAULT_BARS_SCORING_BANDS;
       await tx.insert(jobScoringBand).values(
         bands.map((band, index) => ({
           id: crypto.randomUUID(),
@@ -89,9 +99,8 @@ export const createJob = defineAction({
         let order = 0;
         for (const req of postingRequirements) {
           const newReqId = crypto.randomUUID();
-          const nextFileTypes = req.fileTypes && req.fileTypes.length > 0
-            ? req.fileTypes
-            : [req.fileType ?? "pdf"];
+          const nextFileTypes =
+            req.fileTypes && req.fileTypes.length > 0 ? req.fileTypes : [req.fileType ?? "pdf"];
           await tx.insert(jobRequirement).values({
             id: newReqId,
             jobPostingId: jobId,
@@ -180,9 +189,7 @@ export const updateJob = defineAction({
           description: data.description,
           deadline: data.deadline,
           passingScore:
-            data.passingScore === undefined
-              ? undefined
-              : clampPassingScore(data.passingScore),
+            data.passingScore === undefined ? undefined : clampPassingScore(data.passingScore),
           status: data.status,
         })
         .where(eq(jobPosting.id, jobId))
@@ -208,14 +215,11 @@ export const updateJob = defineAction({
         // Closing archives the open applications into a new batch and marks the PENDING ones UNQUALIFIED.
         if (data.status === "CLOSED") {
           const closedAt = new Date();
-          
+
           // A job closed before its deadline gets today as its deadline.
           const currentDeadline = data.deadline || currentJob.deadline;
           if (currentDeadline && new Date(currentDeadline) > closedAt) {
-            await tx
-              .update(jobPosting)
-              .set({ deadline: closedAt })
-              .where(eq(jobPosting.id, jobId));
+            await tx.update(jobPosting).set({ deadline: closedAt }).where(eq(jobPosting.id, jobId));
           }
 
           const newBatchId = crypto.randomUUID();
@@ -223,7 +227,7 @@ export const updateJob = defineAction({
             id: newBatchId,
             jobPostingId: jobId,
             jobSlugSnapshot: currentJob.slug, // For URL routing even if job is deleted
-            name: `Batch - ${closedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`,
+            name: `Batch - ${closedAt.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`,
             jobTitleSnapshot: data.title || currentJob.title,
             jobDescriptionSnapshot: data.description || currentJob.description,
             closedAt: closedAt,
@@ -232,21 +236,13 @@ export const updateJob = defineAction({
           await tx
             .update(jobApplication)
             .set({ batchId: newBatchId })
-            .where(
-              and(
-                eq(jobApplication.jobPostingId, jobId),
-                isNull(jobApplication.batchId)
-              )
-            );
+            .where(and(eq(jobApplication.jobPostingId, jobId), isNull(jobApplication.batchId)));
 
           await tx
             .update(jobApplication)
             .set({ status: "UNQUALIFIED" })
             .where(
-              and(
-                eq(jobApplication.jobPostingId, jobId),
-                eq(jobApplication.status, "PENDING")
-              )
+              and(eq(jobApplication.jobPostingId, jobId), eq(jobApplication.status, "PENDING")),
             );
         }
       }
@@ -285,14 +281,13 @@ export const updateJob = defineAction({
         }
 
         await tx.delete(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
-        
+
         if (data.postingRequirements.length > 0) {
           let order = 0;
           for (const req of data.postingRequirements) {
             const newReqId = crypto.randomUUID();
-            const nextFileTypes = req.fileTypes && req.fileTypes.length > 0
-              ? req.fileTypes
-              : [req.fileType ?? "pdf"];
+            const nextFileTypes =
+              req.fileTypes && req.fileTypes.length > 0 ? req.fileTypes : [req.fileType ?? "pdf"];
             await tx.insert(jobRequirement).values({
               id: newReqId,
               jobPostingId: jobId,
@@ -309,9 +304,7 @@ export const updateJob = defineAction({
       }
 
       if (normalizedFormSchema !== undefined) {
-        await tx
-          .delete(applicationFormGroup)
-          .where(eq(applicationFormGroup.jobPostingId, jobId));
+        await tx.delete(applicationFormGroup).where(eq(applicationFormGroup.jobPostingId, jobId));
 
         if (normalizedFormSchema.length > 0) {
           await tx.insert(applicationFormGroup).values(
@@ -369,8 +362,6 @@ export const deleteJob = defineAction({
       await tx.delete(jobRequirement).where(eq(jobRequirement.jobPostingId, jobId));
       await tx.delete(jobPosting).where(eq(jobPosting.id, jobId));
     });
-
-
   },
 });
 
@@ -380,10 +371,7 @@ export const pinJob = defineAction({
   input: jobIdInput,
   handler: async ({ jobId }, { session }) => {
     const existing = await db.query.pinnedJob.findFirst({
-      where: and(
-        eq(pinnedJob.userId, session.user.id),
-        eq(pinnedJob.jobPostingId, jobId)
-      ),
+      where: and(eq(pinnedJob.userId, session.user.id), eq(pinnedJob.jobPostingId, jobId)),
     });
 
     if (existing) return;
@@ -393,8 +381,6 @@ export const pinJob = defineAction({
       userId: session.user.id,
       jobPostingId: jobId,
     });
-
-
   },
 });
 
@@ -405,13 +391,6 @@ export const unpinJob = defineAction({
   handler: async ({ jobId }, { session }) => {
     await db
       .delete(pinnedJob)
-      .where(
-        and(
-          eq(pinnedJob.userId, session.user.id),
-          eq(pinnedJob.jobPostingId, jobId)
-        )
-      );
-
-
+      .where(and(eq(pinnedJob.userId, session.user.id), eq(pinnedJob.jobPostingId, jobId)));
   },
 });

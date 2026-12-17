@@ -34,5 +34,7 @@ export function extractionModel(): string {
 export function isGeminiRegionUnsupportedError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : "";
   const lowered = message.toLowerCase();
-  return lowered.includes("user location is not supported") || lowered.includes("failed_precondition");
+  return (
+    lowered.includes("user location is not supported") || lowered.includes("failed_precondition")
+  );
 }

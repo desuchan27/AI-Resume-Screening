@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PORTAL_HEADERS, signRequest, verifyRequest, type SignedRequest } from "@/lib/portal-signature";
+import {
+  PORTAL_HEADERS,
+  signRequest,
+  verifyRequest,
+  type SignedRequest,
+} from "@/lib/portal-signature";
 
 const SECRET = "a".repeat(64);
 const NOW = Date.UTC(2026, 11, 14, 12, 0, 0);
@@ -28,12 +33,22 @@ test("a signed request verifies", () => {
 });
 
 test("the applicant headers are only sent when present", () => {
-  const headers = signRequest({ method: "GET", path: "/api/public/v1/jobs", body: "" }, SECRET, NOW);
-  assert.deepEqual(Object.keys(headers).sort(), [PORTAL_HEADERS.signature, PORTAL_HEADERS.timestamp].sort());
+  const headers = signRequest(
+    { method: "GET", path: "/api/public/v1/jobs", body: "" },
+    SECRET,
+    NOW,
+  );
+  assert.deepEqual(
+    Object.keys(headers).sort(),
+    [PORTAL_HEADERS.signature, PORTAL_HEADERS.timestamp].sort(),
+  );
 });
 
 test("any change to the signed parts fails", () => {
-  assert.equal(verifyRequest(signed({ body: JSON.stringify({ jobId: "job-2" }) }), SECRET, NOW), false);
+  assert.equal(
+    verifyRequest(signed({ body: JSON.stringify({ jobId: "job-2" }) }), SECRET, NOW),
+    false,
+  );
   assert.equal(verifyRequest(signed({ path: "/api/public/v1/jobs" }), SECRET, NOW), false);
   assert.equal(verifyRequest(signed({ method: "DELETE" }), SECRET, NOW), false);
   assert.equal(verifyRequest(signed({ applicantIp: "198.51.100.1" }), SECRET, NOW), false);
@@ -41,7 +56,11 @@ test("any change to the signed parts fails", () => {
 });
 
 test("parts can't be shifted between the applicant headers", () => {
-  const original = signRequest({ ...request, applicantIp: "1.2.3.4", applicantSession: "s" }, SECRET, NOW);
+  const original = signRequest(
+    { ...request, applicantIp: "1.2.3.4", applicantSession: "s" },
+    SECRET,
+    NOW,
+  );
   const shifted = {
     ...request,
     applicantIp: "1.2.3",
@@ -68,7 +87,13 @@ test("missing or malformed headers fail", () => {
   for (const timestamp of [null, "", "abc", "1.5", "-1"]) {
     assert.equal(verifyRequest({ ...valid, timestamp }, SECRET, NOW), false);
   }
-  for (const signature of [null, "", "zz", valid.signature!.slice(1), valid.signature!.toUpperCase()]) {
+  for (const signature of [
+    null,
+    "",
+    "zz",
+    valid.signature!.slice(1),
+    valid.signature!.toUpperCase(),
+  ]) {
     assert.equal(verifyRequest({ ...valid, signature }, SECRET, NOW), false);
   }
 });

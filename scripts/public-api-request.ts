@@ -11,7 +11,8 @@ import { signRequest } from "../src/lib/portal-signature";
 async function main() {
   const [method = "GET", route = "jobs", body = ""] = process.argv.slice(2);
   const path = `/api/public/v1/${route.replace(/^\/+/, "")}`;
-  const baseUrl = process.env.PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const baseUrl =
+    process.env.PUBLIC_API_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const secret = process.env.PORTAL_API_SECRET;
   if (!secret) throw new Error("Set PORTAL_API_SECRET in .env.local.");
 
@@ -19,7 +20,10 @@ async function main() {
   const res = await fetch(baseUrl + path, {
     method: upperMethod,
     body: body || undefined,
-    headers: { "content-type": "application/json", ...signRequest({ method: upperMethod, path, body }, secret) },
+    headers: {
+      "content-type": "application/json",
+      ...signRequest({ method: upperMethod, path, body }, secret),
+    },
   });
 
   console.log(`${res.status} ${res.statusText}`);

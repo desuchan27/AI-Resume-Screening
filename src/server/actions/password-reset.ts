@@ -33,14 +33,20 @@ export const resetPassword = defineAction({
   access: "public",
   input: z.object({
     token: z.string().min(1).max(500),
-    newPassword: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`).max(200),
+    newPassword: z
+      .string()
+      .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`)
+      .max(200),
   }),
   handler: async ({ token, newPassword }) => {
     try {
       await auth.api.resetPassword({ body: { token, newPassword }, headers: await headers() });
     } catch (error) {
       console.error("Password reset error:", error);
-      throw new ActionError("INVALID_TOKEN", "Failed to reset password. The link may be invalid or expired.");
+      throw new ActionError(
+        "INVALID_TOKEN",
+        "Failed to reset password. The link may be invalid or expired.",
+      );
     }
   },
 });

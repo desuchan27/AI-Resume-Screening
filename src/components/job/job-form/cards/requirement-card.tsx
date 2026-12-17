@@ -3,14 +3,9 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type RequirementInput } from "@/components/job/job-form/job-form-types";
-import {
-useSortable
-} from "@dnd-kit/sortable";
+import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-GripVertical,
-Trash2
-} from "lucide-react";
+import { GripVertical, Trash2 } from "lucide-react";
 
 function RequirementCard({
   index,
@@ -26,25 +21,25 @@ function RequirementCard({
   dragHandleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
   return (
-    <div className="border border-slate-200 rounded-lg p-4 bg-white flex flex-col gap-4">
-      <div className="flex justify-between items-center">
+    <div className="flex flex-col gap-4 rounded-lg border border-slate-200 bg-white p-4">
+      <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing"
+            className="cursor-grab text-slate-400 hover:text-slate-600 active:cursor-grabbing"
             aria-label="Drag requirement"
             {...dragHandleProps}
           >
-            <GripVertical className="w-4 h-4" />
+            <GripVertical className="h-4 w-4" />
           </button>
-          <h4 className="font-semibold text-base">Requirement #{index + 1}</h4>
+          <h4 className="text-base font-semibold">Requirement #{index + 1}</h4>
         </div>
         <Button
           type="button"
           variant="ghost"
           iconOnly
           onClick={onRemove}
-          rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+          rightIcon={<Trash2 className="h-4 w-4 text-red-500" />}
         />
       </div>
 
@@ -66,10 +61,11 @@ function RequirementCard({
         placeholder="Optional details to guide applicants (e.g., accepted proof, validity period, issuing body, or format expectations)."
       />
       <p className="text-xs text-gray-500">
-        Tips: Be specific about what counts as valid evidence, include acceptable alternatives, and mention any date or quality requirements.
+        Tips: Be specific about what counts as valid evidence, include acceptable alternatives, and
+        mention any date or quality requirements.
       </p>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+      <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -100,7 +96,8 @@ function RequirementCard({
                   selected.delete("pdf");
                 }
                 onChange({
-                  fileTypes: selected.size > 0 ? Array.from(selected) as ("image" | "pdf")[] : ["pdf"],
+                  fileTypes:
+                    selected.size > 0 ? (Array.from(selected) as ("image" | "pdf")[]) : ["pdf"],
                 });
               }}
             />
@@ -118,7 +115,8 @@ function RequirementCard({
                   selected.delete("image");
                 }
                 onChange({
-                  fileTypes: selected.size > 0 ? Array.from(selected) as ("image" | "pdf")[] : ["pdf"],
+                  fileTypes:
+                    selected.size > 0 ? (Array.from(selected) as ("image" | "pdf")[]) : ["pdf"],
                 });
               }}
             />
@@ -129,7 +127,6 @@ function RequirementCard({
     </div>
   );
 }
-
 
 export function SortableRequirementCard({
   index,
@@ -142,8 +139,9 @@ export function SortableRequirementCard({
   onChange: (updates: Partial<RequirementInput>) => void;
   onRemove: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: requirement.localId });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: requirement.localId,
+  });
 
   return (
     <div

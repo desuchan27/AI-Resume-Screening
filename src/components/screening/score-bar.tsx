@@ -21,7 +21,7 @@ export function ScoreBar({
 
   return (
     <div className="flex-1">
-      <div className="flex items-center justify-between mb-1">
+      <div className="mb-1 flex items-center justify-between">
         <span className="text-xs font-medium text-slate-600">{label}</span>
         {badge}
       </div>

@@ -25,7 +25,10 @@ export function assignableRoles(actor: string | null | undefined): Role[] {
 }
 
 // A superadmin manages admins only, and nobody manages the owner (requirement R3).
-export function canManage(actor: string | null | undefined, target: string | null | undefined): boolean {
+export function canManage(
+  actor: string | null | undefined,
+  target: string | null | undefined,
+): boolean {
   if (actor === "OWNER") return target === "SUPERADMIN" || target === "ADMIN";
   if (actor === "SUPERADMIN") return target === "ADMIN";
   return false;

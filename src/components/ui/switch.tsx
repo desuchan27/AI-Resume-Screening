@@ -36,13 +36,9 @@ export function Switch({
       aria-checked={isChecked}
       onClick={handleToggle}
       disabled={disabled}
-      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 ${
-        isChecked
-          ? "bg-green-500 focus:ring-green-500"
-          : "bg-slate-200 focus:ring-slate-300"
-      } ${
-        disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
-      } ${className}`}
+      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none ${
+        isChecked ? "bg-green-500 focus:ring-green-500" : "bg-slate-200 focus:ring-slate-300"
+      } ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"} ${className}`}
     >
       <span
         className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${

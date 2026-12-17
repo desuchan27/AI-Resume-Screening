@@ -4,11 +4,7 @@ interface AnalysisBadgeProps {
   size?: "sm" | "md";
 }
 
-export function AnalysisBadge({ 
-  variant, 
-  text, 
-  size = "sm" 
-}: AnalysisBadgeProps) {
+export function AnalysisBadge({ variant, text, size = "sm" }: AnalysisBadgeProps) {
   const getVariantStyles = () => {
     switch (variant) {
       case "success":
@@ -35,15 +31,8 @@ export function AnalysisBadge({
   };
 
   return (
-    <span 
-      className={`
-        ${getSizeStyles()} 
-        ${getVariantStyles()} 
-        font-medium 
-        rounded
-        inline-flex
-        items-center
-      `}
+    <span
+      className={` ${getSizeStyles()} ${getVariantStyles()} inline-flex items-center rounded font-medium`}
     >
       {text}
     </span>

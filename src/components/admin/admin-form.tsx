@@ -69,7 +69,7 @@ export function AdminForm({ admin, assignableRoles, onClose }: AdminFormProps) {
         alert(
           result.data.emailSent
             ? `Account created. A setup link was emailed to ${input.email}.`
-            : "Account created, but the setup email didn't send. Use \"Resend link\" in the list to try again.",
+            : 'Account created, but the setup email didn\'t send. Use "Resend link" in the list to try again.',
         );
       }
       router.refresh();
@@ -82,44 +82,35 @@ export function AdminForm({ admin, assignableRoles, onClose }: AdminFormProps) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between p-6 border-b border-slate-200 sticky top-0 bg-white">
-          <h2 className="text-xl font-semibold">
-            {admin ? "Edit Admin" : "Add Admin"}
-          </h2>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
-          >
-            <X className="w-5 h-5" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-lg bg-white">
+        <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white p-6">
+          <h2 className="text-xl font-semibold">{admin ? "Edit Admin" : "Add Admin"}</h2>
+          <button onClick={onClose} className="rounded-lg p-2 transition-colors hover:bg-slate-100">
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 p-6">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {error}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Input
               type="text"
               label="First Name"
               value={formData.firstName}
-              onChange={(e) =>
-                setFormData({ ...formData, firstName: e.target.value })
-              }
+              onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
               isMandatory
             />
             <Input
               type="text"
               label="Middle Initial"
               value={formData.middleInitial}
-              onChange={(e) =>
-                setFormData({ ...formData, middleInitial: e.target.value })
-              }
+              onChange={(e) => setFormData({ ...formData, middleInitial: e.target.value })}
             />
           </div>
 
@@ -127,9 +118,7 @@ export function AdminForm({ admin, assignableRoles, onClose }: AdminFormProps) {
             type="text"
             label="Last Name"
             value={formData.lastName}
-            onChange={(e) =>
-              setFormData({ ...formData, lastName: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
             isMandatory
           />
 
@@ -137,9 +126,7 @@ export function AdminForm({ admin, assignableRoles, onClose }: AdminFormProps) {
             type="email"
             label="Email"
             value={formData.email}
-            onChange={(e) =>
-              setFormData({ ...formData, email: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
             isMandatory
           />
 
@@ -149,10 +136,8 @@ export function AdminForm({ admin, assignableRoles, onClose }: AdminFormProps) {
             </label>
             <select
               value={formData.role}
-              onChange={(e) =>
-                setFormData({ ...formData, role: e.target.value as Role })
-              }
-              className="px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onChange={(e) => setFormData({ ...formData, role: e.target.value as Role })}
+              className="rounded-lg border border-slate-200 px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none"
               required
             >
               {assignableRoles.map((role) => (
@@ -169,27 +154,18 @@ export function AdminForm({ admin, assignableRoles, onClose }: AdminFormProps) {
             </p>
           )}
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-200">
-            <Button
-              type="button"
-              variant="outlined"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
+          <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
+            <Button type="button" variant="outlined" onClick={onClose} disabled={isSubmitting}>
               Cancel
             </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={isSubmitting || !hasChanges}
-            >
+            <Button type="submit" variant="primary" disabled={isSubmitting || !hasChanges}>
               {isSubmitting
                 ? admin
                   ? "Updating..."
                   : "Creating..."
                 : admin
-                ? "Update Admin"
-                : "Create Account"}
+                  ? "Update Admin"
+                  : "Create Account"}
             </Button>
           </div>
         </form>

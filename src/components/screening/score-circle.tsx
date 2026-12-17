@@ -7,12 +7,7 @@ type ScoreCircleProps = {
   showLabel?: boolean;
 };
 
-export function ScoreCircle({
-  score,
-  label,
-  size = "large",
-  showLabel = true,
-}: ScoreCircleProps) {
+export function ScoreCircle({ score, label, size = "large", showLabel = true }: ScoreCircleProps) {
   const getScoreColor = (score: number) => {
     if (score <= 35) return { stroke: "#EF4444", text: "text-red-600" }; // Red
     if (score <= 60) return { stroke: "#F97316", text: "text-orange-600" }; // Orange
@@ -49,7 +44,7 @@ export function ScoreCircle({
   return (
     <div className="flex flex-col items-center">
       <div className={`relative ${sizeConfig.container}`}>
-        <svg className={`${sizeConfig.svg} transform -rotate-90`}>
+        <svg className={`${sizeConfig.svg} -rotate-90 transform`}>
           <circle
             cx={sizeConfig.cx}
             cy={sizeConfig.cy}
@@ -72,15 +67,11 @@ export function ScoreCircle({
           />
         </svg>
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className={`${sizeConfig.fontSize} font-bold ${text}`}>
-            {score}
-          </span>
+          <span className={`${sizeConfig.fontSize} font-bold ${text}`}>{score}</span>
         </div>
       </div>
       {showLabel && label && (
-        <p className="mt-2 text-center text-sm font-medium text-slate-700">
-          {label}
-        </p>
+        <p className="mt-2 text-center text-sm font-medium text-slate-700">{label}</p>
       )}
     </div>
   );

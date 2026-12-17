@@ -10,20 +10,13 @@ import { SawMcdmFormulaModalButton } from "@/components/screening/saw-mcdm-formu
 import { ScoreBar } from "@/components/screening/score-bar";
 import { SetBreadcrumb } from "@/components/layout/set-breadcrumb";
 
-import { findFirstStringByPattern,formatResponseValue } from "@/lib/application-responses";
+import { findFirstStringByPattern, formatResponseValue } from "@/lib/application-responses";
 import { formatBatchUrl } from "@/lib/batch-url";
-import { clampScore,scoreBarColor } from "@/lib/score-styles";
+import { clampScore, scoreBarColor } from "@/lib/score-styles";
 import { getApplicationDetail } from "@/server/data/applications";
 import { getInterviewForApplication } from "@/server/data/interviews";
 import { getJobBySlug } from "@/server/data/jobs";
-import {
-Calendar,
-ChevronLeft,
-Mail,
-Phone,
-ShieldCheck,
-User
-} from "lucide-react";
+import { Calendar, ChevronLeft, Mail, Phone, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -66,14 +59,8 @@ export default async function ApplicantDetailPage({
     responseValuesByKey[normalized] = value;
   }
 
-  const resolvedEmail = findFirstStringByPattern(
-    responseValuesByKey,
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-  );
-  const resolvedPhone = findFirstStringByPattern(
-    responseValuesByKey,
-    /^\+?[\d\s()\-]{7,}$/,
-  );
+  const resolvedEmail = findFirstStringByPattern(responseValuesByKey, /^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+  const resolvedPhone = findFirstStringByPattern(responseValuesByKey, /^\+?[\d\s()\-]{7,}$/);
   // Messages go to the address on the application, which is the one the server sends to.
   const messagingEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(app.email ?? "") ? app.email : null;
 
@@ -111,15 +98,11 @@ export default async function ApplicantDetailPage({
 
     const avgAuthenticityScore =
       documentAnalysis.length > 0
-        ? documentAnalysis.reduce(
-            (sum: number, doc) => sum + (doc.authenticityScore || 0),
-            0,
-          ) / documentAnalysis.length
+        ? documentAnalysis.reduce((sum: number, doc) => sum + (doc.authenticityScore || 0), 0) /
+          documentAnalysis.length
         : undefined;
 
-    const redFlagsDetected = redFlagAnalysis.filter(
-      (flag) => Boolean(flag.detected),
-    ).length;
+    const redFlagsDetected = redFlagAnalysis.filter((flag) => Boolean(flag.detected)).length;
     const highSeverityFlags = redFlagAnalysis.filter(
       (flag) => Boolean(flag.detected) && flag.severity === "HIGH",
     ).length;
@@ -135,10 +118,17 @@ export default async function ApplicantDetailPage({
 
   const jobPassingScore = Number.isFinite(job.passingScore) ? job.passingScore : 75;
 
-  const jobScoringBands: { minScore: number; maxScore: number; label: string; description: string }[] =
-    job.scoringBands;
+  const jobScoringBands: {
+    minScore: number;
+    maxScore: number;
+    label: string;
+    description: string;
+  }[] = job.scoringBands;
 
-  const jobQualifications = job.qualifications.map((q) => ({ name: q.name.trim(), weight: Number(q.weight || 0) }));
+  const jobQualifications = job.qualifications.map((q) => ({
+    name: q.name.trim(),
+    weight: Number(q.weight || 0),
+  }));
 
   const overallScore =
     typeof app.grade === "number" && Number.isFinite(app.grade)
@@ -150,8 +140,11 @@ export default async function ApplicantDetailPage({
   const qualificationScoreRows = (() => {
     const rows: Array<{ label: string; score: number }> = [];
 
-    const persistedScores = Array.isArray((app as { qualificationScores?: unknown }).qualificationScores)
-      ? ((app as { qualificationScores?: Array<{ qualification?: unknown; rawScore?: unknown }> }).qualificationScores || [])
+    const persistedScores = Array.isArray(
+      (app as { qualificationScores?: unknown }).qualificationScores,
+    )
+      ? (app as { qualificationScores?: Array<{ qualification?: unknown; rawScore?: unknown }> })
+          .qualificationScores || []
       : [];
 
     for (const entry of persistedScores) {
@@ -209,20 +202,19 @@ export default async function ApplicantDetailPage({
     <>
       <SetBreadcrumb items={breadcrumbItems} />
       <div className="min-h-screen">
-
-        <div className="max-w-7xl mx-auto px-8 py-8">
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-[2rem]">
+        <div className="mx-auto max-w-7xl px-8 py-8">
+          <div className="grid grid-cols-1 gap-[2rem] lg:grid-cols-3">
             <div className="lg:col-span-1">
-              <div className="sticky top-8 flex flex-col gap-[2rem] max-h-[calc(100vh-4rem)] overflow-y-auto bg-white rounded-lg border border-slate-200 p-[2rem]">
+              <div className="sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col gap-[2rem] overflow-y-auto rounded-lg border border-slate-200 bg-white p-[2rem]">
                 <Link
                   href={
                     app.batchId && app.batchClosedAt && app.batchJobSlugSnapshot
                       ? `/history/${app.batchJobSlugSnapshot}/${formatBatchUrl({ closedAt: new Date(app.batchClosedAt), id: app.batchId })}`
                       : `/recruitment/${slug}`
                   }
-                  className="inline-flex items-center gap-2 text-sm font-medium text-slate-700 transition-colors w-fit hover:border-b"
+                  className="inline-flex w-fit items-center gap-2 text-sm font-medium text-slate-700 transition-colors hover:border-b"
                 >
-                  <ChevronLeft className="w-4 h-4" />
+                  <ChevronLeft className="h-4 w-4" />
                   {app.batchId ? "Back to History" : "Back to Applicants"}
                 </Link>
                 <div className="flex flex-col gap-[0.5rem]">
@@ -231,32 +223,27 @@ export default async function ApplicantDetailPage({
                       <img
                         src={app.image}
                         alt={app.name}
-                        className="w-32 h-32 rounded-full object-cover"
+                        className="h-32 w-32 rounded-full object-cover"
                       />
                     ) : (
-                      <div className="w-32 h-32 rounded-full bg-slate-200 flex items-center justify-center">
-                        <User className="w-16 h-16 text-slate-500" />
+                      <div className="flex h-32 w-32 items-center justify-center rounded-full bg-slate-200">
+                        <User className="h-16 w-16 text-slate-500" />
                       </div>
                     )}
                   </div>
-                  <h1 className="text-2xl font-bold text-center text-slate-900">
-                    {app.name}
-                  </h1>
+                  <h1 className="text-center text-2xl font-bold text-slate-900">{app.name}</h1>
                   <div className="flex justify-center">
-                    <ApplicationStatusBadge
-                      status={app.status}
-                      variant="profile"
-                    />
+                    <ApplicationStatusBadge status={app.status} variant="profile" />
                   </div>
                 </div>
 
                 <div className="flex flex-col gap-[1rem]">
                   <div className="flex items-center gap-3 text-slate-600">
-                    <Mail className="w-5 h-5 flex-shrink-0" />
+                    <Mail className="h-5 w-5 flex-shrink-0" />
                     {resolvedEmail !== "N/A" ? (
                       <a
                         href={`mailto:${resolvedEmail}`}
-                        className="hover:text-slate-900 break-all"
+                        className="break-all hover:text-slate-900"
                       >
                         {resolvedEmail}
                       </a>
@@ -265,12 +252,9 @@ export default async function ApplicantDetailPage({
                     )}
                   </div>
                   <div className="flex items-center gap-3 text-slate-600">
-                    <Phone className="w-5 h-5 flex-shrink-0" />
+                    <Phone className="h-5 w-5 flex-shrink-0" />
                     {resolvedPhone !== "N/A" ? (
-                      <a
-                        href={`tel:${resolvedPhone}`}
-                        className="hover:text-slate-900"
-                      >
+                      <a href={`tel:${resolvedPhone}`} className="hover:text-slate-900">
                         {resolvedPhone}
                       </a>
                     ) : (
@@ -278,11 +262,11 @@ export default async function ApplicantDetailPage({
                     )}
                   </div>
                   <div className="flex items-center gap-3 text-slate-600">
-                    <Calendar className="w-5 h-5 flex-shrink-0" />
+                    <Calendar className="h-5 w-5 flex-shrink-0" />
                     <span>Applied {formatDate(app.submittedAt)}</span>
                   </div>
                   <div className="flex items-center gap-3 text-slate-600">
-                    <ShieldCheck className="w-5 h-5 flex-shrink-0" />
+                    <ShieldCheck className="h-5 w-5 flex-shrink-0" />
                     <span>
                       {app.consentGivenAt
                         ? `Consented on ${formatDate(app.consentGivenAt)} (notice ${app.consentNoticeVersion ?? "unknown"})`
@@ -295,7 +279,7 @@ export default async function ApplicantDetailPage({
 
                 {hasAIAssessmentBars && (
                   <div className="flex flex-col gap-[1rem]">
-                    <h3 className="text-sm font-medium text-slate-600 text-center">
+                    <h3 className="text-center text-sm font-medium text-slate-600">
                       AI Assessment
                     </h3>
                     <div className="space-y-4">
@@ -343,7 +327,7 @@ export default async function ApplicantDetailPage({
                       </div>
 
                       {app.gradeLabel && (
-                        <p className="text-xs text-center font-medium text-slate-600">
+                        <p className="text-center text-xs font-medium text-slate-600">
                           {app.gradeLabel}
                         </p>
                       )}
@@ -364,74 +348,65 @@ export default async function ApplicantDetailPage({
               </div>
             </div>
 
-            <div className="lg:col-span-2 space-y-6">
-              <InterviewDetails
-                applicationId={app.id}
-                interview={interview}
-                status={app.status}
-              />
+            <div className="space-y-6 lg:col-span-2">
+              <InterviewDetails applicationId={app.id} interview={interview} status={app.status} />
 
-                {schemaGroups.length > 0 ? (
-                  schemaGroups.map((group) => (
-                    <div
-                      key={group.id}
-                      className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]"
-                    >
-                      <h2 className="text-xl font-bold text-slate-900">
-                        {group.pageTitle || group.title}
-                      </h2>
-                      {group.description && (
-                        <p className="text-sm text-slate-600">{group.description}</p>
-                      )}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {(group.items || []).map((item) => {
-                          const itemKey = normalizeFieldKey(item.fieldKey || item.label || "");
-                          const rawValue = itemKey ? responseValuesByKey[itemKey] : undefined;
-                          const displayValue = formatResponseValue(rawValue);
-                          const isWide = item.type === "textarea" || displayValue.length > 100;
+              {schemaGroups.length > 0 ? (
+                schemaGroups.map((group) => (
+                  <div
+                    key={group.id}
+                    className="flex flex-col gap-[1rem] rounded-lg border border-slate-200 bg-white p-[2rem]"
+                  >
+                    <h2 className="text-xl font-bold text-slate-900">
+                      {group.pageTitle || group.title}
+                    </h2>
+                    {group.description && (
+                      <p className="text-sm text-slate-600">{group.description}</p>
+                    )}
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      {(group.items || []).map((item) => {
+                        const itemKey = normalizeFieldKey(item.fieldKey || item.label || "");
+                        const rawValue = itemKey ? responseValuesByKey[itemKey] : undefined;
+                        const displayValue = formatResponseValue(rawValue);
+                        const isWide = item.type === "textarea" || displayValue.length > 100;
 
-                          return (
-                            <div
-                              key={item.id}
-                              className={isWide ? "md:col-span-2" : undefined}
+                        return (
+                          <div key={item.id} className={isWide ? "md:col-span-2" : undefined}>
+                            <label className="text-sm font-medium text-slate-600">
+                              {item.label}
+                              {item.isMandatory ? " *" : " (optional)"}
+                            </label>
+                            <p
+                              className={`text-slate-900 ${
+                                item.type === "textarea" ? "whitespace-pre-wrap" : ""
+                              }`}
                             >
-                              <label className="text-sm font-medium text-slate-600">
-                                {item.label}
-                                {item.isMandatory ? " *" : " (optional)"}
-                              </label>
-                              <p
-                                className={`text-slate-900 ${
-                                  item.type === "textarea" ? "whitespace-pre-wrap" : ""
-                                }`}
-                              >
-                                {displayValue}
-                              </p>
-                            </div>
-                          );
-                        })}
-                      </div>
+                              {displayValue}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
-                  ))
-                ) : (
-                  <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
-                    <h2 className="text-xl font-bold text-slate-900">Application Details</h2>
-                    <p className="text-slate-600">
-                      No form schema is available for this posting.
-                    </p>
                   </div>
-                )}
-              <AnalysisSection app={app} analysisData={analysisData} aiSummaryStats={aiSummaryStats} />
+                ))
+              ) : (
+                <div className="flex flex-col gap-[1rem] rounded-lg border border-slate-200 bg-white p-[2rem]">
+                  <h2 className="text-xl font-bold text-slate-900">Application Details</h2>
+                  <p className="text-slate-600">No form schema is available for this posting.</p>
+                </div>
+              )}
+              <AnalysisSection
+                app={app}
+                analysisData={analysisData}
+                aiSummaryStats={aiSummaryStats}
+              />
 
               <DocumentList app={app} analysisData={analysisData} />
 
               {analysisData && analysisData.conclusion && (
-                <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
-                  <h4 className="text-lg font-bold text-slate-900 mb-4">
-                    Conclusion
-                  </h4>
-                  <p className="text-slate-700 leading-relaxed">
-                    {analysisData.conclusion}
-                  </p>
+                <div className="rounded-lg border border-slate-200 bg-white p-[2rem]">
+                  <h4 className="mb-4 text-lg font-bold text-slate-900">Conclusion</h4>
+                  <p className="leading-relaxed text-slate-700">{analysisData.conclusion}</p>
                 </div>
               )}
             </div>

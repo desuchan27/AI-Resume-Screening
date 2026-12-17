@@ -97,7 +97,12 @@ export const getApplicantHistory = cache(async (email: string) => {
 export const listEmailsTo = cache(async (recipient: string) => {
   await requireRole("ADMIN");
   return db
-    .select({ id: emailLogs.id, subject: emailLogs.subject, message: emailLogs.message, sentAt: emailLogs.sentAt })
+    .select({
+      id: emailLogs.id,
+      subject: emailLogs.subject,
+      message: emailLogs.message,
+      sentAt: emailLogs.sentAt,
+    })
     .from(emailLogs)
     .where(eq(emailLogs.recipientEmail, recipient))
     .orderBy(desc(emailLogs.sentAt));

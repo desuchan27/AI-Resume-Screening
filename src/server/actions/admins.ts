@@ -54,7 +54,8 @@ export const createAdmin = defineAction({
   name: "createAdmin",
   access: "SUPERADMIN",
   input: adminProfileSchema,
-  handler: (input, { session }) => createAdminAccount({ id: session.user.id, role: session.user.role as string }, input),
+  handler: (input, { session }) =>
+    createAdminAccount({ id: session.user.id, role: session.user.role as string }, input),
 });
 
 export const updateAdmin = defineAction({
@@ -69,7 +70,8 @@ export const resendAdminSetupLink = defineAction({
   name: "resendAdminSetupLink",
   access: { canManage: "id" },
   input: targetId,
-  handler: ({ id }, { session }) => resendSetupLink({ id: session.user.id, role: session.user.role as string }, id),
+  handler: ({ id }, { session }) =>
+    resendSetupLink({ id: session.user.id, role: session.user.role as string }, id),
 });
 
 export const sendAdminResetLink = defineAction({

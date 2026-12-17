@@ -52,12 +52,12 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
 
   const renderSortIcon = (column: SortOption) => {
     if (sortBy !== column) {
-      return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
+      return <ArrowUpDown className="ml-1 inline-block h-4 w-4 opacity-40" />;
     }
     return sortDirection === "asc" ? (
-      <ArrowUp className="w-4 h-4 ml-1 inline-block" />
+      <ArrowUp className="ml-1 inline-block h-4 w-4" />
     ) : (
-      <ArrowDown className="w-4 h-4 ml-1 inline-block" />
+      <ArrowDown className="ml-1 inline-block h-4 w-4" />
     );
   };
 
@@ -65,10 +65,7 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
     if (!searchTerm) return true;
     const lowerTerm = searchTerm.toLowerCase();
     const fullName = `${app.firstName} ${app.middleInitial || ""} ${app.lastName}`.toLowerCase();
-    return (
-      fullName.includes(lowerTerm) ||
-      app.email.toLowerCase().includes(lowerTerm)
-    );
+    return fullName.includes(lowerTerm) || app.email.toLowerCase().includes(lowerTerm);
   });
 
   const sortedApplicants = [...filteredApplicants].sort((a, b) => {
@@ -87,18 +84,18 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
         comparison = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(); // Default to newest first
         // If sorting asc, we flip it at the end, but usually date logic is "newest > oldest"
         // Let's standardise: a-b is asc.
-        comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(); 
+        comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
         break;
       case "applications":
-         comparison = (a.totalApplications || 0) - (b.totalApplications || 0);
-         break;
+        comparison = (a.totalApplications || 0) - (b.totalApplications || 0);
+        break;
       default:
         return 0;
     }
 
     return sortDirection === "asc" ? comparison : -comparison;
   });
-  
+
   const totalPages = Math.ceil(sortedApplicants.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -115,11 +112,11 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
   return (
     <>
       <div className="flex flex-col gap-[1.5rem]">
-        <div className="flex flex-row gap-[0.5rem] items-end">
+        <div className="flex flex-row items-end gap-[0.5rem]">
           <Input
-             type="text"
+            type="text"
             label="Search name/email:"
-            leftIcon={<SearchIcon className="w-4 h-4" />}
+            leftIcon={<SearchIcon className="h-4 w-4" />}
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
@@ -127,7 +124,7 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
             }}
             className="flex-1"
           />
-           <Input
+          <Input
             id="itemsPerPage"
             label="Items per page:"
             type="text"
@@ -149,36 +146,38 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:px-[0.875rem] [&>th]:py-[0.875rem]">
-                   <th
-                    className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                      sortBy === "name" ? "font-bold text-black bg-slate-50" : "font-medium text-slate-600"
+                  <th
+                    className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
+                      sortBy === "name"
+                        ? "bg-slate-50 font-bold text-black"
+                        : "font-medium text-slate-600"
                     }`}
                     onClick={() => handleColumnSort("name")}
                   >
                     Applicant{renderSortIcon("name")}
                   </th>
                   <th
-                    className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                        sortBy === "email" ? "font-bold text-black" : "font-medium text-slate-600"
+                    className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
+                      sortBy === "email" ? "font-bold text-black" : "font-medium text-slate-600"
                     }`}
                     onClick={() => handleColumnSort("email")}
                   >
                     Email{renderSortIcon("email")}
                   </th>
-                   <th className="font-medium text-slate-600">
-                    Phone
-                  </th>
-                   <th
-                    className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                        sortBy === "applications" ? "font-bold text-black" : "font-medium text-slate-600"
+                  <th className="font-medium text-slate-600">Phone</th>
+                  <th
+                    className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
+                      sortBy === "applications"
+                        ? "font-bold text-black"
+                        : "font-medium text-slate-600"
                     }`}
                     onClick={() => handleColumnSort("applications")}
                   >
                     Applications{renderSortIcon("applications")}
                   </th>
                   <th
-                    className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                        sortBy === "date" ? "font-bold text-black" : "font-medium text-slate-600"
+                    className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
+                      sortBy === "date" ? "font-bold text-black" : "font-medium text-slate-600"
                     }`}
                     onClick={() => handleColumnSort("date")}
                   >
@@ -190,40 +189,38 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
                 {currentItems.map((app) => (
                   <tr
                     key={app.email} // Use email as key since it's unique
-                    className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem] group"
+                    className="group border-b border-slate-100 text-left text-[1rem] font-medium transition-colors hover:bg-slate-50 [&>td]:px-[0.875rem] [&>td]:py-[0.875rem]"
                   >
-                     <td className="w-[35%]">
-                      <Link 
+                    <td className="w-[35%]">
+                      <Link
                         href={`/applicants/${encodeURIComponent(app.email)}`}
-                        className="flex items-center gap-3 hover:opacity-80 transition-opacity"
+                        className="flex items-center gap-3 transition-opacity hover:opacity-80"
                       >
                         {app.applicantImage ? (
                           <img
                             src={app.applicantImage}
                             alt="Avatar"
-                            className="w-8 h-8 rounded-full object-cover"
+                            className="h-8 w-8 rounded-full object-cover"
                           />
                         ) : (
-                          <div className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-400">
-                            <UserIcon className="w-4 h-4" />
+                          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+                            <UserIcon className="h-4 w-4" />
                           </div>
                         )}
-                        <span className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
-                           {`${app.firstName} ${app.middleInitial ? app.middleInitial + '.' : ''} ${app.lastName}`}
+                        <span className="font-semibold text-slate-900 transition-colors group-hover:text-blue-600">
+                          {`${app.firstName} ${app.middleInitial ? app.middleInitial + "." : ""} ${app.lastName}`}
                         </span>
                       </Link>
                     </td>
-                    <td className="text-slate-600 w-[25%]">{app.email}</td>
-                     <td className="text-slate-600 w-[15%]">
-                        <div className="flex items-center gap-2">
-                            <Phone className="w-3 h-3 text-slate-400" />
-                            {app.phone}
-                        </div>
-                     </td>
-                     <td className="text-slate-600 w-[10%] pl-8">
-                        {app.totalApplications}
-                     </td>
-                    <td className="text-slate-500 font-normal w-[15%]">
+                    <td className="w-[25%] text-slate-600">{app.email}</td>
+                    <td className="w-[15%] text-slate-600">
+                      <div className="flex items-center gap-2">
+                        <Phone className="h-3 w-3 text-slate-400" />
+                        {app.phone}
+                      </div>
+                    </td>
+                    <td className="w-[10%] pl-8 text-slate-600">{app.totalApplications}</td>
+                    <td className="w-[15%] font-normal text-slate-500">
                       {formatDate(app.createdAt)}
                     </td>
                   </tr>
@@ -234,33 +231,35 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
           {currentItems.length === 0 && (
             <div className="py-12 text-center text-slate-500">
               <p className="text-lg">No applicants found</p>
-              <p className="text-sm mt-1">Try adjusting your search term</p>
+              <p className="mt-1 text-sm">Try adjusting your search term</p>
             </div>
           )}
         </TableContainer>
 
         <div className="flex items-center justify-between pt-4">
           <p className="text-sm text-slate-600">
-             {startIndex + 1}-{Math.min(endIndex, sortedApplicants.length)} of{" "}
+            {startIndex + 1}-{Math.min(endIndex, sortedApplicants.length)} of{" "}
             {sortedApplicants.length} items
           </p>
           <div className="flex items-center gap-1">
-             <button
+            <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="h-4 w-4" />
             </button>
-             {/* Simplified pagination for brevity, can copy full logic if needed but 1-page often enough for now or simple prev/next */}
-             <span className="px-2 text-sm text-slate-600">Page {currentPage} of {totalPages || 1}</span>
-             
+            {/* Simplified pagination for brevity, can copy full logic if needed but 1-page often enough for now or simple prev/next */}
+            <span className="px-2 text-sm text-slate-600">
+              Page {currentPage} of {totalPages || 1}
+            </span>
+
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-               className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>

@@ -3,14 +3,9 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type QualificationInput } from "@/components/job/job-form/job-form-types";
-import {
-useSortable
-} from "@dnd-kit/sortable";
+import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import {
-GripVertical,
-Trash2
-} from "lucide-react";
+import { GripVertical, Trash2 } from "lucide-react";
 
 function QualificationCard({
   index,
@@ -28,28 +23,28 @@ function QualificationCard({
   dragHandleProps?: React.ButtonHTMLAttributes<HTMLButtonElement>;
 }) {
   return (
-    <div className="border border-slate-200 rounded-lg p-4 bg-white flex flex-col gap-3">
+    <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="text-slate-400 hover:text-slate-600 cursor-grab active:cursor-grabbing"
+            className="cursor-grab text-slate-400 hover:text-slate-600 active:cursor-grabbing"
             aria-label="Drag qualification"
             {...dragHandleProps}
           >
-            <GripVertical className="w-4 h-4" />
+            <GripVertical className="h-4 w-4" />
           </button>
-          <h4 className="font-semibold text-base">Qualification #{index + 1}</h4>
+          <h4 className="text-base font-semibold">Qualification #{index + 1}</h4>
         </div>
         <Button
           type="button"
           variant="ghost"
           iconOnly
           onClick={onRemove}
-          rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+          rightIcon={<Trash2 className="h-4 w-4 text-red-500" />}
         />
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <Input
           label="Qualification"
           value={qualification.name}
@@ -77,12 +72,12 @@ function QualificationCard({
         placeholder="Optional guidance for AI scoring (e.g., specific tools, certifications, or behaviors to look for)."
       />
       <p className="text-xs text-gray-500">
-        Description is optional. Use it to explain what evidence AI should look for when scoring this qualification.
+        Description is optional. Use it to explain what evidence AI should look for when scoring
+        this qualification.
       </p>
     </div>
   );
 }
-
 
 export function SortableQualificationCard({
   index,
@@ -97,8 +92,9 @@ export function SortableQualificationCard({
   onChange: (updates: Partial<QualificationInput>) => void;
   onRemove: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
-    useSortable({ id: qualification.localId });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: qualification.localId,
+  });
 
   return (
     <div

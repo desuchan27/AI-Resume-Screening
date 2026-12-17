@@ -16,11 +16,7 @@ import {
   PinIcon,
 } from "lucide-react";
 import Link from "next/link";
-import {
-  getEffectiveJobStatus,
-  JOB_FILTER_TABS,
-  type JobSortOption,
-} from "@/lib/job-utils";
+import { getEffectiveJobStatus, JOB_FILTER_TABS, type JobSortOption } from "@/lib/job-utils";
 import { getHistoryLink } from "@/lib/batch-url";
 import { TableContainer } from "@/components/ui/table-container";
 import { Input } from "@/components/ui/input";
@@ -47,7 +43,6 @@ export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobLis
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
   const [pinnedJobIds, setPinnedJobIds] = useState(() => new Set(initialPinnedJobIds));
-
 
   const handleTogglePin = async (jobId: string) => {
     const isPinned = pinnedJobIds.has(jobId);
@@ -80,22 +75,19 @@ export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobLis
 
   const renderSortIcon = (column: JobSortOption) => {
     if (sortBy !== column) {
-      return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
+      return <ArrowUpDown className="ml-1 inline-block h-4 w-4 opacity-40" />;
     }
     return sortDirection === "asc" ? (
-      <ArrowUp className="w-4 h-4 ml-1 inline-block" />
+      <ArrowUp className="ml-1 inline-block h-4 w-4" />
     ) : (
-      <ArrowDown className="w-4 h-4 ml-1 inline-block" />
+      <ArrowDown className="ml-1 inline-block h-4 w-4" />
     );
   };
 
   const filteredJobs = jobs.filter((job) => {
     const effectiveStatus = getEffectiveJobStatus(job);
 
-    if (
-      searchTerm &&
-      !job.title.toLowerCase().includes(searchTerm.toLowerCase())
-    ) {
+    if (searchTerm && !job.title.toLowerCase().includes(searchTerm.toLowerCase())) {
       return false;
     }
 
@@ -171,8 +163,7 @@ export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobLis
 
     switch (sortBy) {
       case "latest":
-        comparison =
-          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        comparison = new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
         break;
       case "applicants":
         comparison = b.applicationCount - a.applicationCount;
@@ -215,7 +206,7 @@ export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobLis
         <Input
           type="text"
           placeholder="Search positions..."
-          leftIcon={<SearchIcon className="w-4 h-4" />}
+          leftIcon={<SearchIcon className="h-4 w-4" />}
           value={searchTerm}
           onChange={(e) => {
             setSearchTerm(e.target.value);
@@ -228,15 +219,15 @@ export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobLis
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
-              <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:font-medium [&>th]:text-slate-600 [&>th]:px-[0.875rem] [&>th]:py-[0.875rem]">
+              <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:px-[0.875rem] [&>th]:py-[0.875rem] [&>th]:font-medium [&>th]:text-slate-600">
                 <th
-                  className="cursor-pointer hover:bg-slate-50 transition-colors select-none"
+                  className="cursor-pointer transition-colors select-none hover:bg-slate-50"
                   onClick={() => handleColumnSort("title")}
                 >
                   Job Position{renderSortIcon("title")}
                 </th>
                 <th
-                  className="cursor-pointer hover:bg-slate-50 transition-colors select-none"
+                  className="cursor-pointer transition-colors select-none hover:bg-slate-50"
                   onClick={() => handleColumnSort("applicants")}
                 >
                   Applicants{renderSortIcon("applicants")}
@@ -244,13 +235,13 @@ export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobLis
                 <th>Status</th>
                 <th>Updated By</th>
                 <th
-                  className="cursor-pointer hover:bg-slate-50 transition-colors select-none"
+                  className="cursor-pointer transition-colors select-none hover:bg-slate-50"
                   onClick={() => handleColumnSort("latest")}
                 >
                   Last Updated{renderSortIcon("latest")}
                 </th>
                 <th>Deadline</th>
-                <th className="!p-0 w-12"></th>
+                <th className="w-12 !p-0"></th>
               </tr>
             </thead>
             <tbody>
@@ -258,19 +249,21 @@ export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobLis
                 const effectiveStatus = getEffectiveJobStatus(job);
                 // Only gray out if actually CLOSED or ARCHIVED (not DEADLINE)
                 const isClosed = effectiveStatus === "CLOSED" || effectiveStatus === "ARCHIVED";
-                
+
                 return (
                   <tr
                     key={job.id}
-                    className={`border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem] ${
+                    className={`border-b border-slate-100 text-left text-[1rem] font-medium transition-colors hover:bg-slate-50 [&>td]:px-[0.875rem] [&>td]:py-[0.875rem] ${
                       isClosed ? "bg-slate-100 text-slate-500" : ""
                     }`}
                   >
                     <td>
                       <Link
                         href={`/recruitment/${job.slug}`}
-                        className={`font-semibold hover:underline transition-colors cursor-pointer ${
-                          isClosed ? "text-slate-500 hover:text-slate-700" : "text-black hover:text-slate-700"
+                        className={`cursor-pointer font-semibold transition-colors hover:underline ${
+                          isClosed
+                            ? "text-slate-500 hover:text-slate-700"
+                            : "text-black hover:text-slate-700"
                         }`}
                       >
                         {job.title}
@@ -281,43 +274,44 @@ export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobLis
                       <StatusBadge status={effectiveStatus} />
                     </td>
                     <td>{job.updatedBy}</td>
-                    <td className="!text-slate-500 !font-light">
-                      {formatDate(job.updatedAt)}
-                    </td>
-                    <td className="!text-slate-500 !font-light">
-                      {formatDate(job.deadline)}
-                    </td>
+                    <td className="!font-light !text-slate-500">{formatDate(job.updatedAt)}</td>
+                    <td className="!font-light !text-slate-500">{formatDate(job.deadline)}</td>
                     <td>
                       <div className="flex items-center gap-1">
                         <Link
                           href={`/recruitment/${job.slug}/details`}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-slate-100 transition-colors text-slate-600 hover:text-slate-900"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                           title="Edit job details"
                         >
-                          <Edit2Icon className="w-4 h-4" />
+                          <Edit2Icon className="h-4 w-4" />
                         </Link>
                         <Link
                           href={getHistoryLink(
                             job.latestBatchSlug || job.slug,
-                            job.latestBatchClosedAt && job.latestBatchId 
-                              ? { closedAt: new Date(job.latestBatchClosedAt), id: job.latestBatchId } 
-                              : undefined
+                            job.latestBatchClosedAt && job.latestBatchId
+                              ? {
+                                  closedAt: new Date(job.latestBatchClosedAt),
+                                  id: job.latestBatchId,
+                                }
+                              : undefined,
                           )}
-                          className="inline-flex items-center justify-center w-8 h-8 rounded-md hover:bg-slate-100 transition-colors text-slate-600 hover:text-slate-900"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900"
                           title="View history"
                         >
-                          <HistoryIcon className="w-4 h-4" />
+                          <HistoryIcon className="h-4 w-4" />
                         </Link>
                         <button
                           onClick={() => handleTogglePin(job.id)}
-                          className={`inline-flex items-center justify-center w-8 h-8 rounded-md transition-colors ${
+                          className={`inline-flex h-8 w-8 items-center justify-center rounded-md transition-colors ${
                             pinnedJobIds.has(job.id)
                               ? "bg-amber-100 text-amber-600 hover:bg-amber-200"
-                              : "hover:bg-slate-100 text-slate-400 hover:text-amber-600"
+                              : "text-slate-400 hover:bg-slate-100 hover:text-amber-600"
                           }`}
-                          title={pinnedJobIds.has(job.id) ? "Unpin from dashboard" : "Pin to dashboard"}
+                          title={
+                            pinnedJobIds.has(job.id) ? "Unpin from dashboard" : "Pin to dashboard"
+                          }
                         >
-                          <PinIcon className="w-4 h-4" />
+                          <PinIcon className="h-4 w-4" />
                         </button>
                       </div>
                     </td>
@@ -329,40 +323,35 @@ export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobLis
         </div>
 
         {totalPages > 1 && (
-          <div className="flex items-center justify-between pt-4 border-t border-slate-200">
+          <div className="flex items-center justify-between border-t border-slate-200 pt-4">
             <p className="text-sm text-slate-600">
-              {startIndex + 1}-{Math.min(endIndex, sortedJobs.length)} of{" "}
-              {sortedJobs.length} items
+              {startIndex + 1}-{Math.min(endIndex, sortedJobs.length)} of {sortedJobs.length} items
             </p>
             <div className="flex items-center gap-2">
               <Button
                 variant="outlined"
                 size="sm"
                 iconOnly
-                rightIcon={<ChevronLeft className="w-4 h-4" />}
+                rightIcon={<ChevronLeft className="h-4 w-4" />}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
               />
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                (page) => (
-                  <Button
-                    key={page}
-                    variant={currentPage === page ? "primary" : "outlined"}
-                    size="sm"
-                    onClick={() => setCurrentPage(page)}
-                  >
-                    {page}
-                  </Button>
-                )
-              )}
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+                <Button
+                  key={page}
+                  variant={currentPage === page ? "primary" : "outlined"}
+                  size="sm"
+                  onClick={() => setCurrentPage(page)}
+                >
+                  {page}
+                </Button>
+              ))}
               <Button
                 variant="outlined"
                 size="sm"
                 iconOnly
-                rightIcon={<ChevronRight className="w-4 h-4" />}
-                onClick={() =>
-                  setCurrentPage((p) => Math.min(totalPages, p + 1))
-                }
+                rightIcon={<ChevronRight className="h-4 w-4" />}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
               />
             </div>

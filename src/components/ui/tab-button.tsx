@@ -7,18 +7,13 @@ type TabButtonProps = {
   className?: string;
 };
 
-export function TabButton({
-  label,
-  isActive,
-  onClick,
-  className = "",
-}: TabButtonProps) {
+export function TabButton({ label, isActive, onClick, className = "" }: TabButtonProps) {
   return (
     <button
       onClick={onClick}
-      className={`px-3 py-1.5 text-[1rem] font-medium transition-colors pb-[0.5rem] cursor-pointer ${
+      className={`cursor-pointer px-3 py-1.5 pb-[0.5rem] text-[1rem] font-medium transition-colors ${
         isActive
-          ? "text-black font-semibold border-b-2 border-black"
+          ? "border-b-2 border-black font-semibold text-black"
           : "text-slate-500 hover:text-slate-700"
       } ${className}`}
     >

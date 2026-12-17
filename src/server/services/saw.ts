@@ -55,9 +55,8 @@ function deriveRawScoresFromAnalysis(
   rawScoresByQualificationId: Record<string, number>;
   evidenceByQualificationId: Record<string, string>;
 } {
-  const parsed = (typeof resultJson === "object" && resultJson !== null)
-    ? (resultJson as AnalysisResultJson)
-    : {};
+  const parsed =
+    typeof resultJson === "object" && resultJson !== null ? (resultJson as AnalysisResultJson) : {};
 
   const rawScoresByQualificationId: Record<string, number> = {};
   const evidenceByQualificationId: Record<string, string> = {};
@@ -132,9 +131,7 @@ function deriveRawScoresFromAnalysis(
     };
   }
 
-  const documentAnalysis = Array.isArray(parsed.documentAnalysis)
-    ? parsed.documentAnalysis
-    : [];
+  const documentAnalysis = Array.isArray(parsed.documentAnalysis) ? parsed.documentAnalysis : [];
 
   for (const qualification of qualifications) {
     const qualificationName = normalizeText(qualification.name);
@@ -246,7 +243,11 @@ export async function recomputeAndPersistSawScoresForJob(jobId: string) {
   const passingScore = clampThreshold(job?.passingScore ?? 75);
 
   const qualifications = await db
-    .select({ id: jobQualification.id, name: jobQualification.name, weight: jobQualification.weight })
+    .select({
+      id: jobQualification.id,
+      name: jobQualification.name,
+      weight: jobQualification.weight,
+    })
     .from(jobQualification)
     .where(eq(jobQualification.jobPostingId, jobId));
 
@@ -262,12 +263,7 @@ export async function recomputeAndPersistSawScoresForJob(jobId: string) {
     })
     .from(jobApplication)
     .innerJoin(aiAnalysis, eq(aiAnalysis.jobApplicationId, jobApplication.id))
-    .where(
-      and(
-        eq(jobApplication.jobPostingId, jobId),
-        isNull(jobApplication.batchId),
-      ),
-    );
+    .where(and(eq(jobApplication.jobPostingId, jobId), isNull(jobApplication.batchId)));
 
   if (apps.length === 0) {
     return;

@@ -2,7 +2,8 @@ export const FILE_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/;
 
 export type AllowedMimeType = "application/pdf" | "image/png" | "image/jpeg" | "image/webp";
 
-export type StorageErrorCode = "INVALID_KEY" | "NOT_CONFIGURED" | "FETCH_FAILED" | "TOO_LARGE" | "UNSUPPORTED_TYPE";
+export type StorageErrorCode =
+  "INVALID_KEY" | "NOT_CONFIGURED" | "FETCH_FAILED" | "TOO_LARGE" | "UNSUPPORTED_TYPE";
 
 export class StorageError extends Error {
   constructor(readonly code: StorageErrorCode) {
@@ -54,6 +55,7 @@ export function sniffMimeType(bytes: Uint8Array): AllowedMimeType | null {
   if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) return "application/pdf";
   if (startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "image/png";
   if (startsWith(bytes, [0xff, 0xd8, 0xff])) return "image/jpeg";
-  if (startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)) return "image/webp";
+  if (startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8))
+    return "image/webp";
   return null;
 }
