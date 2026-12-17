@@ -94,9 +94,27 @@ const FORM_GROUPS: { title: string; items: SeedFormItem[] }[] = [
   {
     title: "Personal Details",
     items: [
-      { label: "First Name", fieldKey: "first_name", type: "text", isMandatory: true, autoFillFromResume: true },
-      { label: "Middle Initial", fieldKey: "middle_initial", type: "text", isMandatory: false, autoFillFromResume: true },
-      { label: "Last Name", fieldKey: "last_name", type: "text", isMandatory: true, autoFillFromResume: true },
+      {
+        label: "First Name",
+        fieldKey: "first_name",
+        type: "text",
+        isMandatory: true,
+        autoFillFromResume: true,
+      },
+      {
+        label: "Middle Initial",
+        fieldKey: "middle_initial",
+        type: "text",
+        isMandatory: false,
+        autoFillFromResume: true,
+      },
+      {
+        label: "Last Name",
+        fieldKey: "last_name",
+        type: "text",
+        isMandatory: true,
+        autoFillFromResume: true,
+      },
       {
         label: "Email",
         fieldKey: "email",
@@ -113,7 +131,12 @@ const FORM_GROUPS: { title: string; items: SeedFormItem[] }[] = [
         autoFillFromResume: true,
         aiIndicators: ["starts with 09", "has exactly 11 digits"],
       },
-      { label: "Years of Experience", fieldKey: "years_of_experience", type: "text", isMandatory: true },
+      {
+        label: "Years of Experience",
+        fieldKey: "years_of_experience",
+        type: "text",
+        isMandatory: true,
+      },
     ],
   },
   {
@@ -126,7 +149,12 @@ const FORM_GROUPS: { title: string; items: SeedFormItem[] }[] = [
         isMandatory: true,
         options: ["On-site", "Hybrid", "Remote"],
       },
-      { label: "Why do you want to join the team?", fieldKey: "motivation", type: "textarea", isMandatory: false },
+      {
+        label: "Why do you want to join the team?",
+        fieldKey: "motivation",
+        type: "textarea",
+        isMandatory: false,
+      },
     ],
   },
 ];
@@ -175,7 +203,12 @@ const DATA_ANALYST_JOB: SeedJob = {
       description: "Dashboards in tools such as Looker Studio or Power BI.",
       weight: 35,
     },
-    { key: "statistics", name: "Statistics", description: "Descriptive statistics and basic inference.", weight: 25 },
+    {
+      key: "statistics",
+      name: "Statistics",
+      description: "Descriptive statistics and basic inference.",
+      weight: 25,
+    },
   ],
 };
 
@@ -187,11 +220,26 @@ const FRONTEND_APPLICANTS: SeedApplicant[] = [
     email: "maria.santos@example.com",
     phone: "09171234501",
     appliedDaysAgo: 6,
-    answers: { years_of_experience: "5", work_setup: "Hybrid", motivation: "I enjoy building tools that recruiters use every day." },
+    answers: {
+      years_of_experience: "5",
+      work_setup: "Hybrid",
+      motivation: "I enjoy building tools that recruiters use every day.",
+    },
     rawScores: {
-      react: { score: 92, evidence: "Four years building Next.js dashboards in TypeScript; leads a component library." },
-      ui: { score: 85, evidence: "Ran an accessibility audit and fixed contrast and keyboard issues across the app." },
-      communication: { score: 80, evidence: "Writes design docs and presents sprint demos to stakeholders." },
+      react: {
+        score: 92,
+        evidence:
+          "Four years building Next.js dashboards in TypeScript; leads a component library.",
+      },
+      ui: {
+        score: 85,
+        evidence:
+          "Ran an accessibility audit and fixed contrast and keyboard issues across the app.",
+      },
+      communication: {
+        score: 80,
+        evidence: "Writes design docs and presents sprint demos to stakeholders.",
+      },
     },
   },
   {
@@ -202,9 +250,15 @@ const FRONTEND_APPLICANTS: SeedApplicant[] = [
     appliedDaysAgo: 4,
     answers: { years_of_experience: "3", work_setup: "Remote" },
     rawScores: {
-      react: { score: 78, evidence: "Two React projects with TypeScript; no Next.js App Router experience listed." },
+      react: {
+        score: 78,
+        evidence: "Two React projects with TypeScript; no Next.js App Router experience listed.",
+      },
       ui: { score: 60, evidence: "Responsive layouts with Tailwind; accessibility not mentioned." },
-      communication: { score: 90, evidence: "Former technical support lead; mentors junior developers." },
+      communication: {
+        score: 90,
+        evidence: "Former technical support lead; mentors junior developers.",
+      },
     },
   },
   {
@@ -214,7 +268,11 @@ const FRONTEND_APPLICANTS: SeedApplicant[] = [
     email: "andrea.villanueva@example.com",
     phone: "09171234503",
     appliedDaysAgo: 2,
-    answers: { years_of_experience: "1", work_setup: "On-site", motivation: "I want to grow as a frontend developer." },
+    answers: {
+      years_of_experience: "1",
+      work_setup: "On-site",
+      motivation: "I want to grow as a frontend developer.",
+    },
     rawScores: {
       react: { score: 45, evidence: "React coursework and one internship project in JavaScript." },
       ui: { score: 70, evidence: "Design background; portfolio shows clean, consistent layouts." },
@@ -239,7 +297,9 @@ function assertLocalDatabase(): string {
   const host = new URL(url).hostname;
   // The seed adds fake admins with a known password, so it must never reach a shared or production database.
   if (!LOCAL_HOSTS.has(host)) {
-    throw new Error(`Refusing to seed ${host}: the seed only runs against a local database (localhost).`);
+    throw new Error(
+      `Refusing to seed ${host}: the seed only runs against a local database (localhost).`,
+    );
   }
   return host;
 }
@@ -276,7 +336,11 @@ async function insertJob(
   tx: Tx,
   job: SeedJob,
   createdBy: string,
-): Promise<{ jobId: string; qualificationIds: Map<string, string>; formItemIds: Map<string, string> }> {
+): Promise<{
+  jobId: string;
+  qualificationIds: Map<string, string>;
+  formItemIds: Map<string, string>;
+}> {
   const jobId = crypto.randomUUID();
   await tx.insert(jobPosting).values({
     id: jobId,
@@ -289,9 +353,16 @@ async function insertJob(
     createdBy,
   });
 
-  await tx.insert(jobScoringBand).values(
-    DEFAULT_BARS_SCORING_BANDS.map((band, order) => ({ id: crypto.randomUUID(), jobPostingId: jobId, ...band, order })),
-  );
+  await tx
+    .insert(jobScoringBand)
+    .values(
+      DEFAULT_BARS_SCORING_BANDS.map((band, order) => ({
+        id: crypto.randomUUID(),
+        jobPostingId: jobId,
+        ...band,
+        order,
+      })),
+    );
 
   const qualificationIds = new Map<string, string>();
   await tx.insert(jobQualification).values(
@@ -440,7 +511,11 @@ async function seedDev(): Promise<void> {
   const host = assertLocalDatabase();
   console.log(`database host: ${host}`);
 
-  const [existing] = await db.select({ id: user.id }).from(user).where(eq(user.email, ADMINS[0].email)).limit(1);
+  const [existing] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, ADMINS[0].email))
+    .limit(1);
   if (existing) {
     console.log("Already seeded (superadmin@example.com exists). Nothing to do.");
     return;
@@ -448,7 +523,9 @@ async function seedDev(): Promise<void> {
 
   const analyzedCount = FRONTEND_APPLICANTS.filter((applicant) => applicant.rawScores).length;
   console.log(`admins: ${ADMINS.map((admin) => `${admin.email} (${admin.role})`).join(", ")}`);
-  console.log(`jobs: ${FRONTEND_JOB.title} (${FRONTEND_JOB.status}), ${DATA_ANALYST_JOB.title} (${DATA_ANALYST_JOB.status})`);
+  console.log(
+    `jobs: ${FRONTEND_JOB.title} (${FRONTEND_JOB.status}), ${DATA_ANALYST_JOB.title} (${DATA_ANALYST_JOB.status})`,
+  );
   console.log(
     `applications: ${FRONTEND_APPLICANTS.length} on ${FRONTEND_JOB.title}, ${analyzedCount} with a sample analysis`,
   );
@@ -476,7 +553,9 @@ async function seedDev(): Promise<void> {
 
   await recomputeAndPersistSawScoresForJob(frontendJobId);
 
-  console.log(`\nSeeded. Sign in at /login with any seeded account (owner, superadmin or admin) and the password "${SEED_PASSWORD}".`);
+  console.log(
+    `\nSeeded. Sign in at /login with any seeded account (owner, superadmin or admin) and the password "${SEED_PASSWORD}".`,
+  );
 }
 
 seedDev()

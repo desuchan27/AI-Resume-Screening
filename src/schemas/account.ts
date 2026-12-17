@@ -15,17 +15,28 @@ export const myAccountSchema = z.object({
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Enter your current password.").max(200),
-  newPassword: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`).max(200),
+  newPassword: z
+    .string()
+    .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`)
+    .max(200),
 });
 
 export const adminProfileSchema = z.object({
   email,
   firstName: personName,
-  middleInitial: z.string().trim().max(2).nullish().transform((value) => value || null),
+  middleInitial: z
+    .string()
+    .trim()
+    .max(2)
+    .nullish()
+    .transform((value) => value || null),
   lastName: personName,
   role: z.enum(ROLES),
 });
 
 export const firstOwnerSchema = adminProfileSchema.omit({ role: true }).extend({
-  password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`).max(200),
+  password: z
+    .string()
+    .min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters.`)
+    .max(200),
 });

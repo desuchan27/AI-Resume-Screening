@@ -14,7 +14,7 @@ export default async function JobDetailPage({ params }: PageProps) {
   if (!job) notFound();
 
   return (
-    <div className="w-full flex flex-col gap-[1.5rem]">
+    <div className="flex w-full flex-col gap-[1.5rem]">
       <JobForm type="edit" slug={slug} job={job} />
     </div>
   );

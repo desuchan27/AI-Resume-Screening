@@ -5,6 +5,10 @@ import { APPLICANT_FOOTNOTE, emailLayout, type Email } from "@/emails/layout";
 export function buildApplicantMessageEmail(input: { subject: string; message: string }): Email {
   return {
     subject: input.subject,
-    html: emailLayout({ heading: input.subject, body: renderMessageHtml(input.message), footnote: APPLICANT_FOOTNOTE }),
+    html: emailLayout({
+      heading: input.subject,
+      body: renderMessageHtml(input.message),
+      footnote: APPLICANT_FOOTNOTE,
+    }),
   };
 }

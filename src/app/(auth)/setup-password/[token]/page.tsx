@@ -13,17 +13,13 @@ export default async function SetupPasswordPage({
 
   if (!result.ok) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="bg-white rounded-[1rem] border border-slate-200 p-[1.5rem] xl:p-[2rem] max-w-md w-full text-center">
-          <h1 className="text-[1rem] lg:text-[2rem] font-bold text-slate-900 mb-2">
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="w-full max-w-md rounded-[1rem] border border-slate-200 bg-white p-[1.5rem] text-center xl:p-[2rem]">
+          <h1 className="mb-2 text-[1rem] font-bold text-slate-900 lg:text-[2rem]">
             Invalid or Expired Link
           </h1>
-          <p className="text-[0.875rem] text-slate-600 mb-6">{result.message}</p>
-          <LinkButton
-            href="/login"
-          >
-            Go to Login
-          </LinkButton>
+          <p className="mb-6 text-[0.875rem] text-slate-600">{result.message}</p>
+          <LinkButton href="/login">Go to Login</LinkButton>
         </div>
       </div>
     );
@@ -32,21 +28,20 @@ export default async function SetupPasswordPage({
   const account = result.account;
 
   return (
-    <div className="min-h-screen flex items-center justify-center">
-      <div className="bg-white rounded-[1rem] border border-slate-200 p-[1.5rem] xl:p-[2rem] max-w-md w-full text-center">
-        <div className="text-center mb-8">
-          <h1 className="text-[1rem] lg:text-[2rem] font-bold text-slate-900 mb-2">
-            Welcome
-          </h1>
+    <div className="flex min-h-screen items-center justify-center">
+      <div className="w-full max-w-md rounded-[1rem] border border-slate-200 bg-white p-[1.5rem] text-center xl:p-[2rem]">
+        <div className="mb-8 text-center">
+          <h1 className="mb-2 text-[1rem] font-bold text-slate-900 lg:text-[2rem]">Welcome</h1>
           <p className="text-[0.875rem] text-slate-600">
             Set your password to complete your admin account setup
           </p>
         </div>
 
-        <div className="mb-6 p-4 bg-slate-50 rounded-lg text-left">
-          <p className="text-[0.875rem] text-slate-600 mb-1">Setting up account for:</p>
+        <div className="mb-6 rounded-lg bg-slate-50 p-4 text-left">
+          <p className="mb-1 text-[0.875rem] text-slate-600">Setting up account for:</p>
           <p className="font-semibold text-slate-900">
-            {account.firstName} {account.middleInitial ? account.middleInitial + "." : ""} {account.lastName}
+            {account.firstName} {account.middleInitial ? account.middleInitial + "." : ""}{" "}
+            {account.lastName}
           </p>
           <p className="text-[0.875rem] text-slate-600">{account.email}</p>
           <p className="text-[0.75rem] text-slate-500">

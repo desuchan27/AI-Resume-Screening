@@ -1,5 +1,12 @@
 import { html } from "@/lib/email/html";
-import { button, emailLayout, linkFallback, NOTE_STYLE, PARAGRAPH_STYLE, type Email } from "@/emails/layout";
+import {
+  button,
+  emailLayout,
+  linkFallback,
+  NOTE_STYLE,
+  PARAGRAPH_STYLE,
+  type Email,
+} from "@/emails/layout";
 
 export function buildAccountSetupEmail(input: {
   firstName: string;

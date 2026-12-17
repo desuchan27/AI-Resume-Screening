@@ -18,7 +18,7 @@ export default async function LoginPage() {
   }
 
   return (
-    <div className="w-full md:max-w-2xl xl:max-w-7xl mx-auto flex flex-col gap-[1rem] md:py-[2rem]">
+    <div className="mx-auto flex w-full flex-col gap-[1rem] md:max-w-2xl md:py-[2rem] xl:max-w-7xl">
       <LoginForm />
     </div>
   );

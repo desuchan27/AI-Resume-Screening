@@ -10,16 +10,10 @@ type InputProps = {
   size?: "sm" | "md" | "lg";
   placeholder?: string;
   value?: string;
-  onChange?: (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => void;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
   required?: boolean;
-  onKeyDown?: (
-    e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => void;
-  onBlur?: (
-    e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
+  onBlur?: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
   name?: string;
   id?: string;
   rows?: number;
@@ -32,10 +26,7 @@ type InputProps = {
   step?: number;
 };
 
-export const Input = forwardRef<
-  HTMLInputElement | HTMLTextAreaElement,
-  InputProps
->(
+export const Input = forwardRef<HTMLInputElement | HTMLTextAreaElement, InputProps>(
   (
     {
       label,
@@ -60,7 +51,7 @@ export const Input = forwardRef<
       max,
       step,
     },
-    ref
+    ref,
   ) => {
     // Size variants to match button sizes
     const sizeClasses = {
@@ -78,12 +69,9 @@ export const Input = forwardRef<
     return (
       <div className={`flex flex-col gap-2 ${className}`}>
         {label && (
-          <label
-            htmlFor={inputId}
-            className="text-sm font-medium text-gray-700"
-          >
+          <label htmlFor={inputId} className="text-sm font-medium text-gray-700">
             {label}
-            {isMandatory && <span className="text-red-500 ml-1">*</span>}
+            {isMandatory && <span className="ml-1 text-red-500">*</span>}
           </label>
         )}
 
@@ -123,9 +111,7 @@ export const Input = forwardRef<
           />
         ) : leftIcon ? (
           <div className="relative">
-            <div className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">
-              {leftIcon}
-            </div>
+            <div className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">{leftIcon}</div>
             <input
               ref={ref as React.Ref<HTMLInputElement>}
               type={type}
@@ -167,7 +153,7 @@ export const Input = forwardRef<
         )}
       </div>
     );
-  }
+  },
 );
 
 Input.displayName = "Input";

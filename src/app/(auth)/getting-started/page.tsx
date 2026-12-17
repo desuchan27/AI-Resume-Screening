@@ -19,7 +19,7 @@ export default async function GettingStartedPage() {
   }
 
   return (
-    <div className="w-full md:max-w-2xl xl:max-w-7xl mx-auto flex flex-col gap-[1rem] md:py-[2rem]">
+    <div className="mx-auto flex w-full flex-col gap-[1rem] md:max-w-2xl md:py-[2rem] xl:max-w-7xl">
       <Title
         title="Welcome! Let’s Set Up the Owner Account"
         subtitle="No accounts exist yet. Create the owner account with your email and a password. The owner manages superadmins and admins, and there is only one."

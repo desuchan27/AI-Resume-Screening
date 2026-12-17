@@ -29,16 +29,32 @@ export class ScreeningError extends Error {
 const NOT_STORED_HERE = "[File not analyzed: it is not stored in this system's file storage.]";
 
 async function loadApplication(applicationId: string) {
-  const [application] = await db.select().from(jobApplication).where(eq(jobApplication.id, applicationId)).limit(1);
+  const [application] = await db
+    .select()
+    .from(jobApplication)
+    .where(eq(jobApplication.id, applicationId))
+    .limit(1);
   if (!application) throw new ScreeningError("Application not found.");
-  if (!application.jobPostingId) throw new ScreeningError("The application's job no longer exists.");
+  if (!application.jobPostingId)
+    throw new ScreeningError("The application's job no longer exists.");
 
-  const [job] = await db.select().from(jobPosting).where(eq(jobPosting.id, application.jobPostingId)).limit(1);
+  const [job] = await db
+    .select()
+    .from(jobPosting)
+    .where(eq(jobPosting.id, application.jobPostingId))
+    .limit(1);
   if (!job) throw new ScreeningError("The application's job no longer exists.");
 
   const [requirements, attachments] = await Promise.all([
-    db.select().from(jobRequirement).where(eq(jobRequirement.jobPostingId, job.id)).orderBy(asc(jobRequirement.order)),
-    db.select().from(applicationAttachment).where(eq(applicationAttachment.jobApplicationId, application.id)),
+    db
+      .select()
+      .from(jobRequirement)
+      .where(eq(jobRequirement.jobPostingId, job.id))
+      .orderBy(asc(jobRequirement.order)),
+    db
+      .select()
+      .from(applicationAttachment)
+      .where(eq(applicationAttachment.jobApplicationId, application.id)),
   ]);
   return { application, job, requirements, attachments };
 }
@@ -58,7 +74,11 @@ function documentLabels({ requirements, attachments }: LoadedApplication): Map<s
     attachments.map((attachment) => {
       const name = attachment.jobRequirementId ? names.get(attachment.jobRequirementId) : undefined;
       const several = (perRequirement.get(attachment.jobRequirementId ?? "") ?? 0) > 1;
-      const label = !name ? attachment.fileName || "Document" : several && attachment.fileName ? `${name} - ${attachment.fileName}` : name;
+      const label = !name
+        ? attachment.fileName || "Document"
+        : several && attachment.fileName
+          ? `${name} - ${attachment.fileName}`
+          : name;
       return [attachment.id, label];
     }),
   );
@@ -75,8 +95,14 @@ function attachmentKey(attachment: LoadedApplication["attachments"][number]): st
   }
 }
 
-async function setAnalysisStatus(applicationId: string, status: "COMPLETED" | "FAILED"): Promise<void> {
-  await db.update(jobApplication).set({ analysisStatus: status }).where(eq(jobApplication.id, applicationId));
+async function setAnalysisStatus(
+  applicationId: string,
+  status: "COMPLETED" | "FAILED",
+): Promise<void> {
+  await db
+    .update(jobApplication)
+    .set({ analysisStatus: status })
+    .where(eq(jobApplication.id, applicationId));
 }
 
 async function analyze(loaded: LoadedApplication): Promise<void> {
@@ -91,8 +117,16 @@ async function analyze(loaded: LoadedApplication): Promise<void> {
   }
 
   const [qualifications, scoringBands, responses] = await Promise.all([
-    db.select().from(jobQualification).where(eq(jobQualification.jobPostingId, job.id)).orderBy(asc(jobQualification.order)),
-    db.select().from(jobScoringBand).where(eq(jobScoringBand.jobPostingId, job.id)).orderBy(asc(jobScoringBand.order)),
+    db
+      .select()
+      .from(jobQualification)
+      .where(eq(jobQualification.jobPostingId, job.id))
+      .orderBy(asc(jobQualification.order)),
+    db
+      .select()
+      .from(jobScoringBand)
+      .where(eq(jobScoringBand.jobPostingId, job.id))
+      .orderBy(asc(jobScoringBand.order)),
     db
       .select({ fieldKey: applicationFormResponse.fieldKey, value: applicationFormResponse.value })
       .from(applicationFormResponse)
@@ -133,7 +167,13 @@ async function analyze(loaded: LoadedApplication): Promise<void> {
   const analysis = `${result.description}\n\n${result.overallAnalysis}`;
   await db
     .insert(aiAnalysis)
-    .values({ id: crypto.randomUUID(), jobApplicationId: application.id, score: 0, analysis, resultJson: result })
+    .values({
+      id: crypto.randomUUID(),
+      jobApplicationId: application.id,
+      score: 0,
+      analysis,
+      resultJson: result,
+    })
     .onConflictDoUpdate({
       target: aiAnalysis.jobApplicationId,
       set: { score: 0, analysis, resultJson: result, updatedAt: new Date() },
@@ -161,8 +201,11 @@ async function sendConfirmation(loaded: LoadedApplication): Promise<void> {
   const counts = new Map<string, number>();
 
   const documentNames = attachments.map((attachment) => {
-    const name = (attachment.jobRequirementId && names.get(attachment.jobRequirementId)) || "Document";
-    const total = attachments.filter((other) => other.jobRequirementId === attachment.jobRequirementId).length;
+    const name =
+      (attachment.jobRequirementId && names.get(attachment.jobRequirementId)) || "Document";
+    const total = attachments.filter(
+      (other) => other.jobRequirementId === attachment.jobRequirementId,
+    ).length;
     const index = (counts.get(name) ?? 0) + 1;
     counts.set(name, index);
     return total > 1 ? `${name} ${index}` : name;

@@ -13,14 +13,28 @@ beforeEach(() => {
   process.env.PORTAL_API_SECRET = SECRET;
 });
 
-function request(options: { method?: string; body?: string; signedBody?: string; signedAt?: number; sign?: boolean } = {}) {
+function request(
+  options: {
+    method?: string;
+    body?: string;
+    signedBody?: string;
+    signedAt?: number;
+    sign?: boolean;
+  } = {},
+) {
   const method = options.method ?? "POST";
   const body = options.body ?? "";
   const headers =
     options.sign === false
       ? {}
       : signRequest(
-          { method, path: PATH, body: options.signedBody ?? body, applicantIp: "203.0.113.7", applicantSession: "s-1" },
+          {
+            method,
+            path: PATH,
+            body: options.signedBody ?? body,
+            applicantIp: "203.0.113.7",
+            applicantSession: "s-1",
+          },
           SECRET,
           options.signedAt,
         );

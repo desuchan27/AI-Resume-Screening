@@ -19,10 +19,24 @@ const interviewFields = {
 
 function fillPlaceholders(
   text: string,
-  values: { name: string; jobTitle: string; date: Date; allDay: boolean; location: string; notes?: string },
+  values: {
+    name: string;
+    jobTitle: string;
+    date: Date;
+    allDay: boolean;
+    location: string;
+    notes?: string;
+  },
 ): string {
-  const dateText = values.date.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-  const timeText = values.allDay ? "All Day" : values.date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  const dateText = values.date.toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
+  const timeText = values.allDay
+    ? "All Day"
+    : values.date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
   return text
     .replace(/{name}/g, values.name)
     .replace(/{jobTitle}/g, values.jobTitle)
@@ -38,7 +52,12 @@ export const createInterview = defineAction({
   input: z.object({
     jobApplicationId: id,
     ...interviewFields,
-    emailData: z.object({ subject: z.string().trim().min(1).max(200), message: z.string().trim().min(1).max(10_000) }).optional(),
+    emailData: z
+      .object({
+        subject: z.string().trim().min(1).max(200),
+        message: z.string().trim().min(1).max(10_000),
+      })
+      .optional(),
   }),
   handler: async ({ jobApplicationId, date, location, notes, allDay = false, emailData }) => {
     const applicant = await db.query.jobApplication.findFirst({
@@ -48,8 +67,13 @@ export const createInterview = defineAction({
     });
     if (!applicant) throw new ActionError("NOT_FOUND", "Application not found.");
 
-    await db.insert(interviews).values({ id: crypto.randomUUID(), jobApplicationId, date, location, notes, allDay });
-    await db.update(jobApplication).set({ status: "INTERVIEW" }).where(eq(jobApplication.id, jobApplicationId));
+    await db
+      .insert(interviews)
+      .values({ id: crypto.randomUUID(), jobApplicationId, date, location, notes, allDay });
+    await db
+      .update(jobApplication)
+      .set({ status: "INTERVIEW" })
+      .where(eq(jobApplication.id, jobApplicationId));
 
     // The interview stands even if the email fails; the admin can send it again from the applicant page.
     try {
@@ -83,7 +107,13 @@ export const updateInterview = defineAction({
   handler: async ({ id: interviewId, date, location, notes, allDay }) => {
     const [updated] = await db
       .update(interviews)
-      .set({ date, location, notes: notes ?? null, ...(allDay !== undefined && { allDay }), updatedAt: new Date() })
+      .set({
+        date,
+        location,
+        notes: notes ?? null,
+        ...(allDay !== undefined && { allDay }),
+        updatedAt: new Date(),
+      })
       .where(eq(interviews.id, interviewId))
       .returning({ id: interviews.id });
     if (!updated) throw new ActionError("NOT_FOUND", "Interview not found.");

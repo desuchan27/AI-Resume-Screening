@@ -39,12 +39,10 @@ export function NewAdminForm() {
     if (!formData.lastName) return setError("Last name is required!");
     if (!formData.email) return setError("Email is required!");
     if (!formData.password) return setError("Password is required!");
-    if (!formData.confirmPassword)
-      return setError("Confirm password is required!");
+    if (!formData.confirmPassword) return setError("Confirm password is required!");
     if (formData.password.length < MIN_PASSWORD_LENGTH)
       return setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long!`);
-    if (formData.password !== formData.confirmPassword)
-      return setError("Passwords do not match!");
+    if (formData.password !== formData.confirmPassword) return setError("Passwords do not match!");
 
     try {
       const result = await createFirstOwnerAction({
@@ -88,9 +86,9 @@ export function NewAdminForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col bg-white border border-slate-200 py-[1.5rem] px-[2rem] w-full max-w-2xl mx-auto rounded-[1.5rem] gap-[1.5rem]"
+      className="mx-auto flex w-full max-w-2xl flex-col gap-[1.5rem] rounded-[1.5rem] border border-slate-200 bg-white px-[2rem] py-[1.5rem]"
     >
-      <h2 className="text-[1.185rem] md:text-[1.5rem] font-semibold text-center pb-[0.5rem]">
+      <h2 className="pb-[0.5rem] text-center text-[1.185rem] font-semibold md:text-[1.5rem]">
         {formTitle}
       </h2>
       <div className="flex flex-col gap-[1rem]">
@@ -103,7 +101,7 @@ export function NewAdminForm() {
               type="text"
               autoComplete="firstName"
               required
-              className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md w-1/2"
+              className="w-1/2 rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
               placeholder="First (*)"
               value={formData.firstName}
               onChange={handleInputChange}
@@ -114,7 +112,7 @@ export function NewAdminForm() {
               type="text"
               autoComplete="middleInitial"
               required
-              className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md w-1/4"
+              className="w-1/4 rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
               placeholder="M. Initial"
               value={formData.middleInitial}
               onChange={handleInputChange}
@@ -125,7 +123,7 @@ export function NewAdminForm() {
               type="text"
               autoComplete="lastName"
               required
-              className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md w-1/2"
+              className="w-1/2 rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
               placeholder="Last Name (*)"
               value={formData.lastName}
               onChange={handleInputChange}
@@ -140,7 +138,7 @@ export function NewAdminForm() {
             type="email"
             autoComplete="email"
             required
-            className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md"
+            className="rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
             placeholder="enter your email address"
             value={formData.email}
             onChange={handleInputChange}
@@ -148,7 +146,7 @@ export function NewAdminForm() {
         </div>
         <div className="flex flex-col gap-[0.5rem]">
           <div className="flex flex-row gap-[0.5rem]">
-            <div className="flex flex-col gap-[0.5rem] w-1/2">
+            <div className="flex w-1/2 flex-col gap-[0.5rem]">
               <label htmlFor="name">Password</label>
               <input
                 id="password"
@@ -156,13 +154,13 @@ export function NewAdminForm() {
                 type="password"
                 autoComplete="password"
                 required
-                className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md"
+                className="rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
                 placeholder="enter your password"
                 value={formData.password}
                 onChange={handleInputChange}
               />
             </div>
-            <div className="flex flex-col gap-[0.5rem] w-1/2">
+            <div className="flex w-1/2 flex-col gap-[0.5rem]">
               <label htmlFor="name">Confirm Password</label>
               <input
                 id="confirmPassword"
@@ -170,7 +168,7 @@ export function NewAdminForm() {
                 type="password"
                 autoComplete="confirmPassword"
                 required
-                className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md"
+                className="rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
                 placeholder="enter your password"
                 value={formData.confirmPassword}
                 onChange={handleInputChange}
@@ -179,14 +177,12 @@ export function NewAdminForm() {
           </div>
         </div>
         {error && <p className="text-red-500">{error}</p>}
-        {success && (
-          <p className="text-green-500">Admin created successfully!</p>
-        )}
+        {success && <p className="text-green-500">Admin created successfully!</p>}
 
         <button
           type="submit"
           disabled={loading}
-          className="mt-[1rem] group relative w-full flex justify-center px-[1.5rem] py-[0.5rem] text-slate-50 font-semibold rounded-full bg-accent hover:bg-accent/75 focus:ring-2 focus:ring-offset-2 focus:ring-slate-950 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
+          className="group bg-accent hover:bg-accent/75 relative mt-[1rem] flex w-full cursor-pointer justify-center rounded-full px-[1.5rem] py-[0.5rem] font-semibold text-slate-50 transition-all focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Create Admin
         </button>
@@ -246,9 +242,9 @@ export function LoginForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex flex-col bg-white border border-slate-200 py-[1.5rem] px-[2rem] w-full max-w-2xl mx-auto rounded-[1.5rem] gap-[1.5rem]"
+      className="mx-auto flex w-full max-w-2xl flex-col gap-[1.5rem] rounded-[1.5rem] border border-slate-200 bg-white px-[2rem] py-[1.5rem]"
     >
-      <h2 className="text-[1.185rem] md:text-[1.5rem] font-semibold text-center pb-[0.5rem]">
+      <h2 className="pb-[0.5rem] text-center text-[1.185rem] font-semibold md:text-[1.5rem]">
         Login Form
       </h2>
 
@@ -261,7 +257,7 @@ export function LoginForm() {
             type="email"
             autoComplete="email"
             required
-            className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md"
+            className="rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
             placeholder="enter your email address"
             value={formData.email}
             onChange={handleInputChange}
@@ -275,7 +271,7 @@ export function LoginForm() {
             type="password"
             autoComplete="password"
             required
-            className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md"
+            className="rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
             placeholder="enter your password"
             value={formData.password}
             onChange={handleInputChange}
@@ -286,14 +282,11 @@ export function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-[1rem] group relative w-full flex justify-center px-[1.5rem] py-[0.5rem] text-slate-50 font-semibold rounded-full bg-accent hover:bg-accent/75 focus:ring-2 focus:ring-offset-2 focus:ring-slate-950 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
+          className="group bg-accent hover:bg-accent/75 relative mt-[1rem] flex w-full cursor-pointer justify-center rounded-full px-[1.5rem] py-[0.5rem] font-semibold text-slate-50 transition-all focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Login
         </button>
-        <Link
-          href="reset-password"
-          className="font-medium text-slate-500 hover:underline"
-        >
+        <Link href="reset-password" className="font-medium text-slate-500 hover:underline">
           Forgot your password?
         </Link>
       </div>

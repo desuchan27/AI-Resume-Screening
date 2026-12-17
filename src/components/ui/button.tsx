@@ -34,7 +34,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       className = "",
       title,
     },
-    ref
+    ref,
   ) => {
     const isDisabled = disabled || isLoading;
 
@@ -53,17 +53,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         isDisabled ? "bg-gray-400 cursor-not-allowed hover:bg-gray-400" : ""
       }`,
       outlined: `border-2 border-slate-200 bg-white text-black hover:bg-slate-50 focus:ring-slate-300 ${
-        isDisabled
-          ? "border-slate-100 text-gray-400 cursor-not-allowed hover:bg-white"
-          : ""
+        isDisabled ? "border-slate-100 text-gray-400 cursor-not-allowed hover:bg-white" : ""
       }`,
       accent: `bg-accent text-white font-semibold hover:bg-accent/90 focus:ring-accent ${
         isDisabled ? "bg-accent/50 cursor-not-allowed hover:bg-accent/50" : ""
       }`,
       ghost: `bg-slate-100 text-black hover:bg-slate-200 focus:ring-slate-300 ${
-        isDisabled
-          ? "bg-slate-50 text-gray-400 cursor-not-allowed hover:bg-slate-50"
-          : ""
+        isDisabled ? "bg-slate-50 text-gray-400 cursor-not-allowed hover:bg-slate-50" : ""
       }`,
       destructive: `bg-red-600 text-white font-bold hover:bg-red-700 focus:ring-red-500 ${
         isDisabled ? "bg-red-400 cursor-not-allowed hover:bg-red-400" : ""
@@ -80,13 +76,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         aria-label={iconOnly ? title : undefined}
         className={`${baseStyles} ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
       >
-        {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+        {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
         {!isLoading && leftIcon && <span>{leftIcon}</span>}
         {children}
         {!isLoading && rightIcon && <span>{rightIcon}</span>}
       </button>
     );
-  }
+  },
 );
 
 Button.displayName = "Button";

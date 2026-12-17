@@ -14,7 +14,10 @@ const eslintConfig = [
       // warn and info stay allowed until HARD-03 adds src/lib/logger.ts; the server logs use them on purpose.
       "no-console": ["error", { allow: ["error", "warn", "info"] }],
       "@typescript-eslint/no-explicit-any": "error",
-      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
       "@typescript-eslint/consistent-type-imports": ["error", { fixStyle: "inline-type-imports" }],
       "no-warning-comments": ["warn", { terms: ["todo", "fixme", "hack"], location: "start" }],
     },

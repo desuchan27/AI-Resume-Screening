@@ -2,7 +2,10 @@ import { asc, inArray } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { emailLogs, user } from "@/db/schema";
 
-const INVITATION_SUBJECTS = ["Admin Invitation - Set Your Password", "Set up your AI Resume Screening account"];
+const INVITATION_SUBJECTS = [
+  "Admin Invitation - Set Your Password",
+  "Set up your AI Resume Screening account",
+];
 
 async function listAdminAccounts(): Promise<void> {
   const host = new URL(process.env.DATABASE_URL ?? "postgresql://unset").host;
@@ -23,7 +26,9 @@ async function listAdminAccounts(): Promise<void> {
   );
 
   // The first-run account (the owner, or before SEC-09 the first superadmin) never has an invitation; everyone else should.
-  const firstRunId = (users.find((row) => row.role === "OWNER") ?? users.find((row) => row.role === "SUPERADMIN"))?.id;
+  const firstRunId = (
+    users.find((row) => row.role === "OWNER") ?? users.find((row) => row.role === "SUPERADMIN")
+  )?.id;
 
   const rows = users.map((row) => {
     const invited = invitedEmails.has(row.email.toLowerCase());
@@ -43,7 +48,9 @@ async function listAdminAccounts(): Promise<void> {
   console.log(
     `\n${rows.length} accounts, ${toCheck} to check. "CHECK" means no invitation email was logged and it isn't the first-run account:`,
   );
-  console.log("it may have come from the old open sign-up. Delete unknown ones in Settings → Admins.");
+  console.log(
+    "it may have come from the old open sign-up. Delete unknown ones in Settings → Admins.",
+  );
 }
 
 listAdminAccounts()

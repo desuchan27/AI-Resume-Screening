@@ -27,16 +27,25 @@ test("a code matches only its own hash and secret", () => {
 
 test("a token round-trips until it expires", () => {
   const token = signApplicationToken(VERIFIED, SECRET, NOW);
-  assert.deepEqual(verifyApplicationToken(token, SECRET, NOW + (VERIFICATION_TOKEN_MINUTES * 60_000 - 1)), VERIFIED);
-  assert.equal(verifyApplicationToken(token, SECRET, NOW + VERIFICATION_TOKEN_MINUTES * 60_000 + 1), null);
+  assert.deepEqual(
+    verifyApplicationToken(token, SECRET, NOW + (VERIFICATION_TOKEN_MINUTES * 60_000 - 1)),
+    VERIFIED,
+  );
+  assert.equal(
+    verifyApplicationToken(token, SECRET, NOW + VERIFICATION_TOKEN_MINUTES * 60_000 + 1),
+    null,
+  );
 });
 
 test("a tampered, foreign or malformed token is refused", () => {
   const token = signApplicationToken(VERIFIED, SECRET, NOW);
   const [, signature] = token.split(".");
-  const forged = Buffer.from(JSON.stringify({ ...VERIFIED, email: "eve@example.com", exp: NOW + 60_000 })).toString("base64url");
+  const forged = Buffer.from(
+    JSON.stringify({ ...VERIFIED, email: "eve@example.com", exp: NOW + 60_000 }),
+  ).toString("base64url");
 
   assert.equal(verifyApplicationToken(`${forged}.${signature}`, SECRET, NOW), null);
   assert.equal(verifyApplicationToken(token, "t".repeat(64), NOW), null);
-  for (const bad of ["", "abc", "a.b.c", `${token}.x`]) assert.equal(verifyApplicationToken(bad, SECRET, NOW), null);
+  for (const bad of ["", "abc", "a.b.c", `${token}.x`])
+    assert.equal(verifyApplicationToken(bad, SECRET, NOW), null);
 });

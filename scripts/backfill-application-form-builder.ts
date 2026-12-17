@@ -1,10 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
-import {
-  applicationFormGroup,
-  applicationFormItem,
-  jobPosting,
-} from "@/db/schema";
+import { applicationFormGroup, applicationFormItem, jobPosting } from "@/db/schema";
 import type { ApplicationFormGroup } from "@/types/application-form";
 
 const APPLY = process.argv.includes("--apply");
@@ -159,15 +155,18 @@ async function backfillApplicationFormBuilder(): Promise<void> {
     console.log(`[migrated] ${job.title} (${job.id})`);
   }
 
-  console.log(APPLY ? "\nBackfill complete" : "\nDry run complete (no changes written; pass --apply to write)");
+  console.log(
+    APPLY
+      ? "\nBackfill complete"
+      : "\nDry run complete (no changes written; pass --apply to write)",
+  );
   console.log(`scanned=${scanned}`);
   console.log(`${APPLY ? "migrated" : "wouldMigrate"}=${migrated}`);
   console.log(`skippedExisting=${skippedExisting}`);
   console.log(`skippedNoSchema=${skippedNoSchema}`);
 }
 
-backfillApplicationFormBuilder()
-  .catch((error) => {
-    console.error("Backfill failed:", error);
-    process.exitCode = 1;
-  });
+backfillApplicationFormBuilder().catch((error) => {
+  console.error("Backfill failed:", error);
+  process.exitCode = 1;
+});

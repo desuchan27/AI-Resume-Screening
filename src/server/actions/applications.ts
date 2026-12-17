@@ -4,10 +4,7 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/drizzle";
-import {
-  interviews,
-  jobApplication,
-} from "@/db/schema";
+import { interviews, jobApplication } from "@/db/schema";
 import { applicationStatus, id, pathname } from "@/schemas/common";
 import { ActionError, defineAction } from "@/server/actions/define-action";
 import { GeminiNotConfiguredError } from "@/server/services/gemini";
@@ -17,7 +14,11 @@ import { analyzeStoredApplication, ScreeningError } from "@/server/services/scre
 export const updateApplicationStatus = defineAction({
   name: "updateApplicationStatus",
   access: "ADMIN",
-  input: z.object({ applicationId: id, status: applicationStatus, revalidatePath: pathname.optional() }),
+  input: z.object({
+    applicationId: id,
+    status: applicationStatus,
+    revalidatePath: pathname.optional(),
+  }),
   handler: async ({ applicationId, status, revalidatePath: path }) => {
     const [currentApp] = await db
       .select({ status: jobApplication.status })

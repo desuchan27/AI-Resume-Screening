@@ -19,7 +19,7 @@ type StatusDropdownProps = {
 };
 
 const statusOptions: StatusOption[] = JOB_STATUS_OPTIONS.filter(
-  (opt) => opt.value !== "ARCHIVED" // Exclude ARCHIVED from dropdown
+  (opt) => opt.value !== "ARCHIVED", // Exclude ARCHIVED from dropdown
 ).map((opt) => {
   const colorMap = {
     DRAFT: { color: "#F97316", bgClass: "bg-orange-500" },
@@ -34,7 +34,7 @@ const statusOptions: StatusOption[] = JOB_STATUS_OPTIONS.filter(
     value: opt.value,
     label: opt.label,
     color,
-    icon: <div className={`w-2.5 h-2.5 rounded-full ${bgClass}`} />,
+    icon: <div className={`h-2.5 w-2.5 rounded-full ${bgClass}`} />,
   };
 });
 
@@ -51,10 +51,7 @@ export function StatusDropdown({
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
@@ -69,31 +66,26 @@ export function StatusDropdown({
         type="button"
         onClick={() => !disabled && setIsOpen(!isOpen)}
         disabled={disabled}
-        className={`flex items-center gap-2 px-3 py-1.5 text-sm border border-slate-200 rounded-lg bg-white hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all ${
-          disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+        className={`flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm transition-all hover:bg-slate-50 focus:border-transparent focus:ring-2 focus:ring-blue-500 focus:outline-none ${
+          disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
         }`}
       >
         {selectedOption?.icon}
         <span className="font-medium">{selectedOption?.label}</span>
         <svg
-          className={`w-4 h-4 transition-transform ${
-            isOpen ? "rotate-180" : ""
-          }`}
+          className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`}
           fill="none"
           stroke="currentColor"
           viewBox="0 0 24 24"
         >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M19 9l-7 7-7-7"
-          />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
       </button>
 
       {isOpen && (
-        <div className={`absolute left-0 w-40 bg-white border border-slate-200 rounded-lg shadow-lg z-50 ${upward ? "bottom-full mb-1" : "mt-1"}`}>
+        <div
+          className={`absolute left-0 z-50 w-40 rounded-lg border border-slate-200 bg-white shadow-lg ${upward ? "bottom-full mb-1" : "mt-1"}`}
+        >
           {statusOptions.map((option) => (
             <button
               key={option.value}
@@ -102,24 +94,21 @@ export function StatusDropdown({
                 onChange(option.value as "DRAFT" | "ACTIVE" | "CLOSED");
                 setIsOpen(false);
               }}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm hover:bg-slate-50 transition-colors ${
+              className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-sm transition-colors hover:bg-slate-50 ${
                 option.value === value ? "bg-slate-50" : ""
               } ${
                 option.value === statusOptions[0].value
                   ? "rounded-t-lg"
-                  : option.value ===
-                    statusOptions[statusOptions.length - 1].value
-                  ? "rounded-b-lg"
-                  : ""
+                  : option.value === statusOptions[statusOptions.length - 1].value
+                    ? "rounded-b-lg"
+                    : ""
               }`}
             >
               <div className="flex items-center gap-2">
                 {option.icon}
                 <span className="font-medium">{option.label}</span>
               </div>
-              {option.value === value && (
-                <Check className="w-4 h-4 text-blue-500" />
-              )}
+              {option.value === value && <Check className="h-4 w-4 text-blue-500" />}
             </button>
           ))}
         </div>

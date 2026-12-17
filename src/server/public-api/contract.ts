@@ -41,7 +41,11 @@ export const fileKeyParam = fileKey;
 export const registerUploadInput = z.object({
   key: fileKey,
   name: z.string().trim().min(1).max(300),
-  size: z.number().int().min(0).max(16 * 1024 * 1024),
+  size: z
+    .number()
+    .int()
+    .min(0)
+    .max(16 * 1024 * 1024),
   kind: z.enum(["photo", "document"]),
 });
 

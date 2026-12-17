@@ -39,7 +39,10 @@ function ruleFor(item: PublicFormItem): z.ZodType {
     case "radio":
       return choiceRule(item);
     case "multiCheckbox":
-      return z.array(choiceRule(item)).min(1).max(Math.max(item.options.length, 1) + (item.allowOther ? 5 : 0));
+      return z
+        .array(choiceRule(item))
+        .min(1)
+        .max(Math.max(item.options.length, 1) + (item.allowOther ? 5 : 0));
     case "consent":
       return item.isMandatory ? z.literal(true, "This consent is required.") : z.boolean();
   }
@@ -52,7 +55,10 @@ export function buildResponsesSchema(formSchema: PublicFormGroup[]) {
   for (const item of formSchema.flatMap((group) => group.items)) {
     if (!item.fieldKey || item.fieldKey in shape) continue;
     const rule = ruleFor(item);
-    shape[item.fieldKey] = z.preprocess(blankToUndefined, item.isMandatory ? rule : rule.optional());
+    shape[item.fieldKey] = z.preprocess(
+      blankToUndefined,
+      item.isMandatory ? rule : rule.optional(),
+    );
   }
   return z.strictObject(shape);
 }

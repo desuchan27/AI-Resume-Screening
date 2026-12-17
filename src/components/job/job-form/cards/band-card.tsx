@@ -3,9 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type ScoringBandInput } from "@/components/job/job-form/job-form-types";
-import {
-Trash2
-} from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 export function BandCard({
   index,
@@ -19,15 +17,15 @@ export function BandCard({
   onRemove: () => void;
 }) {
   return (
-    <div className="border border-slate-200 rounded-lg p-4 bg-white flex flex-col gap-3">
+    <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
       <div className="flex items-center justify-between">
-        <h4 className="font-semibold text-base">Band #{index + 1}</h4>
+        <h4 className="text-base font-semibold">Band #{index + 1}</h4>
         <Button
           type="button"
           variant="ghost"
           iconOnly
           onClick={onRemove}
-          rightIcon={<Trash2 className="w-4 h-4 text-red-500" />}
+          rightIcon={<Trash2 className="h-4 w-4 text-red-500" />}
         />
       </div>
       <div className="grid grid-cols-2 gap-3">
