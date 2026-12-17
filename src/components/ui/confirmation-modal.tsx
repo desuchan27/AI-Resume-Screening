@@ -65,7 +65,6 @@ export function ConfirmationModal({
 
   const handleConfirmClick = () => {
     if (!canConfirm && requireSlugConfirmation && slugValue) {
-      // Trigger shake animation when slug is incorrect
       setIsShaking(true);
       setTimeout(() => setIsShaking(false), 500);
     } else {

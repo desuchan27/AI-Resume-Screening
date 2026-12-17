@@ -31,7 +31,6 @@ export function parseBatchUrl(urlSlug: string): { dateStr: string; suffix: strin
     const dateStr = parts.join('-');
     return { dateStr, suffix };
   }
-  // Fallback for unexpected formats
   return { dateStr: urlSlug, suffix: "" };
 }
 

@@ -62,7 +62,6 @@ export function JobCard({ job, variant = "default", onUnpin }: JobCardProps) {
       <div
         className="group shrink-0 relative flex flex-col w-[250px] p-5 bg-white border border-slate-200 rounded-xl hover:border-black hover:shadow-md transition-all"
       >
-        {/* Unpin Button */}
         {isPinned && onUnpin && (
           <button
             onClick={handleUnpinClick}
@@ -73,7 +72,6 @@ export function JobCard({ job, variant = "default", onUnpin }: JobCardProps) {
           </button>
         )}
 
-        {/* Job Title */}
         <Link
           href={`/recruitment/${job.slug}`}
           className="text-lg font-semibold text-black group-hover:text-slate-700 mb-3 truncate pr-6 hover:underline"
@@ -81,9 +79,7 @@ export function JobCard({ job, variant = "default", onUnpin }: JobCardProps) {
           {job.title}
         </Link>
 
-        {/* Stats Row */}
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          {/* Applicant Count */}
           <div className="flex items-center gap-1.5 text-slate-600">
             <UsersIcon className="w-4 h-4" />
             <span className="font-medium">{job.applicationCount}</span>
@@ -108,7 +104,6 @@ export function JobCard({ job, variant = "default", onUnpin }: JobCardProps) {
         )}
       </div>
 
-      {/* Confirmation Modal */}
       <ConfirmationModal
         isOpen={showConfirmModal}
         onClose={() => setShowConfirmModal(false)}
@@ -122,6 +117,3 @@ export function JobCard({ job, variant = "default", onUnpin }: JobCardProps) {
     </>
   );
 }
-
-// Backwards compatibility alias
-export { JobCard as ActiveJobsCard };

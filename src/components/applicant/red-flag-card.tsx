@@ -14,7 +14,6 @@ export function RedFlagCard({
   evidence,
   severity,
 }: RedFlagCardProps) {
-  // Use consistent styling like mandatory criteria
   const getConfig = () => {
     if (!detected) {
       return {

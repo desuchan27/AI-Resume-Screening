@@ -1,26 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { Clock, ChevronDown, ChevronUp } from "lucide-react";
-import { TableContainer, TableHeader, TableSection } from "@/components/ui/table-container";
+import { Clock } from "lucide-react";
+import { TableContainer, TableHeader } from "@/components/ui/table-container";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type EmailLog = any;
+type EmailLog = { id: string; subject: string; message: string; sentAt: Date };
 
 interface ApplicantEmailViewProps {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  applicantEmail: string;
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  applicantName: string;
   initialLogs?: EmailLog[];
 }
 
 export function ApplicantEmailView({
   initialLogs = [],
 }: ApplicantEmailViewProps) {
-  // Local state for logs
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [logs, setLogs] = useState<EmailLog[]>(initialLogs);
+  const logs = initialLogs;
 
   // Selected state for email logs, default to first if available
   const [selectedLogId, setSelectedLogId] = useState<string | null>(
@@ -39,7 +32,6 @@ export function ApplicantEmailView({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-full min-h-[500px]">
-      {/* Main Content Area (Left) */}
       <div className="lg:col-span-2 flex flex-col gap-6">
         {selectedLog ? (
            <TableContainer className="h-full flex flex-col !p-0 overflow-hidden">
@@ -71,7 +63,6 @@ export function ApplicantEmailView({
         )}
       </div>
 
-      {/* Sidebar List (Right) */}
       <div className="lg:col-span-1 flex flex-col h-full overflow-hidden">
         <TableContainer className="h-full flex flex-col !p-0">
           <TableHeader className="font-semibold text-[0.875rem]">
@@ -86,7 +77,6 @@ export function ApplicantEmailView({
                 onClick={() => setSelectedLogId(log.id)}
                 className={`p-4 cursor-pointer transition-colors bg-white hover:bg-slate-50 border-b border-slate-100 flex items-center`}
               >
-                  {/* Status Indicator Bar */}
                   <div className={`w-1 h-8 rounded-full transition-colors mr-3 shrink-0 ${
                       isSelected ? "bg-accent" : "bg-transparent" // Using specific lime/green color from screenshot or similar accent
                   }`} />

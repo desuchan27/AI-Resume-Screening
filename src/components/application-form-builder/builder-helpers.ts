@@ -1,4 +1,4 @@
-import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
+import { toCanonicalFieldKey } from "@/lib/form-fields";
 import type {
 ApplicationFormFieldType,
 ApplicationFormGroup,
