@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ScoringBandInput } from "@/components/job/job-form/job-form-types";
+import { type ScoringBandInput } from "@/components/job/job-form/job-form-types";
 import {
 Trash2
 } from "lucide-react";

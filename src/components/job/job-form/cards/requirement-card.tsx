@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RequirementInput } from "@/components/job/job-form/job-form-types";
+import { type RequirementInput } from "@/components/job/job-form/job-form-types";
 import {
 useSortable
 } from "@dnd-kit/sortable";

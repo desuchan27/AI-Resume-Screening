@@ -7,7 +7,7 @@ import { ArrowRight, Check, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react
 import { useRouter } from "next/navigation";
 import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
 import { ScoreCircle } from "@/components/screening/score-circle";
-import { ApplicationStatus } from "@/lib/application-status-config";
+import { type ApplicationStatus } from "@/lib/application-status-config";
 import { updateApplicationStatus } from "@/server/actions/applications";
 import Link from "next/link";
 import { Separator } from "@/components/ui/separator";

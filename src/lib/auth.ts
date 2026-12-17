@@ -1,7 +1,8 @@
+import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { db } from "@/db/drizzle"; // your drizzle instance
-import { schema } from "@/db/schema"
+import { db } from "@/db/drizzle";
+import { schema } from "@/db/schema";
 import { nextCookies } from "better-auth/next-js";
 import { APIError } from "better-auth/api";
 import { MIN_PASSWORD_LENGTH, PASSWORD_RESET_LINK_MINUTES } from "@/lib/password-policy";

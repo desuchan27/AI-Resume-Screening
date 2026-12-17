@@ -4,7 +4,7 @@ import { RedFlagCard } from "@/components/applicant/red-flag-card";
 import { AnalysisBadge } from "@/components/screening/analysis-badge";
 import { ScoreBar } from "@/components/screening/score-bar";
 import { scoreBarColor,scoreCardColor } from "@/lib/score-styles";
-import { getApplicationDetail } from "@/server/data/applications";
+import { type getApplicationDetail } from "@/server/data/applications";
 import {
 CheckCircle,
 X

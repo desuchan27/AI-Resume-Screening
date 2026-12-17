@@ -38,7 +38,7 @@ import { SortableQualificationCard } from "@/components/job/job-form/cards/quali
 import { SortableRequirementCard } from "@/components/job/job-form/cards/requirement-card";
 import { LOCKED_NAME_FIELD_KEY_SET, ensureApplicationFormSchema } from "@/components/job/job-form/form-field-schema";
 import { clampPercentage,createEmptyQualification,createEmptyRequirement,formStateFromJob,getMaxWeightForQualification,safeWeight } from "@/components/job/job-form/form-values";
-import { JobFormProps,QualificationInput,RequirementInput,ScoringBandInput } from "@/components/job/job-form/job-form-types";
+import { type JobFormProps,type QualificationInput,type RequirementInput,type ScoringBandInput } from "@/components/job/job-form/job-form-types";
 export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
   const isEditMode = type === "edit";
 
