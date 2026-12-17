@@ -44,9 +44,5 @@ export const APPLICATION_STATUS_CONFIG = {
   },
 } as const;
 
-export function getStatusConfig(status: ApplicationStatus) {
-  return APPLICATION_STATUS_CONFIG[status] || APPLICATION_STATUS_CONFIG.PENDING;
-}
-
 export type { ApplicationStatus };
 

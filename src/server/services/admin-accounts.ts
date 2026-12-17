@@ -43,7 +43,7 @@ export class AccountError extends Error {
   }
 }
 
-export const SETUP_LINK_HOURS = 72;
+const SETUP_LINK_HOURS = 72;
 
 // Any fixed number works; it only has to be the same for every first-run request so they queue on one lock.
 const BOOTSTRAP_LOCK_ID = 590_210_001;

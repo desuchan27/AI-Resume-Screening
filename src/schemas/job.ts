@@ -77,4 +77,3 @@ export const createJobSchema = z.object({
 export const updateJobSchema = z.object(jobFields).partial().extend({ jobId: id });
 
 export const jobIdInput = z.object({ jobId: id });
-export const slugInput = z.object({ slug: z.string().trim().min(1).max(200) });

@@ -30,7 +30,7 @@ export type AdminListItem = {
   setupLinkExpiresAt: Date | null;
 };
 
-export async function listAdminAccounts(): Promise<AdminListItem[]> {
+async function listAdminAccounts(): Promise<AdminListItem[]> {
   const rows = await db
     .select({
       id: user.id,
