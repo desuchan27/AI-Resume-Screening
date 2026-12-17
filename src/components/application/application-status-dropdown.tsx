@@ -1,7 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import {
   APPLICATION_STATUS_CONFIG,
@@ -42,6 +42,9 @@ const statusOptions: StatusOption[] = Object.entries(
     ),
 }));
 
+// The menu renders into document.body, which only exists in the browser.
+const subscribeToNothing = () => () => {};
+
 export function ApplicationStatusDropdown({
   value,
   onChange,
@@ -50,7 +53,7 @@ export function ApplicationStatusDropdown({
 }: ApplicationStatusDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [dropdownPosition, setDropdownPosition] = useState({ top: 0, left: 0 });
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(subscribeToNothing, () => true, () => false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -59,10 +62,6 @@ export function ApplicationStatusDropdown({
     : statusOptions;
 
   const selectedOption = statusOptions.find((opt) => opt.value === value);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const updatePosition = () => {
     if (buttonRef.current) {
