@@ -1,5 +1,4 @@
 import "server-only";
-import { extractTextFromURL } from "@/lib/gemini";
 import {
   CONTACT_FIELD_KEYS,
   PERSONAL_FIELD_ALIASES,
@@ -9,10 +8,13 @@ import {
   pickFirstMatch,
   toCanonicalFieldKey,
 } from "@/lib/applicant-fields";
-import { extractFieldValues, type SourceMatcher } from "@/server/services/document-extraction";
+import { StorageError } from "@/lib/uploaded-files";
+import { extractFieldValues, extractText, type SourceMatcher } from "@/server/services/document-extraction";
+import { downloadUploadedFile } from "@/server/services/storage";
 import type { ApplicationFormGroup, ApplicationFormItem } from "@/types/application-form";
 import type { PrefillInput, PrefillResult } from "./contract";
-import { loadFormSchema, requireOpenJob } from "./jobs";
+import { PublicApiError } from "./errors";
+import { loadDocumentRequirements, loadFormSchema, requireOpenJob } from "./jobs";
 
 type PrefillValue = string | string[];
 
@@ -159,16 +161,29 @@ function buildFormValues(
   return values;
 }
 
-export async function prefillApplication(input: PrefillInput): Promise<PrefillResult> {
-  await requireOpenJob(input.jobId);
+type NamedDocument = { requirementName: string; fileKey: string; path: string };
 
-  const schema = await loadFormSchema(input.jobId);
+async function readDocument(document: NamedDocument): Promise<string> {
+  try {
+    return (await extractText(await downloadUploadedFile(document.fileKey))).trim();
+  } catch (error) {
+    if (!(error instanceof StorageError) || error.code === "NOT_CONFIGURED") throw error;
+    throw new PublicApiError("VALIDATION_FAILED", [{ path: document.path, message: "This file could not be read." }]);
+  }
+}
+
+export async function prefillNamedDocuments(
+  jobId: string,
+  mode: PrefillInput["mode"],
+  namedDocuments: NamedDocument[],
+): Promise<PrefillResult> {
+  const schema = await loadFormSchema(jobId);
   const sourceMatchers = buildSourceMatchers(schema);
   if (sourceMatchers.length === 0) return { values: {} };
 
   const extracted = await Promise.all(
-    input.documents.map(async (document): Promise<ExtractedDocument | null> => {
-      const text = (await extractTextFromURL(document.fileUrl)).trim();
+    namedDocuments.map(async (document): Promise<ExtractedDocument | null> => {
+      const text = await readDocument(document);
       if (!text) return null;
       return {
         requirementKey: normalizeFieldKey(document.requirementName),
@@ -178,5 +193,24 @@ export async function prefillApplication(input: PrefillInput): Promise<PrefillRe
   );
   const documents = extracted.filter((document): document is ExtractedDocument => document !== null);
 
-  return { values: buildFormValues(schema, documents, input.mode) };
+  return { values: buildFormValues(schema, documents, mode) };
+}
+
+export async function prefillApplication(input: PrefillInput): Promise<PrefillResult> {
+  const job = await requireOpenJob(input.jobId);
+  const requirementNames = new Map(
+    (await loadDocumentRequirements(job.id)).map((requirement) => [requirement.id, requirement.name]),
+  );
+
+  const namedDocuments = input.documents.map((document, index) => {
+    const requirementName = requirementNames.get(document.requirementId);
+    if (!requirementName) {
+      throw new PublicApiError("VALIDATION_FAILED", [
+        { path: `documents.${index}.requirementId`, message: "Not a requirement of this job." },
+      ]);
+    }
+    return { requirementName, fileKey: document.fileKey, path: `documents.${index}.fileKey` };
+  });
+
+  return prefillNamedDocuments(job.id, input.mode, namedDocuments);
 }

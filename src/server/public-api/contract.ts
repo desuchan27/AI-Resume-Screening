@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// The portal keeps a copy of this file (server/screening-api-contract.ts). Change both in the same pair of PRs.
+// The portal keeps a copy of this file (server/api-contract.ts). Change both in the same pair of PRs.
 
 export const PUBLIC_API_ERROR_CODES = [
   "UNAUTHORIZED",
@@ -26,25 +26,25 @@ export function responseEnvelope<T extends z.ZodType>(data: T) {
 }
 
 const id = z.string().trim().min(1).max(100);
-const fileUrl = z.string().trim().max(2048);
+
+// UploadThing file keys (`file.key` from the upload result); the server builds every download URL itself.
+// Written out rather than imported from FILE_KEY_PATTERN so the portal's copy stays self-contained.
+const fileKey = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$/, "Invalid file key.");
+
+const uploadedDocument = z.object({ requirementId: id, fileKey });
 
 export const jobSlugParam = z.string().min(1).max(200);
 
 export const prefillInput = z.object({
   jobId: id,
-  documents: z
-    .array(z.object({ requirementName: z.string().trim().max(200).default(""), fileUrl: fileUrl.min(1) }))
-    .min(1)
-    .max(10),
+  documents: z.array(uploadedDocument).min(1).max(10),
   mode: z.enum(["first-group", "all-groups"]).default("first-group"),
 });
 
 export const submitInput = z.object({
   jobId: id,
-  step1: z.object({
-    applicantImage: fileUrl.nullish(),
-    requirements: z.record(z.string().max(100), z.union([fileUrl, z.array(fileUrl).max(20), z.null()])).default({}),
-  }),
+  photoKey: fileKey.nullish(),
+  documents: z.array(uploadedDocument).max(50).default([]),
   step2: z.record(z.string(), z.unknown()).nullish(),
   step3: z.record(z.string(), z.unknown()).nullish(),
   applicationFormResponses: z.record(z.string(), z.unknown()).nullish(),

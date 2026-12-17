@@ -15,6 +15,8 @@ import {
 import { eq, desc, and } from "drizzle-orm";
 import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
 import { requireRole } from "@/server/auth/guards";
+import { extractTextFromKey } from "@/server/services/document-extraction";
+import { fileUrlFromKey, keyFromFileUrl } from "@/server/services/storage";
 
 export const getApplicationsByJobId = async (jobPostingId: string) => {
   await requireRole("ADMIN");
@@ -391,6 +393,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
     const attachments = await db
       .select({
          url: applicationAttachment.fileUrl,
+         fileKey: applicationAttachment.fileKey,
          fileName: applicationAttachment.fileName,
          reqId: applicationAttachment.jobRequirementId
       })
@@ -437,20 +440,25 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
              }
          }
 
+         // Rows saved before file keys were stored only have a URL; only URLs on our own UploadThing
+         // host are downloaded, anything else is noted in the analysis instead.
+         let fileKey: string | null = null;
          let text = "";
          try {
-             const { extractTextFromURL } = await import("@/lib/gemini");
-             text = await extractTextFromURL(att.url);
+             fileKey = att.fileKey ?? keyFromFileUrl(att.url);
+             text = fileKey
+               ? await extractTextFromKey(fileKey)
+               : "[File not analyzed: it is not stored in this system's file storage.]";
          } catch {
              console.error("Failed to extract text from attachment:", att.url);
              text = "Failed to extract text.";
          }
-         
+
          if (text) {
              applicantDocuments.push({
                  fileName: docLabel,
                  text,
-                 fileUrl: att.url // Include the actual file URL for multimodal analysis
+                 fileUrl: fileKey ? fileUrlFromKey(fileKey) : att.url,
              });
          }
     }
