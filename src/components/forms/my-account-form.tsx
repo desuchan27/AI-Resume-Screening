@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
-import { updateMyAccount, changeMyPassword } from "@/server/my-account";
+import { updateMyAccount, changeMyPassword } from "@/server/actions/account";
 import { useRouter } from "next/navigation";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 

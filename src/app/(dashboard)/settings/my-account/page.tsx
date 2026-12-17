@@ -1,31 +1,16 @@
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/server/my-account";
+import { notFound } from "next/navigation";
 import { MyAccountForm } from "@/components/forms/my-account-form";
 import Separator from "@/components/layout/separator";
+import { getMyAccount } from "@/server/data/account";
 
 export default async function MyAccountPage() {
-  // Check if user is authenticated
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    redirect("/login");
-  }
-
-  // Fetch current user's data
-  const result = await getCurrentUser();
-
-  if (!result.ok) {
-    return (
-      <p className="text-red-600">Failed to load account information.</p>
-    );
-  }
+  const account = await getMyAccount();
+  if (!account) notFound();
 
   return (
     <>
       <Separator />
-      <MyAccountForm user={result.data} />
+      <MyAccountForm user={account} />
     </>
   );
 }

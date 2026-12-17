@@ -5,7 +5,6 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { user } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { noInput } from "@/schemas/common";
 import { changePasswordSchema, myAccountSchema } from "@/schemas/account";
 import { ActionError, defineAction } from "@/server/actions/define-action";
 
@@ -13,29 +12,6 @@ function isUniqueViolation(error: unknown): boolean {
   const cause = (error as { cause?: { code?: string } })?.cause;
   return (error as { code?: string })?.code === "23505" || cause?.code === "23505";
 }
-
-export const getCurrentUser = defineAction({
-  name: "getCurrentUser",
-  access: "session",
-  input: noInput,
-  handler: async (_, { session }) => {
-    const [currentUser] = await db
-      .select({
-        id: user.id,
-        name: user.name,
-        firstName: user.firstName,
-        middleInitial: user.middleInitial,
-        lastName: user.lastName,
-        email: user.email,
-        role: user.role,
-      })
-      .from(user)
-      .where(eq(user.id, session.user.id))
-      .limit(1);
-    if (!currentUser) throw new ActionError("NOT_FOUND", "User not found.");
-    return currentUser;
-  },
-});
 
 export const updateMyAccount = defineAction({
   name: "updateMyAccount",
