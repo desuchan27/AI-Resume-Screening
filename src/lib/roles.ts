@@ -9,7 +9,7 @@ export const ROLE_LABELS: Record<Role, string> = {
   OWNER: "Owner",
 };
 
-export function isRole(value: unknown): value is Role {
+function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
 }
 

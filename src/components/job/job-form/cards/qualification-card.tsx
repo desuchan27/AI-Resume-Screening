@@ -12,7 +12,7 @@ GripVertical,
 Trash2
 } from "lucide-react";
 
-export function QualificationCard({
+function QualificationCard({
   index,
   qualification,
   maxWeight,
