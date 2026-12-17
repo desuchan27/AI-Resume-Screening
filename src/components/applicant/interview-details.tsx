@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Calendar, Edit2 } from "lucide-react";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
 import { Button } from "@/components/ui/button";
-import { ApplicationStatus } from "@/lib/application-status-config";
+import { type ApplicationStatus } from "@/lib/application-status-config";
 import { useRouter } from "next/navigation";
 
 type InterviewDetailsProps = {

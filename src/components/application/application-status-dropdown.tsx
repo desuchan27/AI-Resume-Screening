@@ -5,7 +5,7 @@ import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import {
   APPLICATION_STATUS_CONFIG,
-  ApplicationStatus,
+  type ApplicationStatus,
 } from "@/lib/application-status-config";
 
 type StatusOption = {
