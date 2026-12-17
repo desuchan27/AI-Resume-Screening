@@ -1,164 +1,20 @@
 "use client";
 
-import { closestCenter, DndContext, type DragEndEvent } from "@dnd-kit/core";
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/buttons/button";
 import { Switch } from "@/components/buttons/switch";
 import { Input } from "@/components/forms/input";
 import type {
-  ApplicationFormFieldType,
-  ApplicationFormGroup,
-  ApplicationFormItem,
+ApplicationFormFieldType,
+ApplicationFormGroup,
+ApplicationFormItem,
 } from "@/types/application-form";
-import { ChevronDown, ChevronRight, Copy, GripVertical, Plus, Trash2 } from "lucide-react";
+import { closestCenter,DndContext,type DragEndEvent } from "@dnd-kit/core";
+import { arrayMove,SortableContext,verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { ChevronDown,ChevronRight,Copy,GripVertical,Plus,Trash2 } from "lucide-react";
 import { useState } from "react";
 
-type ApplicationFormBuilderProps = {
-  groups: ApplicationFormGroup[];
-  onChange: (groups: ApplicationFormGroup[]) => void;
-  requirementOptions?: string[];
-};
-
-const LOCKED_NAME_FIELD_KEYS = new Set(["first_name", "middle_initial", "last_name"]);
-const PRIMARY_CONTACT_FIELD_KEYS = new Set(["email", "phone"]);
-const PROTECTED_PRIMARY_FIELD_KEYS = new Set([
-  "first_name",
-  "middle_initial",
-  "last_name",
-  "email",
-  "phone",
-]);
-const FIRST_GROUP_FIXED_FIELD_ORDER = [
-  "first_name",
-  "middle_initial",
-  "last_name",
-  "email",
-  "phone",
-] as const;
-
-const PRIMARY_CONTACT_ALIAS_MAP: Record<string, "email" | "phone"> = {
-  email: "email",
-  email_address: "email",
-  e_mail: "email",
-  phone: "phone",
-  phone_number: "phone",
-  mobile: "phone",
-  mobile_number: "phone",
-  contact: "phone",
-  contact_number: "phone",
-};
-
-const FIELD_TYPE_OPTIONS: { value: ApplicationFormFieldType; label: string }[] = [
-  { value: "text", label: "Short Answer" },
-  { value: "textarea", label: "Long Answer" },
-  { value: "radio", label: "Single Choice" },
-  { value: "consent", label: "Consent Checkbox" },
-  { value: "multiCheckbox", label: "Multiple Choice" },
-];
-
-function createEmptyItem(): ApplicationFormItem {
-  return {
-    id: crypto.randomUUID(),
-    label: "",
-    fieldKey: "",
-    type: "text",
-    isEnabled: true,
-    isMandatory: true,
-    description: "",
-    placeholder: "",
-    aiIndicators: [],
-    options: [],
-    allowOther: false,
-    autoFillEnabled: false,
-    autoFillRequirementName: "",
-  };
-}
-
-function createEmptyGroup(order: number): ApplicationFormGroup {
-  return {
-    id: crypto.randomUUID(),
-    title: "",
-    description: "",
-    pageTitle: "",
-    order,
-    items: [createEmptyItem()],
-  };
-}
-
-function normalizeFieldKey(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_\s-]/g, "")
-    .replace(/[\s-]+/g, "_");
-}
-
-function canonicalizePrimaryContactFieldKey(value: string): string {
-  const normalized = normalizeFieldKey(value);
-  return PRIMARY_CONTACT_ALIAS_MAP[normalized] || normalized;
-}
-
-function getItemFieldKey(item: ApplicationFormItem): string {
-  return canonicalizePrimaryContactFieldKey(item.fieldKey || item.label || "");
-}
-
-function getVisibleOptions(item: ApplicationFormItem): string[] {
-  return item.options && item.options.length > 0 ? item.options : ["", ""];
-}
-
-function reorderFirstGroupPrimaryFields(items: ApplicationFormItem[]): ApplicationFormItem[] {
-  const fixedOrder: Map<string, number> = new Map(
-    FIRST_GROUP_FIXED_FIELD_ORDER.map((fieldKey, index) => [fieldKey, index]),
-  );
-
-  return [...items].sort((a, b) => {
-    const aKey = canonicalizePrimaryContactFieldKey(a.fieldKey || a.label || "");
-    const bKey = canonicalizePrimaryContactFieldKey(b.fieldKey || b.label || "");
-    const aOrder = fixedOrder.get(aKey);
-    const bOrder = fixedOrder.get(bKey);
-
-    if (aOrder === undefined && bOrder === undefined) return 0;
-    if (aOrder === undefined) return 1;
-    if (bOrder === undefined) return -1;
-    return aOrder - bOrder;
-  });
-}
-
-function parseOptionIndex(optionId: string | number): number {
-  const marker = "-option-";
-  const value = String(optionId);
-  const markerIndex = value.lastIndexOf(marker);
-  if (markerIndex < 0) return -1;
-
-  const parsed = Number(value.slice(markerIndex + marker.length));
-  return Number.isFinite(parsed) ? parsed : -1;
-}
-
-function SortableContainer({
-  id,
-  children,
-}: {
-  id: string;
-  children: (dragHandleProps: React.ButtonHTMLAttributes<HTMLButtonElement>) => React.ReactNode;
-}) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
-  const style = {
-    transform: CSS.Transform.toString(transform),
-    transition,
-    opacity: isDragging ? 0.7 : 1,
-  };
-
-  return (
-    <div ref={setNodeRef} style={style}>
-      {children({
-        ...attributes,
-        ...listeners,
-      })}
-    </div>
-  );
-}
-
+import { ApplicationFormBuilderProps,createEmptyGroup,createEmptyItem,FIELD_TYPE_OPTIONS,getItemFieldKey,getVisibleOptions,LOCKED_NAME_FIELD_KEYS,parseOptionIndex,PRIMARY_CONTACT_FIELD_KEYS,PROTECTED_PRIMARY_FIELD_KEYS,reorderFirstGroupPrimaryFields } from "@/components/application-form-builder/builder-helpers";
+import { SortableContainer } from "@/components/application-form-builder/sortable-container";
 export function ApplicationFormBuilder({ groups, onChange, requirementOptions = [] }: ApplicationFormBuilderProps) {
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<string[]>([]);
   const [indicatorDraftByItemId, setIndicatorDraftByItemId] = useState<Record<string, string>>({});
