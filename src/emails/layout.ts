@@ -5,6 +5,12 @@ export type Email = { subject: string; html: string };
 export const PARAGRAPH_STYLE = "margin: 0 0 16px; font-size: 16px; line-height: 24px; color: #3f3f46;";
 export const NOTE_STYLE = "margin: 16px 0 0; font-size: 14px; line-height: 20px; color: #71717a;";
 const BRAND_GRADIENT = "linear-gradient(135deg, #8fa31e 0%, #6d7d17 100%)";
+export const APPLICANT_FOOTNOTE = "You received this email because you applied for a position through our recruitment system.";
+
+export function linkFallback(url: string): SafeHtml {
+  const href = safeUrl(url);
+  return html`<p style="${NOTE_STYLE}">If the button doesn't work, copy and paste this link into your browser:<br><a href="${href}" style="color: #8fa31e; word-break: break-all;">${href}</a></p>`;
+}
 
 export function button(url: string, label: string): SafeHtml {
   const href = safeUrl(url);
@@ -58,4 +64,3 @@ export function emailLayout(input: { heading: string; body: SafeHtml; footnote: 
 </html>`);
 }
 
-export const APPLICANT_FOOTNOTE = "You received this email because you applied for a position through our recruitment system.";

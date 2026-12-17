@@ -35,7 +35,7 @@ export async function sendPasswordReset(email: string, resetLink: string): Promi
   if (!account) {
     return;
   }
-  const message = buildPasswordResetEmail({
+  const resetEmail = buildPasswordResetEmail({
     firstName: account.firstName,
     lastName: account.lastName,
     resetLink,
@@ -43,8 +43,8 @@ export async function sendPasswordReset(email: string, resetLink: string): Promi
   });
   await sendEmail({
     to: email,
-    subject: message.subject,
-    html: message.html,
+    subject: resetEmail.subject,
+    html: resetEmail.html,
     logMessage: `Password reset link sent to ${account.firstName} ${account.lastName}`,
   });
 }

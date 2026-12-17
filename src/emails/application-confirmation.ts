@@ -7,8 +7,8 @@ const MANILA_DATE_TIME = new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila",
 });
 
-// Deliberately short: answers and file links aren't echoed back, so applicant input can't shape an
-// email sent from the organisation's domain, and personal data isn't repeated in inboxes.
+// Answers and file links aren't echoed back, so applicant input can't shape an email from our domain
+// and personal data stays out of inboxes.
 export function buildApplicationConfirmationEmail(input: {
   firstName: string;
   jobTitle: string;

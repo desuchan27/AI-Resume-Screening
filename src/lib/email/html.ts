@@ -27,8 +27,7 @@ function render(value: unknown): string {
   return escapeHtml(String(value));
 }
 
-// Every interpolated value is escaped unless it is itself the result of html`` or raw(), so nesting
-// templates works and nothing reaches the markup unescaped by accident.
+// Values are escaped unless they come from html`` or raw(), so templates nest without double escaping.
 export function html(strings: TemplateStringsArray, ...values: unknown[]): SafeHtml {
   let out = strings[0];
   values.forEach((value, index) => {
@@ -39,8 +38,7 @@ export function html(strings: TemplateStringsArray, ...values: unknown[]): SafeH
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
 
-// Links in emails must be https (or mailto). Plain http is allowed only for localhost, where
-// development setup and reset links point.
+// https and mailto only; http is allowed for localhost, where development links point.
 export function safeUrl(value: string): string {
   const url = new URL(value);
   const allowed =
