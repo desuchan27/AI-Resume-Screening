@@ -1,7 +1,7 @@
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 
 export const VERIFICATION_CODE_MINUTES = 10;
-export const VERIFICATION_TOKEN_MINUTES = 30;
+export const VERIFICATION_TOKEN_MINUTES = 15;
 export const MAX_CODE_ATTEMPTS = 5;
 
 export type VerifiedEmail = { email: string; jobId: string };

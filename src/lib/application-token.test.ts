@@ -5,6 +5,7 @@ import {
   generateVerificationCode,
   hashVerificationCode,
   signApplicationToken,
+  VERIFICATION_TOKEN_MINUTES,
   verifyApplicationToken,
 } from "./application-token";
 
@@ -26,8 +27,8 @@ test("a code matches only its own hash and secret", () => {
 
 test("a token round-trips until it expires", () => {
   const token = signApplicationToken(VERIFIED, SECRET, NOW);
-  assert.deepEqual(verifyApplicationToken(token, SECRET, NOW + 29 * 60_000), VERIFIED);
-  assert.equal(verifyApplicationToken(token, SECRET, NOW + 31 * 60_000), null);
+  assert.deepEqual(verifyApplicationToken(token, SECRET, NOW + (VERIFICATION_TOKEN_MINUTES * 60_000 - 1)), VERIFIED);
+  assert.equal(verifyApplicationToken(token, SECRET, NOW + VERIFICATION_TOKEN_MINUTES * 60_000 + 1), null);
 });
 
 test("a tampered, foreign or malformed token is refused", () => {
