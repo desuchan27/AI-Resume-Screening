@@ -1,6 +1,6 @@
 "use client";
 
-import { createFirstOwnerAction, signIn } from "@/server/admin";
+import { createFirstOwnerAction, signIn } from "@/server/actions/admins";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";

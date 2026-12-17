@@ -3,16 +3,15 @@
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { adminProfileSchema, firstOwnerSchema } from "@/schemas/account";
-import { id, noInput } from "@/schemas/common";
+import { id } from "@/schemas/common";
 import { ActionError, defineAction } from "@/server/actions/define-action";
 import { enforceLimit } from "@/server/services/rate-limit";
-import { countJobsCreatedBy, listAdminAccounts } from "@/server/data/admin-accounts";
+import { countJobsCreatedBy } from "@/server/data/admin-accounts";
 import {
   completeAccountSetup,
   createAdminAccount,
   createFirstOwner,
   deleteAdminAccount,
-  getSetupLinkProfile,
   resendSetupLink,
   sendPasswordResetLink,
   updateAdminAccount,
@@ -26,13 +25,6 @@ export const createFirstOwnerAction = defineAction({
   access: "public",
   input: firstOwnerSchema,
   handler: (input) => createFirstOwner(input),
-});
-
-export const getSetupLink = defineAction({
-  name: "getSetupLink",
-  access: "public",
-  input: z.object({ token }),
-  handler: ({ token }) => getSetupLinkProfile(token),
 });
 
 export const completeSetup = defineAction({
@@ -56,16 +48,6 @@ export const signIn = defineAction({
       throw new ActionError("INVALID_CREDENTIALS", "Invalid email or password.");
     }
   },
-});
-
-export const getAllAdmins = defineAction({
-  name: "getAllAdmins",
-  access: "SUPERADMIN",
-  input: noInput,
-  handler: async (_, { session }) => ({
-    admins: await listAdminAccounts(),
-    me: { id: session.user.id, role: session.user.role as string },
-  }),
 });
 
 export const createAdmin = defineAction({

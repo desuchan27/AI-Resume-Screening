@@ -1,4 +1,4 @@
-import { getSetupLink } from "@/server/admin";
+import { readSetupLink } from "@/server/data/admin-accounts";
 import { ROLE_LABELS } from "@/lib/roles";
 import { PasswordSetupForm } from "./password-setup-form";
 import { LinkButton } from "@/components/buttons/link-button";
@@ -6,10 +6,10 @@ import { LinkButton } from "@/components/buttons/link-button";
 export default async function SetupPasswordPage({
   params,
 }: {
-  params: { token: string };
+  params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const result = await getSetupLink({ token });
+  const result = await readSetupLink(token);
 
   if (!result.ok) {
     return (
@@ -29,7 +29,7 @@ export default async function SetupPasswordPage({
     );
   }
 
-  const account = result.data;
+  const account = result.account;
 
   return (
     <div className="min-h-screen flex items-center justify-center">
