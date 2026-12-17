@@ -1,5 +1,6 @@
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTypeScript from "eslint-config-next/typescript";
+import prettier from "eslint-config-prettier";
 
 const eslintConfig = [
   ...nextVitals,
@@ -28,6 +29,8 @@ const eslintConfig = [
     files: ["src/**/*.{ts,tsx}"],
     rules: { "max-lines": ["warn", { max: 300, skipBlankLines: true, skipComments: true }] },
   },
+  // Last, so formatting rules that would fight Prettier are switched off.
+  prettier,
 ];
 
 export default eslintConfig;
