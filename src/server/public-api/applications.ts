@@ -128,23 +128,16 @@ async function saveApplication(submission: Submission, storedResponses: Record<s
 }
 
 async function sendConfirmation(submission: Submission, requirementNames: Map<string, string>): Promise<void> {
-  const formItems = await db
-    .select({ fieldKey: applicationFormItem.fieldKey, label: applicationFormItem.label })
-    .from(applicationFormItem)
-    .innerJoin(applicationFormGroup, eq(applicationFormItem.groupId, applicationFormGroup.id))
-    .where(eq(applicationFormGroup.jobPostingId, submission.job.id));
-  const fieldLabels = Object.fromEntries(formItems.map((item) => [normalizeFieldKey(item.fieldKey), item.label]));
-
-  const documents = submission.attachments.flatMap(({ requirementId, urls }) => {
+  const documentNames = submission.attachments.flatMap(({ requirementId, urls }) => {
     const name = requirementNames.get(requirementId) || "Document";
-    return urls.map((url, index) => ({ name: urls.length > 1 ? `${name} ${index + 1}` : name, url }));
+    return urls.map((_, index) => (urls.length > 1 ? `${name} ${index + 1}` : name));
   });
 
-  await sendApplicationConfirmation(submission.personal.email, submission.job.title, {
-    documents,
-    step2: submission.personal,
-    step3: submission.screeningAnswers,
-    fieldLabels,
+  await sendApplicationConfirmation(submission.personal.email, {
+    firstName: submission.personal.firstName,
+    jobTitle: submission.job.title,
+    submittedAt: new Date(),
+    documentNames,
   });
 }
 

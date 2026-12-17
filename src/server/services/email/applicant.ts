@@ -1,25 +1,17 @@
 import "server-only";
-import { renderApplicantEmail } from "@/lib/email/render-message";
-import {
-  getApplicationConfirmationEmailHTML,
-  type ApplicantData,
-} from "@/lib/email-templates/application-confirmation";
+import { buildApplicantMessageEmail } from "@/emails/applicant-message";
+import { buildApplicationConfirmationEmail } from "@/emails/application-confirmation";
 import { sendEmail, type SendResult } from "@/server/services/email/client";
 
 export function sendApplicantMessage(input: { to: string; subject: string; message: string }): Promise<SendResult> {
-  return sendEmail({
-    to: input.to,
-    subject: input.subject,
-    html: renderApplicantEmail({ subject: input.subject, message: input.message }),
-    logMessage: input.message,
-  });
+  const email = buildApplicantMessageEmail(input);
+  return sendEmail({ to: input.to, subject: email.subject, html: email.html, logMessage: input.message });
 }
 
-export function sendApplicationConfirmation(to: string, jobTitle: string, data: ApplicantData): Promise<SendResult> {
-  return sendEmail({
-    to,
-    subject: `Application Received - ${jobTitle}`,
-    html: getApplicationConfirmationEmailHTML(jobTitle, data),
-    logMessage: "Application Confirmation Email",
-  });
+export function sendApplicationConfirmation(
+  to: string,
+  input: Parameters<typeof buildApplicationConfirmationEmail>[0],
+): Promise<SendResult> {
+  const email = buildApplicationConfirmationEmail(input);
+  return sendEmail({ to, subject: email.subject, html: email.html, logMessage: "Application Confirmation Email" });
 }
