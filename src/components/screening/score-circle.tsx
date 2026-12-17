@@ -13,7 +13,6 @@ export function ScoreCircle({
   size = "large",
   showLabel = true,
 }: ScoreCircleProps) {
-  // Determine color based on score
   const getScoreColor = (score: number) => {
     if (score <= 35) return { stroke: "#EF4444", text: "text-red-600" }; // Red
     if (score <= 60) return { stroke: "#F97316", text: "text-orange-600" }; // Orange
@@ -23,7 +22,6 @@ export function ScoreCircle({
   const { stroke, text } = getScoreColor(score);
   const percentage = Math.min(Math.max(score, 0), 100); // Clamp between 0-100
 
-  // Size configurations
   const sizeConfig =
     size === "small"
       ? {
@@ -51,7 +49,6 @@ export function ScoreCircle({
   return (
     <div className="flex flex-col items-center">
       <div className={`relative ${sizeConfig.container}`}>
-        {/* Background circle */}
         <svg className={`${sizeConfig.svg} transform -rotate-90`}>
           <circle
             cx={sizeConfig.cx}
@@ -61,7 +58,6 @@ export function ScoreCircle({
             strokeWidth={sizeConfig.strokeWidth}
             fill="none"
           />
-          {/* Progress circle */}
           <circle
             cx={sizeConfig.cx}
             cy={sizeConfig.cy}
@@ -75,14 +71,12 @@ export function ScoreCircle({
             className="transition-all duration-500 ease-out"
           />
         </svg>
-        {/* Score text */}
         <div className="absolute inset-0 flex items-center justify-center">
           <span className={`${sizeConfig.fontSize} font-bold ${text}`}>
             {score}
           </span>
         </div>
       </div>
-      {/* Label */}
       {showLabel && label && (
         <p className="mt-2 text-center text-sm font-medium text-slate-700">
           {label}

@@ -14,11 +14,9 @@ interface DocumentAuthenticityBadgeProps {
 export function DocumentAuthenticityBadge({
   score,
   issues = [],
-  fileName,
 }: DocumentAuthenticityBadgeProps) {
   const [showIssues, setShowIssues] = useState(false);
 
-  // Determine color and label based on score - using unified AnalysisBadge
   const getScoreConfig = (score: number) => {
     if (score >= 90) {
       return {
@@ -51,7 +49,6 @@ export function DocumentAuthenticityBadge({
 
   return (
     <div className="space-y-2">
-      {/* Score Badge and Progress Bar */}
       <ScoreBar
         label="Authenticity Score"
         percent={score}
@@ -64,7 +61,6 @@ export function DocumentAuthenticityBadge({
         }
       />
 
-      {/* Authenticity Issues */}
       {issues && issues.length > 0 && (
         <div className="mt-3">
           <button

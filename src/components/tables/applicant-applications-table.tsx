@@ -36,17 +36,14 @@ export function ApplicantApplicationsTable({
 }: ApplicantApplicationsTableProps) {
   const router = useRouter();
 
-  // Track status changes locally
   const [statusChanges, setStatusChanges] = useState<
     Record<string, ApplicationStatus>
   >({});
   const [isSaving, setIsSaving] = useState(false);
 
-  // Sorting state
   const [sortBy, setSortBy] = useState<SortOption>("date");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
 
-  // Format date
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -57,7 +54,6 @@ export function ApplicantApplicationsTable({
 
   const hasChanges = Object.keys(statusChanges).length > 0;
 
-  // Handle status change for a specific application
   const handleStatusChange = (
     applicationId: string,
     newStatus: ApplicationStatus
@@ -67,12 +63,10 @@ export function ApplicantApplicationsTable({
     )?.status;
 
     if (originalStatus === newStatus) {
-      // Remove from changes if reverting to original
       const newChanges = { ...statusChanges };
       delete newChanges[applicationId];
       setStatusChanges(newChanges);
     } else {
-      // Add/update change
       setStatusChanges({
         ...statusChanges,
         [applicationId]: newStatus,
@@ -80,7 +74,6 @@ export function ApplicantApplicationsTable({
     }
   };
 
-  // Get current status for an application (changed or original)
   const getCurrentStatus = (applicationId: string): ApplicationStatus => {
     return (
       statusChanges[applicationId] ||
@@ -88,11 +81,9 @@ export function ApplicantApplicationsTable({
     );
   };
 
-  // Save all status changes
   const handleSaveAll = async () => {
     setIsSaving(true);
     try {
-      // Update all changed statuses
       const results = await Promise.all(
         Object.entries(statusChanges).map(([applicationId, status]) =>
           updateApplicationStatus({ applicationId, status })
@@ -101,7 +92,6 @@ export function ApplicantApplicationsTable({
       const failed = results.find((result) => !result.ok);
       if (failed && !failed.ok) throw new Error(failed.message);
 
-      // Clear changes and refresh
       setStatusChanges({});
       router.refresh();
     } catch (error) {
@@ -112,12 +102,10 @@ export function ApplicantApplicationsTable({
     }
   };
 
-  // Cancel all changes
   const handleCancelAll = () => {
     setStatusChanges({});
   };
 
-  // Handle column sort
   const handleColumnSort = (column: SortOption) => {
     if (sortBy === column) {
       setSortDirection(sortDirection === "asc" ? "desc" : "asc");
@@ -132,7 +120,6 @@ export function ApplicantApplicationsTable({
     }
   };
 
-  // Render sort icon
   const renderSortIcon = (column: SortOption) => {
     if (sortBy !== column) {
       return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
@@ -144,7 +131,6 @@ export function ApplicantApplicationsTable({
     );
   };
 
-  // Sort applications
   const sortedApplications = [...applications].sort((a, b) => {
     let comparison = 0;
 
@@ -274,7 +260,6 @@ export function ApplicantApplicationsTable({
 
         <Separator />
 
-        {/* Global Save/Cancel Buttons */}
         <div className="flex justify-end items-center gap-4">
             {hasChanges && (
                 <span className="text-sm text-slate-600">
