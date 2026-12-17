@@ -10,7 +10,7 @@ Needs Node.js 20.9+ and Docker Desktop.
 
 ```bash
 npm ci
-cp .env.example .env.local     # then set BETTER_AUTH_SECRET to a random string
+cp .env.example .env.local     # then set BETTER_AUTH_SECRET and PORTAL_API_SECRET
 npm run db:up                  # Postgres 17 in Docker on localhost:5433
 npm run db:migrate             # builds the schema from drizzle/
 npm run db:seed                # sample admins, jobs and applicants
@@ -32,6 +32,13 @@ The app runs without any third-party key. Leave a key empty in `.env.local` to t
 ### Running the portal against this app
 
 The portal reads the same local database (`DATABASE_URL` from `.env.example` here) and calls this app's API. Start this app on port 3000, then the portal on 3001; its README has the steps.
+
+The portal's server calls `/api/public/v1/*` with requests signed by `PORTAL_API_SECRET` (HMAC-SHA256 over the timestamp, method, path, body hash and applicant headers; five-minute window). Set the same value in both apps. The request and response shapes are in `src/server/public-api/contract.ts`. To call the API by hand:
+
+```bash
+npm run api:request -- GET jobs
+npm run api:request -- GET jobs/frontend-developer
+```
 
 ## Database
 
