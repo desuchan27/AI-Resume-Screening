@@ -32,19 +32,16 @@ export const LinkButton = forwardRef<HTMLAnchorElement, LinkButtonProps>(
     },
     ref
   ) => {
-    // Base styles
     const baseStyles = `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 ${
       disabled ? "cursor-not-allowed pointer-events-none" : "cursor-pointer"
     }`;
 
-    // Size variants
     const sizeStyles = {
       sm: iconOnly ? "p-2" : "px-3 py-1.5 text-sm",
       md: iconOnly ? "p-2.5" : "px-4 py-2 text-base",
       lg: iconOnly ? "p-3" : "px-6 py-3 text-lg",
     };
 
-    // Variant styles
     const variantStyles = {
       primary: `bg-black text-white hover:bg-gray-800 focus:ring-black ${
         disabled ? "bg-gray-400 hover:bg-gray-400" : ""

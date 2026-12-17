@@ -18,7 +18,6 @@ type StatusDropdownProps = {
   upward?: boolean;
 };
 
-// Map JOB_STATUS_OPTIONS to include icons and colors
 const statusOptions: StatusOption[] = JOB_STATUS_OPTIONS.filter(
   (opt) => opt.value !== "ARCHIVED" // Exclude ARCHIVED from dropdown
 ).map((opt) => {
@@ -50,7 +49,6 @@ export function StatusDropdown({
 
   const selectedOption = statusOptions.find((opt) => opt.value === value);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (

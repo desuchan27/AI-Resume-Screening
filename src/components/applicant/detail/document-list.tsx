@@ -7,7 +7,7 @@ FileText
 
 type ApplicationDetail = NonNullable<Awaited<ReturnType<typeof getApplicationDetail>>>;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- the stored AI result JSON is untyped until ARCH-06
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- stored AI results have had several shapes; typing them is follow-up work
 export function DocumentList({ app, analysisData }: { app: ApplicationDetail; analysisData: any }) {
   return (
     <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
@@ -15,12 +15,11 @@ export function DocumentList({ app, analysisData }: { app: ApplicationDetail; an
       {app.attachments && app.attachments.length > 0 ? (
         <div className="space-y-3">
           {app.attachments.map((attachment) => {
-            // Find AI analysis for this document if it exists
             // The AI analysis fileName format: "RequirementName - OriginalFileName" for multiple files
             // or just "RequirementName" for single files
             const documentAnalysis = analysisData
               ? analysisData.documentAnalysis?.find(
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- items of the untyped stored AI result
                   (doc: any) => {
                     // For multiple files: AI analysis uses format "Requirement - FileName"
                     if (
@@ -63,7 +62,6 @@ export function DocumentList({ app, analysisData }: { app: ApplicationDetail; an
                 className={`rounded-lg overflow-hidden ${cardStyles.container}`}
               >
                 <div className="p-4 space-y-3">
-                  {/* Document Header */}
                   <div className="flex items-start justify-between">
                     <div className="flex items-center gap-3 flex-1">
                       <FileText className="w-5 h-5 text-gray-600 flex-shrink-0" />
@@ -118,10 +116,8 @@ export function DocumentList({ app, analysisData }: { app: ApplicationDetail; an
                     </a>
                   </div>
 
-                  {/* Document Analysis */}
                   {documentAnalysis && (
                     <div className="space-y-3 pt-3 border-t border-slate-200">
-                      {/* Authenticity Badge */}
                       {documentAnalysis.authenticityScore !==
                         undefined && (
                         <DocumentAuthenticityBadge
@@ -133,7 +129,6 @@ export function DocumentList({ app, analysisData }: { app: ApplicationDetail; an
                         />
                       )}
 
-                      {/* AI Analysis Text */}
                       {(documentAnalysis.analysis ||
                         documentAnalysis.summary ||
                         documentAnalysis.findings) && (

@@ -43,14 +43,12 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccess, setPasswordSuccess] = useState("");
 
-  // Check if account info has changes
   const hasAccountChanges =
     formData.firstName !== initialData.firstName ||
     formData.middleInitial !== initialData.middleInitial ||
     formData.lastName !== initialData.lastName ||
     formData.email !== initialData.email;
 
-  // Check if password fields are filled
   const hasPasswordData =
     passwordData.currentPassword !== "" &&
     passwordData.newPassword !== "" &&
@@ -127,7 +125,6 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
 
   return (
     <div className="space-y-8">
-      {/* Account Information */}
       <div className="bg-white rounded-lg border border-slate-200 p-6">
         <h2 className="text-xl font-semibold mb-4">Account Information</h2>
         <form onSubmit={handleUpdateInfo} className="space-y-4">
@@ -196,7 +193,6 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
         </form>
       </div>
 
-      {/* Change Password */}
       <div className="bg-white rounded-lg border border-slate-200 p-6">
         <h2 className="text-xl font-semibold mb-4">Change Password</h2>
         <form onSubmit={handleChangePassword} className="space-y-4">

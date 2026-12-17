@@ -5,13 +5,22 @@ const eslintConfig = [
   ...nextVitals,
   ...nextTypeScript,
   {
-    ignores: [
-      "node_modules/**",
-      ".next/**",
-      "out/**",
-      "build/**",
-      "next-env.d.ts",
-    ],
+    ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts"],
+  },
+  {
+    linterOptions: { reportUnusedDisableDirectives: "error" },
+    rules: {
+      // warn and info stay allowed until HARD-03 adds src/lib/logger.ts; the server logs use them on purpose.
+      "no-console": ["error", { allow: ["error", "warn", "info"] }],
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+      "no-warning-comments": ["warn", { terms: ["todo", "fixme", "hack"], location: "start" }],
+    },
+  },
+  {
+    // Command-line scripts print their results.
+    files: ["scripts/**"],
+    rules: { "no-console": "off" },
   },
   {
     // A warning, not an error: files over the limit need a reason in the PR until they are split.

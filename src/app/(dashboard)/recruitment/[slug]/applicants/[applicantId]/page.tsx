@@ -77,7 +77,6 @@ export default async function ApplicantDetailPage({
   // Messages go to the address on the application, which is the one the server sends to.
   const messagingEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(app.email ?? "") ? app.email : null;
 
-  // Format date
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "long",
@@ -93,11 +92,9 @@ export default async function ApplicantDetailPage({
     { label: app.name },
   ];
 
-  // Process AI Analysis data (cast from unknown jsonb type)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stored AI results have had several shapes; typing them is follow-up work
   const analysisData = app.analysisResultJson as any;
 
-  // Compute AI summary stats
   let aiSummaryStats = null;
   if (analysisData) {
     const documentAnalysis: Array<{ authenticityScore?: number }> = Array.isArray(
@@ -136,22 +133,12 @@ export default async function ApplicantDetailPage({
     };
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const jobAny = job as any;
-  const jobPassingScore: number =
-    typeof jobAny.passingScore === "number" && Number.isFinite(jobAny.passingScore)
-      ? jobAny.passingScore
-      : 75;
+  const jobPassingScore = Number.isFinite(job.passingScore) ? job.passingScore : 75;
 
   const jobScoringBands: { minScore: number; maxScore: number; label: string; description: string }[] =
-    Array.isArray(jobAny.scoringBands) ? jobAny.scoringBands : [];
+    job.scoringBands;
 
-  const jobQualifications: { name: string; weight: number }[] = Array.isArray(jobAny.qualifications)
-    ? jobAny.qualifications.map((q: { name?: string; weight?: number }) => ({
-        name: String(q.name || "").trim(),
-        weight: Number(q.weight || 0),
-      }))
-    : [];
+  const jobQualifications = job.qualifications.map((q) => ({ name: q.name.trim(), weight: Number(q.weight || 0) }));
 
   const overallScore =
     typeof app.grade === "number" && Number.isFinite(app.grade)
@@ -221,14 +208,10 @@ export default async function ApplicantDetailPage({
   return (
     <>
       <SetBreadcrumb items={breadcrumbItems} />
-      {/* Main Content */}
       <div className="min-h-screen">
-        {/* Back Button */}
 
-        {/* Main Content */}
         <div className="max-w-7xl mx-auto px-8 py-8">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-[2rem]">
-            {/* Left Column - Applicant Info */}
             <div className="lg:col-span-1">
               <div className="sticky top-8 flex flex-col gap-[2rem] max-h-[calc(100vh-4rem)] overflow-y-auto bg-white rounded-lg border border-slate-200 p-[2rem]">
                 <Link
@@ -243,7 +226,6 @@ export default async function ApplicantDetailPage({
                   {app.batchId ? "Back to History" : "Back to Applicants"}
                 </Link>
                 <div className="flex flex-col gap-[0.5rem]">
-                  {/* Avatar */}
                   <div className="flex justify-center">
                     {app.image ? (
                       <img
@@ -257,11 +239,9 @@ export default async function ApplicantDetailPage({
                       </div>
                     )}
                   </div>
-                  {/* Name */}
                   <h1 className="text-2xl font-bold text-center text-slate-900">
                     {app.name}
                   </h1>
-                  {/* Status Badge */}
                   <div className="flex justify-center">
                     <ApplicationStatusBadge
                       status={app.status}
@@ -270,7 +250,6 @@ export default async function ApplicantDetailPage({
                   </div>
                 </div>
 
-                {/* Contact Info */}
                 <div className="flex flex-col gap-[1rem]">
                   <div className="flex items-center gap-3 text-slate-600">
                     <Mail className="w-5 h-5 flex-shrink-0" />
@@ -314,7 +293,6 @@ export default async function ApplicantDetailPage({
 
                 <Separator />
 
-                {/* AI Score */}
                 {hasAIAssessmentBars && (
                   <div className="flex flex-col gap-[1rem]">
                     <h3 className="text-sm font-medium text-slate-600 text-center">
@@ -386,7 +364,6 @@ export default async function ApplicantDetailPage({
               </div>
             </div>
 
-            {/* Right Column - Details */}
             <div className="lg:col-span-2 space-y-6">
               <InterviewDetails
                 applicationId={app.id}
@@ -443,13 +420,10 @@ export default async function ApplicantDetailPage({
                     </p>
                   </div>
                 )}
-              {/* AI Analysis */}
               <AnalysisSection app={app} analysisData={analysisData} aiSummaryStats={aiSummaryStats} />
 
-              {/* Documents */}
               <DocumentList app={app} analysisData={analysisData} />
 
-              {/* Conclusion - Rendered last after Documents */}
               {analysisData && analysisData.conclusion && (
                 <div className="bg-white rounded-lg border border-slate-200 p-[2rem]">
                   <h4 className="text-lg font-bold text-slate-900 mb-4">
@@ -464,7 +438,6 @@ export default async function ApplicantDetailPage({
           </div>
         </div>
 
-        {/* Status Controls - Fixed at bottom */}
         <div className="mt-8">
           <ApplicantStatusControls
             applicationId={applicantId}
