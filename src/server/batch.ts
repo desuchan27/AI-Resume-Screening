@@ -28,7 +28,7 @@ export type BatchWithCount = {
 const slug = z.string().trim().min(1).max(200);
 
 // YYYY-MM-DD-<id suffix>; the suffix goes into a LIKE pattern, so only letters, digits and hyphens.
-const batchKey = z.string().regex(/^d{4}-d{2}-d{2}-[A-Za-z0-9-]{1,40}$/, "Not a batch link.");
+const batchKey = z.string().regex(/^\d{4}-\d{2}-\d{2}-[A-Za-z0-9-]{1,40}$/, "Not a batch link.");
 
 function batchesWithCounts() {
   return db
