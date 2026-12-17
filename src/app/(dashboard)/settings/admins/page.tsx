@@ -1,4 +1,4 @@
-import { AdminManagementClient } from "./admin-management-client";
+import { AdminManagementClient } from "@/components/admin/admin-management";
 import { getAdminManagement } from "@/server/data/admin-accounts";
 
 export const dynamic = "force-dynamic";

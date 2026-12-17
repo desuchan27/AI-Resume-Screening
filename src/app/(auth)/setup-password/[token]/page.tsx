@@ -1,6 +1,6 @@
 import { readSetupLink } from "@/server/data/admin-accounts";
 import { ROLE_LABELS } from "@/lib/roles";
-import { PasswordSetupForm } from "./password-setup-form";
+import { PasswordSetupForm } from "@/components/auth/password-setup-form";
 import { LinkButton } from "@/components/buttons/link-button";
 
 export default async function SetupPasswordPage({

@@ -17,7 +17,7 @@ import { StorageError } from "@/lib/uploaded-files";
 import { extractTextFromKey } from "@/server/services/document-extraction";
 import { sendApplicationConfirmation } from "@/server/services/email/applicant";
 import { keyFromFileUrl } from "@/server/services/storage";
-import { recomputeAndPersistSawScoresForJob } from "@/server/saw";
+import { recomputeAndPersistSawScoresForJob } from "@/server/services/saw";
 
 export class ScreeningError extends Error {
   constructor(message: string) {
