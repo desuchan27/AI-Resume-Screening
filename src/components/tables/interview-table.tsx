@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { InterviewApplicant } from "@/server/dashboard";
+import type { InterviewApplicant } from "@/server/data/dashboard";
 import { UserCircleIcon, CalendarIcon } from "lucide-react";
 import Image from "next/image";
 

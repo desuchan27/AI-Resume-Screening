@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Job } from "@/types/job";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/buttons/button";
@@ -25,7 +25,6 @@ import { getHistoryLink } from "@/lib/batch-utils";
 import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
-import { getPinnedJobs } from "@/server/dashboard";
 import { pinJob, unpinJob } from "@/server/actions/jobs";
 
 type JobListTableProps = {
@@ -38,26 +37,17 @@ type JobListTableProps = {
       latestBatchId?: string | null;
     }
   >;
+  pinnedJobIds: string[];
 };
 
-export function JobListTable({ jobs }: JobListTableProps) {
+export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobListTableProps) {
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [sortBy, setSortBy] = useState<JobSortOption | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
-  const [pinnedJobIds, setPinnedJobIds] = useState<Set<string>>(new Set());
+  const [pinnedJobIds, setPinnedJobIds] = useState(() => new Set(initialPinnedJobIds));
 
-  // Fetch pinned jobs on mount
-  useEffect(() => {
-    async function fetchPinned() {
-      const result = await getPinnedJobs();
-      if (result.ok) {
-        setPinnedJobIds(new Set(result.data.map((p) => p.jobId)));
-      }
-    }
-    fetchPinned();
-  }, []);
 
   const handleTogglePin = async (jobId: string) => {
     const isPinned = pinnedJobIds.has(jobId);
