@@ -1,3 +1,4 @@
+import { toCanonicalFieldKey } from "@/lib/form-fields";
 import "server-only";
 import { cache } from "react";
 import { eq, inArray } from "drizzle-orm";
@@ -11,7 +12,7 @@ import {
   jobScoringBand,
 } from "@/db/schema";
 import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/scoring-bands";
-import { clampPassingScore, normalizeAndDedupeFirstGroupSystemFields, toCanonicalFieldKey } from "@/lib/job-form-schema";
+import { clampPassingScore, normalizeAndDedupeFirstGroupSystemFields } from "@/lib/job-form-schema";
 import { requireRole } from "@/server/auth/guards";
 import type { ApplicationFormGroup } from "@/types/application-form";
 

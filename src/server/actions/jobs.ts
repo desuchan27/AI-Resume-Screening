@@ -16,7 +16,7 @@ import {
 import { createJobSchema, jobIdInput, updateJobSchema } from "@/schemas/job";
 import { ActionError, defineAction } from "@/server/actions/define-action";
 import { eq, like, and, isNull, inArray } from "drizzle-orm";
-import { generateSlug, generateUniqueSlug } from "@/lib/utils";
+import { generateSlug, generateUniqueSlug } from "@/lib/slug";
 import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/scoring-bands";
 import { clampPassingScore, normalizeApplicationFormSchemaForStorage } from "@/lib/job-form-schema";
 

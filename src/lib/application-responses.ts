@@ -1,5 +1,4 @@
-import { normalizeFieldKey } from "@/lib/applicant-fields";
-
+import { normalizeFieldKey } from "@/lib/form-fields";
 export function formatResponseValue(value: unknown): string {
   if (value === null || value === undefined) return "N/A";
 

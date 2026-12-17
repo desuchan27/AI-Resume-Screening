@@ -1,26 +1,8 @@
+import { toCanonicalFieldKey } from "@/lib/form-fields";
 import type { ApplicationFormGroup } from "@/types/application-form";
 
 export const clampPassingScore = (value: number) =>
   Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 75;
-
-const normalizeFieldKey = (value: string) =>
-  value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_\s-]/g, "")
-    .replace(/[\s-]+/g, "_");
-
-const CONTACT_FIELD_CANONICAL_MAP: Record<string, "email" | "phone"> = {
-  email: "email",
-  email_address: "email",
-  e_mail: "email",
-  phone: "phone",
-  phone_number: "phone",
-  mobile: "phone",
-  mobile_number: "phone",
-  contact: "phone",
-  contact_number: "phone",
-};
 
 const SYSTEM_FIELD_LABELS: Record<string, string> = {
   first_name: "First Name",
@@ -39,11 +21,6 @@ const FIRST_GROUP_FIXED_FIELD_ORDER = [
   "email",
   "phone",
 ] as const;
-
-export const toCanonicalFieldKey = (value: string) => {
-  const normalized = normalizeFieldKey(value);
-  return CONTACT_FIELD_CANONICAL_MAP[normalized] || normalized;
-};
 
 export const normalizeAndDedupeFirstGroupSystemFields = (
   schema: ApplicationFormGroup[],
