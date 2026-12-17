@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 
 // Data functions throw when the session or role check fails or the database is unreachable; the details are
 // in the server log, so the page only offers a retry.

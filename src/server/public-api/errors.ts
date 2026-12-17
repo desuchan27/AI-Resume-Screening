@@ -1,6 +1,6 @@
 import { ZodError } from "zod";
 import { RateLimitError, retryMessage } from "@/lib/rate-limit-error";
-import type { PublicApiErrorCode } from "./contract";
+import type { PublicApiErrorCode } from "@/server/public-api/contract";
 
 export type { PublicApiErrorCode };
 

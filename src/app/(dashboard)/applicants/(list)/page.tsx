@@ -1,6 +1,6 @@
 import { ApplicantsHeader } from "@/components/applicant/applicants-header";
 import { ApplicantsTable } from "@/components/tables/applicants-table";
-import Separator from "@/components/layout/separator";
+import { Separator } from "@/components/ui/separator";
 import { listApplicants } from "@/server/data/applicants";
 
 export default async function ApplicantsPage() {

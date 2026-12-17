@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 import { MailIcon, X, Calendar, MapPin } from "lucide-react";
-import { Input } from "@/components/forms/input";
+import { Input } from "@/components/ui/input";
 import { sendApplicantMessage } from "@/server/actions/email";
 import { updateInterview, createInterview } from "@/server/actions/interviews";
 import type { ScheduledInterview } from "@/server/data/interviews";

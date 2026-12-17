@@ -1,5 +1,5 @@
 import { RecruitmentHeader } from "@/components/job/recruitment-header";
-import Separator from "@/components/layout/separator";
+import { Separator } from "@/components/ui/separator";
 import { JobListTableSkeleton } from "@/components/tables/table-skeleton";
 
 export default function RecruitmentLoading() {

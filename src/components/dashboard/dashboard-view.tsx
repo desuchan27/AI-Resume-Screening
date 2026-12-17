@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Title } from "@/components/typography/title";
+import { Title } from "@/components/ui/title";
 import type {
   DashboardJob,
   DraftJob,
@@ -12,7 +12,7 @@ import type {
 import { unpinJob } from "@/server/actions/jobs";
 import { JobCard } from "@/components/cards/job-card";
 import { ApplicationTimeline as ApplicationTimelineComponent } from "@/components/tables/application-timeline";
-import { LinkButton } from "@/components/buttons/link-button";
+import { LinkButton } from "@/components/ui/link-button";
 import {
   ArrowRightIcon,
   BriefcaseIcon,
@@ -25,7 +25,7 @@ import {
   TableBody,
   TableContainer,
   TableHeader,
-} from "@/components/container/table-container";
+} from "@/components/ui/table-container";
 import Link from "next/link";
 
 // Local component: Pinned Jobs Table

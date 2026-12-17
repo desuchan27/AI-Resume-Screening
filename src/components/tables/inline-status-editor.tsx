@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
-import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
+import { ApplicationStatusBadge } from "@/components/application/application-status-badge";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { Check, X } from "lucide-react";
 

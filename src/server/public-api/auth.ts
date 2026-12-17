@@ -1,5 +1,5 @@
 import { PORTAL_HEADERS, verifyRequest } from "@/lib/portal-signature";
-import { PublicApiError } from "./errors";
+import { PublicApiError } from "@/server/public-api/errors";
 
 export type ApplicantContext = {
   ip: string | null;

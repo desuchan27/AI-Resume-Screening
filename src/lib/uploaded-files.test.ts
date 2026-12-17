@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fileUrlFromKey, keyFromFileUrl, sniffMimeType, StorageError } from "./uploaded-files";
+import { fileUrlFromKey, keyFromFileUrl, sniffMimeType, StorageError } from "@/lib/uploaded-files";
 
 const APP_ID = "abc123";
 

@@ -6,9 +6,9 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import Link from "next/link";
-import Separator from "@/components/layout/separator";
-import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
-import { ScoreCircle } from "@/components/ui/score-circle";
+import { Separator } from "@/components/ui/separator";
+import { ApplicationStatusBadge } from "@/components/application/application-status-badge";
+import { ScoreCircle } from "@/components/screening/score-circle";
 
 type ApplicantProfile = {
     name: string;

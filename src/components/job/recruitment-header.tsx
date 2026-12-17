@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { PlusIcon } from "lucide-react";
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 
 export function RecruitmentHeader() {
   return (

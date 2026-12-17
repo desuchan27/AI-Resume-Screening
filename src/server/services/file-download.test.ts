@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { StorageError } from "@/lib/uploaded-files";
-import { downloadWithLimits, readWithLimit } from "./file-download";
+import { downloadWithLimits, readWithLimit } from "@/server/services/file-download";
 
 function streamOf(chunks: number[]): ReadableStream<Uint8Array> {
   return new ReadableStream({

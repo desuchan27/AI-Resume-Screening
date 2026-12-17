@@ -4,9 +4,9 @@ import { db } from "@/db/drizzle";
 import { applicantUpload } from "@/db/schema";
 import { deleteStoredFiles } from "@/server/services/storage";
 import { enforceLimit } from "@/server/services/rate-limit";
-import type { ApplicantContext } from "./auth";
-import type { RegisterUploadInput } from "./contract";
-import { PublicApiError, type FieldError } from "./errors";
+import type { ApplicantContext } from "@/server/public-api/auth";
+import type { RegisterUploadInput } from "@/server/public-api/contract";
+import { PublicApiError, type FieldError } from "@/server/public-api/errors";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 

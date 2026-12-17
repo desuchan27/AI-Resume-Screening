@@ -2,8 +2,8 @@ import { listApplicationsForJob } from "@/server/data/applications";
 import { getJobBySlug } from "@/server/data/jobs";
 import { notFound } from "next/navigation";
 import { RankingTable } from "@/components/tables/ranking-table";
-import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
-import { LinkButton } from "@/components/buttons/link-button";
+import { SetBreadcrumb } from "@/components/layout/set-breadcrumb";
+import { LinkButton } from "@/components/ui/link-button";
 import { Users, RefreshCw } from "lucide-react";
 
 export default async function JobPage({

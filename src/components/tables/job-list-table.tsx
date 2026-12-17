@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Job } from "@/types/job";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 import {
   Edit2Icon,
   ChevronLeft,
@@ -22,8 +22,8 @@ import {
   JobSortOption,
 } from "@/lib/job-utils";
 import { getHistoryLink } from "@/lib/batch-url";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import { pinJob, unpinJob } from "@/server/actions/jobs";
 

@@ -1,16 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { TableContainer } from "@/components/container/table-container";
-import { Button } from "@/components/buttons/button";
+import { TableContainer } from "@/components/ui/table-container";
+import { Button } from "@/components/ui/button";
 import { ArrowRight, Check, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
-import { ScoreCircle } from "@/components/ui/score-circle";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
+import { ScoreCircle } from "@/components/screening/score-circle";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { updateApplicationStatus } from "@/server/actions/applications";
 import Link from "next/link";
-import Separator from "../layout/separator";
+import { Separator } from "@/components/ui/separator";
 
 
 type ApplicationRecord = {

@@ -1,8 +1,8 @@
 "use client";
 
-import { Button } from "@/components/buttons/button";
-import { Switch } from "@/components/buttons/switch";
-import { Input } from "@/components/forms/input";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
 import type {
 ApplicationFormFieldType,
 ApplicationFormGroup,

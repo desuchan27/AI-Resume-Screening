@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Input } from "./input";
-import { Button } from "../buttons/button";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { updateMyAccount, changeMyPassword } from "@/server/actions/account";
 import { useRouter } from "next/navigation";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";

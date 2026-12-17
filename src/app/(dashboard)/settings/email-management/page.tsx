@@ -1,5 +1,5 @@
 import { EmailManagementForm } from "@/components/forms/email-management-form";
-import Separator from "@/components/layout/separator";
+import { Separator } from "@/components/ui/separator";
 import { getEmailTemplatesForAdmin } from "@/server/data/email-templates";
 
 export const metadata = {

@@ -1,12 +1,12 @@
 "use client";
 
 import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
-import { Button } from "@/components/buttons/button";
-import { Switch } from "@/components/buttons/switch";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { ApplicationFormBuilder } from "@/components/application-form-builder/builder";
-import { Input } from "@/components/forms/input";
+import { Input } from "@/components/ui/input";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
-import { StatusDropdown } from "@/components/ui/status-dropdown";
+import { StatusDropdown } from "@/components/application/status-dropdown";
 import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/scoring-bands";
 import { createJob,deleteJob,updateJob } from "@/server/actions/jobs";
 import {

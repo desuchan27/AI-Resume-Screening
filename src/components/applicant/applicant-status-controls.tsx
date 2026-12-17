@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/buttons/button";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
+import { Button } from "@/components/ui/button";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
 import { Check, RefreshCcw } from "lucide-react";
 import { updateApplicationStatus, reAnalyzeApplication } from "@/server/actions/applications";
 import { useRouter } from "next/navigation";

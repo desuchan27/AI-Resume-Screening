@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/buttons/button";
-import { Input } from "@/components/forms/input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type ConfirmationModalProps = {
   isOpen: boolean;

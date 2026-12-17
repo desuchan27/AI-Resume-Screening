@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "../buttons/button";
+import { Button } from "@/components/ui/button";
 import { X, Loader2, RotateCw, Wand2 } from "lucide-react";
 
 type AIDescriptionModalProps = {

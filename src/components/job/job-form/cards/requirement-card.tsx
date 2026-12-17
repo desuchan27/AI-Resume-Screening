@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@/components/buttons/button";
-import { Input } from "@/components/forms/input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { RequirementInput } from "@/components/job/job-form/job-form-types";
 import {
 useSortable
