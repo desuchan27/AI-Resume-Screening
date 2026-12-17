@@ -1,6 +1,6 @@
 import { ensureApplicationFormSchema,normalizeApplicationFormSchema } from "@/components/job/job-form/form-field-schema";
 import { EditableStatus,FetchedJob,FetchedQualification,FetchedRequirement,QualificationInput,RequirementInput } from "@/components/job/job-form/job-form-types";
-import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/analysis-prompt-template";
+import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/scoring-bands";
 import type { JobDetail } from "@/server/data/jobs";
 
 export const createEmptyQualification = (): QualificationInput => ({

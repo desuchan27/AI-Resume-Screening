@@ -2,11 +2,11 @@
 
 import { Button } from "@/components/buttons/button";
 import { Switch } from "@/components/buttons/switch";
-import { ApplicationFormBuilder } from "@/components/forms/application-form-builder";
+import { ApplicationFormBuilder } from "@/components/application-form-builder/builder";
 import { Input } from "@/components/forms/input";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import { StatusDropdown } from "@/components/ui/status-dropdown";
-import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/analysis-prompt-template";
+import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/scoring-bands";
 import { createJob,deleteJob,updateJob } from "@/server/actions/jobs";
 import {
 DndContext,
