@@ -1,13 +1,6 @@
+import { CONTACT_FIELD_CANONICAL_MAP, normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
 import "server-only";
-import {
-  CONTACT_FIELD_KEYS,
-  PERSONAL_FIELD_ALIASES,
-  getBestMatchedValue,
-  isPersonalFieldKey,
-  normalizeFieldKey,
-  pickFirstMatch,
-  toCanonicalFieldKey,
-} from "@/lib/applicant-fields";
+import { PERSONAL_FIELD_ALIASES, getBestMatchedValue, isPersonalFieldKey, pickFirstMatch } from "@/lib/applicant-fields";
 import { StorageError } from "@/lib/uploaded-files";
 import { extractFieldValues, extractText, type SourceMatcher } from "@/server/services/document-extraction";
 import { downloadUploadedFile } from "@/server/services/storage";
@@ -137,7 +130,7 @@ function buildFormValues(
     if (value === undefined) continue;
 
     // A form can ask for "email" and "email_address"; only the first one is prefilled.
-    const contact = CONTACT_FIELD_KEYS[fieldKey];
+    const contact = CONTACT_FIELD_CANONICAL_MAP[fieldKey];
     if (contact) {
       if (filledContacts.has(contact)) continue;
       filledContacts.add(contact);

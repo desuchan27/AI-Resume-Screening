@@ -1,3 +1,4 @@
+import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
 import type {
 ApplicationFormFieldType,
 ApplicationFormGroup,
@@ -11,7 +12,7 @@ export type ApplicationFormBuilderProps = {
 };
 
 export const LOCKED_NAME_FIELD_KEYS = new Set(["first_name", "middle_initial", "last_name"]);
-export const PRIMARY_CONTACT_FIELD_KEYS = new Set(["email", "phone"]);
+export const PRIMARY_CONTACT_FIELD_CANONICAL_MAP = new Set(["email", "phone"]);
 export const PROTECTED_PRIMARY_FIELD_KEYS = new Set([
   "first_name",
   "middle_initial",
@@ -26,18 +27,6 @@ export const FIRST_GROUP_FIXED_FIELD_ORDER = [
   "email",
   "phone",
 ] as const;
-
-export const PRIMARY_CONTACT_ALIAS_MAP: Record<string, "email" | "phone"> = {
-  email: "email",
-  email_address: "email",
-  e_mail: "email",
-  phone: "phone",
-  phone_number: "phone",
-  mobile: "phone",
-  mobile_number: "phone",
-  contact: "phone",
-  contact_number: "phone",
-};
 
 export const FIELD_TYPE_OPTIONS: { value: ApplicationFormFieldType; label: string }[] = [
   { value: "text", label: "Short Answer" },
@@ -76,21 +65,8 @@ export function createEmptyGroup(order: number): ApplicationFormGroup {
   };
 }
 
-export function normalizeFieldKey(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_\s-]/g, "")
-    .replace(/[\s-]+/g, "_");
-}
-
-export function canonicalizePrimaryContactFieldKey(value: string): string {
-  const normalized = normalizeFieldKey(value);
-  return PRIMARY_CONTACT_ALIAS_MAP[normalized] || normalized;
-}
-
 export function getItemFieldKey(item: ApplicationFormItem): string {
-  return canonicalizePrimaryContactFieldKey(item.fieldKey || item.label || "");
+  return toCanonicalFieldKey(item.fieldKey || item.label || "");
 }
 
 export function getVisibleOptions(item: ApplicationFormItem): string[] {
@@ -103,8 +79,8 @@ export function reorderFirstGroupPrimaryFields(items: ApplicationFormItem[]): Ap
   );
 
   return [...items].sort((a, b) => {
-    const aKey = canonicalizePrimaryContactFieldKey(a.fieldKey || a.label || "");
-    const bKey = canonicalizePrimaryContactFieldKey(b.fieldKey || b.label || "");
+    const aKey = toCanonicalFieldKey(a.fieldKey || a.label || "");
+    const bKey = toCanonicalFieldKey(b.fieldKey || b.label || "");
     const aOrder = fixedOrder.get(aKey);
     const bOrder = fixedOrder.get(bKey);
 

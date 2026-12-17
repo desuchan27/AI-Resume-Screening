@@ -1,3 +1,4 @@
+import { normalizeFieldKey } from "@/lib/form-fields";
 import { ApplicantMessageButton } from "@/components/applicant/applicant-message-button";
 import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
 import { AnalysisSection } from "@/components/applicant/detail/analysis-section";
@@ -8,9 +9,9 @@ import { ApplicationStatusBadge } from "@/components/ui/application-status-badge
 import { SawMcdmFormulaModalButton } from "@/components/ui/saw-mcdm-formula-modal-button";
 import { ScoreBar } from "@/components/ui/score-bar";
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
-import { normalizeFieldKey } from "@/lib/applicant-fields";
+
 import { findFirstStringByPattern,formatResponseValue } from "@/lib/application-responses";
-import { formatBatchUrl } from "@/lib/batch-utils";
+import { formatBatchUrl } from "@/lib/batch-url";
 import { clampScore,scoreBarColor } from "@/lib/score-styles";
 import { getApplicationDetail } from "@/server/data/applications";
 import { getInterviewForApplication } from "@/server/data/interviews";
@@ -213,13 +214,9 @@ export default async function ApplicantDetailPage({
     return { name: q.name, weight: q.weight, rawScore: match?.score ?? null };
   });
 
-
   const overallBarColorClass = scoreBarColor(overallScore);
 
   const hasAIAssessmentBars = overallScore !== null || qualificationScoreRows.length > 0;
-
-
-
 
   return (
     <>

@@ -1,15 +1,9 @@
+import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
 import { FetchedApplicationFormGroup,FetchedApplicationFormItem } from "@/components/job/job-form/job-form-types";
 import type {
 ApplicationFormGroup,
 ApplicationFormItem,
 } from "@/types/application-form";
-
-export const normalizeFieldKey = (value: string) =>
-  value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_\s-]/g, "")
-    .replace(/[\s-]+/g, "_");
 
 export type BasicPersonalFieldDefinition = {
   fieldKey: string;
@@ -47,23 +41,6 @@ export const getDefaultAiIndicators = (fieldKey: string): string[] =>
   DEFAULT_AI_INDICATORS_BY_FIELD_KEY[fieldKey]
     ? [...DEFAULT_AI_INDICATORS_BY_FIELD_KEY[fieldKey]]
     : [];
-
-export const CONTACT_FIELD_CANONICAL_MAP: Record<string, "email" | "phone"> = {
-  email: "email",
-  email_address: "email",
-  e_mail: "email",
-  phone: "phone",
-  phone_number: "phone",
-  mobile: "phone",
-  mobile_number: "phone",
-  contact: "phone",
-  contact_number: "phone",
-};
-
-export const toCanonicalFieldKey = (value: string) => {
-  const normalized = normalizeFieldKey(value);
-  return CONTACT_FIELD_CANONICAL_MAP[normalized] || normalized;
-};
 
 export const createSystemFieldItem = (
   field: BasicPersonalFieldDefinition,
