@@ -16,7 +16,7 @@ import {
 import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
 import { Button } from "@/components/buttons/button";
-import { deleteAdmin, getAdminJobCount, resendAdminSetupLink, sendAdminResetLink } from "@/server/admin";
+import { deleteAdmin, getAdminJobCount, resendAdminSetupLink, sendAdminResetLink } from "@/server/actions/admins";
 import { useRouter } from "next/navigation";
 import { canManage, ROLE_LABELS } from "@/lib/roles";
 import type { AdminListItem } from "@/server/data/admin-accounts";
