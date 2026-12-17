@@ -1,60 +1,35 @@
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
-import { notFound, redirect } from "next/navigation";
-import { getApplicantDetails } from "@/server/applicant";
-import { getApplicantEmails } from "@/server/actions/email";
+import { notFound } from "next/navigation";
 import { ApplicantProfileCard } from "@/components/cards/applicant-profile-card";
 import { ApplicantDetailsTabs } from "@/components/applicant/applicant-details-tabs";
+import { getApplicantHistory, listEmailsTo } from "@/server/data/applicants";
 
-export default async function ApplicantDetailsPage({
-  params,
-}: {
-  params: Promise<{ email: string }>;
-}) {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  if (!session) {
-    redirect("/login");
-  }
-
-  // Await params per Next 15
+export default async function ApplicantDetailsPage({ params }: { params: Promise<{ email: string }> }) {
   const { email } = await params;
   const decodedEmail = decodeURIComponent(email);
 
-  // Fetch applicant details and email logs in parallel
-  const [result, emailLogsResult] = await Promise.all([
-    getApplicantDetails({ email: decodedEmail }),
-    getApplicantEmails({ email: decodedEmail })
-  ]);
+  const [history, emailLogs] = await Promise.all([getApplicantHistory(decodedEmail), listEmailsTo(decodedEmail)]);
+  if (!history) notFound();
 
-  if (!result.ok) {
-    notFound();
-  }
-
-  // Enrich profile with latest stats from applications if available
+  const [latest] = history.applications;
   const profile = {
-    ...result.data.profile,
-    latestStatus: result.data.applications[0]?.status,
-    latestGrade: result.data.applications[0]?.grade,
-    latestSubmittedAt: result.data.applications[0]?.submittedAt,
+    ...history.profile,
+    latestStatus: latest?.status,
+    latestGrade: latest?.grade,
+    latestSubmittedAt: latest?.submittedAt,
   };
 
   return (
     <div className="flex flex-col gap-[3rem]">
-        {/* Header - simple, or maybe none since profile card has details */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left: Profile Card (1 col) */}
         <div className="lg:col-span-1">
-            <ApplicantProfileCard profile={profile} />
+          <ApplicantProfileCard profile={profile} />
         </div>
-
-        {/* Right: Tabs (2 cols) */}
         <div className="lg:col-span-2">
-           <ApplicantDetailsTabs 
-             applications={result.data.applications} 
-             profile={{ email: result.data.profile.email, name: result.data.profile.name }}
-             emailLogs={emailLogsResult.ok ? emailLogsResult.data : []}
-           />
+          <ApplicantDetailsTabs
+            applications={history.applications}
+            profile={{ email: history.profile.email, name: history.profile.name }}
+            emailLogs={emailLogs}
+          />
         </div>
       </div>
     </div>
