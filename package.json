@@ -12,7 +12,8 @@
     "db:seed": "tsx --env-file=.env.local scripts/seed-dev.ts --apply",
     "check:actions": "tsx scripts/check-action-guards.ts",
     "api:request": "tsx --env-file=.env.local scripts/public-api-request.ts",
-    "test": "tsx --test \"src/**/*.test.ts\""
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "check:shared": "node scripts/check-shared-files.mjs ../job-screening-portal"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
