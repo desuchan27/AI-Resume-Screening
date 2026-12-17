@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
 import { ScoreCircle } from "@/components/ui/score-circle";
 import { ApplicationStatus } from "@/lib/application-status-config";
-import { updateApplicationStatus } from "@/server/application";
+import { updateApplicationStatus } from "@/server/actions/applications";
 import Link from "next/link";
 import Separator from "../layout/separator";
 

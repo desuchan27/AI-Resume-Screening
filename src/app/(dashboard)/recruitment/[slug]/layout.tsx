@@ -1,4 +1,4 @@
-import { getJobBySlug } from "@/server/job";
+import { getJobBySlug } from "@/server/data/jobs";
 import { BreadcrumbProvider } from "@/contexts/breadcrumb-context";
 import { JobHeaderWrapper } from "@/components/layout/job-header-wrapper";
 
@@ -9,14 +9,9 @@ export default async function RecruitmentLayout({
   children: React.ReactNode;
   params: Promise<{ slug: string }>;
 }>) {
-  // Await params before accessing properties (Next.js 15 requirement)
   const { slug } = await params;
+  const job = await getJobBySlug(slug);
 
-  // Fetch job data to get title and deadline
-  const result = await getJobBySlug({ slug });
-  const job = result.ok ? result.data : null;
-
-  // Format deadline
   const formatDeadline = (deadline: Date | null | undefined) => {
     if (!deadline) return "No deadline set";
     const date = new Date(deadline);

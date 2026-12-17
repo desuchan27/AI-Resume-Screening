@@ -5,7 +5,8 @@ import { Button } from "@/components/buttons/button";
 import { MailIcon, X, Calendar, MapPin } from "lucide-react";
 import { Input } from "@/components/forms/input";
 import { sendApplicantMessage } from "@/server/actions/email";
-import { getInterviewByApplicationId, updateInterview, createInterview } from "@/server/interview";
+import { updateInterview, createInterview } from "@/server/actions/interviews";
+import type { ScheduledInterview } from "@/server/data/interviews";
 import { EmailPreview } from "@/components/email/email-preview";
 import type { ApplicationStatus } from "@/types/job";
 
@@ -15,6 +16,7 @@ interface ApplicantMessageButtonProps {
   applicantName: string;
   currentStatus: ApplicationStatus;
   jobTitle: string;
+  interview: ScheduledInterview | null;
 }
 
 export function ApplicantMessageButton({
@@ -23,6 +25,7 @@ export function ApplicantMessageButton({
   applicantName,
   currentStatus,
   jobTitle,
+  interview,
 }: ApplicantMessageButtonProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -44,6 +47,7 @@ export function ApplicantMessageButton({
           applicantName={applicantName}
           currentStatus={currentStatus}
           jobTitle={jobTitle}
+          interview={interview}
         />
       )}
     </>
@@ -57,6 +61,7 @@ interface MessageModalProps {
   applicantName: string;
   currentStatus: ApplicationStatus;
   jobTitle: string;
+  interview: ScheduledInterview | null;
 }
 
 async function fetchTemplateForStatus(status: ApplicationStatus) {
@@ -83,6 +88,7 @@ function MessageModal({
   applicantName,
   currentStatus,
   jobTitle,
+  interview,
 }: MessageModalProps) {
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
@@ -100,30 +106,19 @@ function MessageModal({
 
   useEffect(() => {
       const initialize = async () => {
-          if (isInterview) {
-              try {
-                  const result = await getInterviewByApplicationId({ applicationId: applicantId });
-                  const interview = result.ok ? result.data : null;
-                  if (interview) {
-                      setInterviewId(interview.id);
-                      if (interview.date) {
-                          const interviewDate = new Date(interview.date);
-                          // The date and time inputs work in local time.
-                          const year = interviewDate.getFullYear();
-                          const month = String(interviewDate.getMonth() + 1).padStart(2, '0');
-                          const day = String(interviewDate.getDate()).padStart(2, '0');
-                          setDate(`${year}-${month}-${day}`);
-                          
-                          const hours = interviewDate.getHours().toString().padStart(2, '0');
-                          const minutes = interviewDate.getMinutes().toString().padStart(2, '0');
-                          setTime(`${hours}:${minutes}`);
-                      }
-                      setLocation(interview.location || "");
-                      setNotes(interview.notes || "");
-                  }
-              } catch (err) {
-                  console.error("Failed to fetch interview details", err);
-              }
+          if (isInterview && interview) {
+              setInterviewId(interview.id);
+              const interviewDate = new Date(interview.date);
+              // The date and time inputs work in local time.
+              const year = interviewDate.getFullYear();
+              const month = String(interviewDate.getMonth() + 1).padStart(2, '0');
+              const day = String(interviewDate.getDate()).padStart(2, '0');
+              setDate(`${year}-${month}-${day}`);
+              const hours = interviewDate.getHours().toString().padStart(2, '0');
+              const minutes = interviewDate.getMinutes().toString().padStart(2, '0');
+              setTime(`${hours}:${minutes}`);
+              setLocation(interview.location || "");
+              setNotes(interview.notes || "");
           }
 
           const tmpl = await fetchTemplateForStatus(currentStatus);
@@ -137,7 +132,7 @@ function MessageModal({
       };
       
       initialize();
-  }, [currentStatus, applicantName, applicantId, isInterview, jobTitle]);
+  }, [currentStatus, applicantName, isInterview, interview, jobTitle]);
 
   const getPreviewMessage = () => {
     let msg = message;

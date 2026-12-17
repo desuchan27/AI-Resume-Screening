@@ -26,7 +26,7 @@ import { TableContainer } from "@/components/container/table-container";
 import { Input } from "@/components/forms/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import { getPinnedJobs } from "@/server/dashboard";
-import { pinJob, unpinJob } from "@/server/job";
+import { pinJob, unpinJob } from "@/server/actions/jobs";
 
 type JobListTableProps = {
   jobs: Array<

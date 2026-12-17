@@ -1,4 +1,4 @@
-import { getJobBySlug } from "@/server/job";
+import { getJobBySlug } from "@/server/data/jobs";
 import { notFound } from "next/navigation";
 import { JobForm } from "@/components/forms/job-form";
 
@@ -10,15 +10,12 @@ type PageProps = {
 
 export default async function JobDetailPage({ params }: PageProps) {
   const { slug } = await params;
-  const result = await getJobBySlug({ slug });
-
-  if (!result.ok) {
-    notFound();
-  }
+  const job = await getJobBySlug(slug);
+  if (!job) notFound();
 
   return (
     <div className="w-full flex flex-col gap-[1.5rem]">
-      <JobForm type="edit" slug={slug} />
+      <JobForm type="edit" slug={slug} job={job} />
     </div>
   );
 }

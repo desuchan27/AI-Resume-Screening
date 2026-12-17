@@ -15,7 +15,7 @@ import {
   RecentApplication,
   PinnedJobItem,
 } from "@/server/dashboard";
-import { unpinJob } from "@/server/job";
+import { unpinJob } from "@/server/actions/jobs";
 import { JobCard } from "@/components/cards/job-card";
 import { ApplicationTimeline as ApplicationTimelineComponent } from "@/components/tables/application-timeline";
 import { LinkButton } from "@/components/buttons/link-button";

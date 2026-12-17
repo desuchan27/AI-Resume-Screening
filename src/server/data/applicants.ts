@@ -3,6 +3,7 @@ import { cache } from "react";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { aiAnalysis, emailLogs, jobApplication, jobPosting } from "@/db/schema";
+import { gradeLabel } from "@/lib/grade-label";
 import { requireRole } from "@/server/auth/guards";
 
 export type ApplicantListItem = {
@@ -45,15 +46,6 @@ export const listApplicants = cache(async (): Promise<ApplicantListItem[]> => {
   }
   return Array.from(byEmail.values());
 });
-
-function gradeLabel(score: number | null): string {
-  if (score === null) return "Not scored";
-  if (score >= 90) return "Excellent";
-  if (score >= 80) return "Strong Alignment";
-  if (score >= 70) return "Qualified";
-  if (score >= 60) return "Conditional";
-  return "Low Relevance";
-}
 
 export const getApplicantHistory = cache(async (email: string) => {
   await requireRole("ADMIN");

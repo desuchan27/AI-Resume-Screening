@@ -1,6 +1,7 @@
 "use client";
 
-import { createJob, getJobBySlug, updateJob, deleteJob } from "@/server/job";
+import { createJob, updateJob, deleteJob } from "@/server/actions/jobs";
+import type { JobDetail } from "@/server/data/jobs";
 import { useEffect, useMemo, useState } from "react";
 import { Input } from "./input";
 import { ApplicationFormBuilder } from "./application-form-builder";
@@ -42,6 +43,7 @@ import type {
 type JobFormProps = {
   type: "add" | "edit";
   slug?: string;
+  job?: JobDetail;
 };
 
 type RequirementInput = {
@@ -463,7 +465,67 @@ const getMaxWeightForQualification = (
   return Math.max(0, 100 - othersTotal);
 };
 
-export function JobForm({ type, slug }: JobFormProps) {
+// The page loads the job on the server; this maps it into the form's editable state.
+function formStateFromJob(job: JobDetail) {
+  const fetchedJob = job as FetchedJob;
+  const fetchedPassingScore =
+    typeof fetchedJob.passingScore === "number"
+      ? fetchedJob.passingScore
+      : 75;
+
+  const mappedRequirements =
+    job.postingRequirements?.map((r: FetchedRequirement) => ({
+      localId: r.id || crypto.randomUUID(),
+      name: r.name || "",
+      description: r.description || "",
+      isMandatory: r.isMandatory ?? true,
+      acceptsMultiple: r.acceptsMultiple ?? false,
+      fileTypes:
+        Array.isArray(r.fileTypes) && r.fileTypes.length > 0
+          ? r.fileTypes
+          : [((r.fileType || "pdf") as "image" | "pdf")],
+    })) || [];
+
+  const mappedRequirementNameOptions = Array.from(
+    new Set(
+      mappedRequirements
+        .map((requirement) => requirement.name.trim())
+        .filter(Boolean),
+    ),
+  );
+
+  const mappedData = {
+    title: job.title || "",
+    description: job.description || "",
+    scoringBands: (fetchedJob.scoringBands && fetchedJob.scoringBands.length > 0)
+      ? fetchedJob.scoringBands.map((b) => ({ ...b, localId: crypto.randomUUID() }))
+      : DEFAULT_BARS_SCORING_BANDS.map((b) => ({ ...b, localId: crypto.randomUUID() })),
+    passingScore: String(
+      clampPercentage(fetchedPassingScore),
+    ),
+    qualifications:
+      job.qualifications?.map((q: FetchedQualification) => ({
+        localId: q.id || crypto.randomUUID(),
+        name: q.name || "",
+        description: q.description || "",
+        weight: Number(q.weight || 0),
+      })) || [],
+    postingRequirements: mappedRequirements,
+    applicationFormSchema: ensureApplicationFormSchema(
+      normalizeApplicationFormSchema(job.applicationFormSchema),
+      mappedRequirementNameOptions,
+    ),
+    status: ((job.status === "ACTIVE" || job.status === "CLOSED")
+      ? job.status
+      : "DRAFT") as EditableStatus,
+    deadline: job.deadline
+      ? new Date(job.deadline).toISOString().split("T")[0]
+      : "",
+  };
+  return mappedData;
+}
+
+export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
   const isEditMode = type === "edit";
 
   const sensors = useSensors(
@@ -472,7 +534,7 @@ export function JobForm({ type, slug }: JobFormProps) {
     }),
   );
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => initialJob ? formStateFromJob(initialJob) : {
     title: "",
     description: "",
     scoringBands: DEFAULT_BARS_SCORING_BANDS.map((b) => ({ ...b, localId: crypto.randomUUID() })) as ScoringBandInput[],
@@ -484,9 +546,8 @@ export function JobForm({ type, slug }: JobFormProps) {
     deadline: "",
   });
 
-  const [originalData, setOriginalData] = useState<typeof formData | null>(null);
-  const [jobId, setJobId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(isEditMode);
+  const [originalData, setOriginalData] = useState<typeof formData | null>(() => (initialJob ? formData : null));
+  const jobId = initialJob?.id ?? null;
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
@@ -506,86 +567,6 @@ export function JobForm({ type, slug }: JobFormProps) {
   const [isBarsCollapsed, setIsBarsCollapsed] = useState(false);
   const [activeSection, setActiveSection] = useState("section-job-info");
 
-  useEffect(() => {
-    const fetchJob = async () => {
-      if (!isEditMode || !slug) return;
-
-      try {
-        const result = await getJobBySlug({ slug });
-        if (result.ok) {
-          const job = result.data;
-          setJobId(job.id);
-
-          const fetchedJob = job as FetchedJob;
-          const fetchedPassingScore =
-            typeof fetchedJob.passingScore === "number"
-              ? fetchedJob.passingScore
-              : 75;
-
-          const mappedRequirements =
-            job.postingRequirements?.map((r: FetchedRequirement) => ({
-              localId: r.id || crypto.randomUUID(),
-              name: r.name || "",
-              description: r.description || "",
-              isMandatory: r.isMandatory ?? true,
-              acceptsMultiple: r.acceptsMultiple ?? false,
-              fileTypes:
-                Array.isArray(r.fileTypes) && r.fileTypes.length > 0
-                  ? r.fileTypes
-                  : [((r.fileType || "pdf") as "image" | "pdf")],
-            })) || [];
-
-          const mappedRequirementNameOptions = Array.from(
-            new Set(
-              mappedRequirements
-                .map((requirement) => requirement.name.trim())
-                .filter(Boolean),
-            ),
-          );
-
-          const mappedData = {
-            title: job.title || "",
-            description: job.description || "",
-            scoringBands: (fetchedJob.scoringBands && fetchedJob.scoringBands.length > 0)
-              ? fetchedJob.scoringBands.map((b) => ({ ...b, localId: crypto.randomUUID() }))
-              : DEFAULT_BARS_SCORING_BANDS.map((b) => ({ ...b, localId: crypto.randomUUID() })),
-            passingScore: String(
-              clampPercentage(fetchedPassingScore),
-            ),
-            qualifications:
-              job.qualifications?.map((q: FetchedQualification) => ({
-                localId: q.id || crypto.randomUUID(),
-                name: q.name || "",
-                description: q.description || "",
-                weight: Number(q.weight || 0),
-              })) || [],
-            postingRequirements: mappedRequirements,
-            applicationFormSchema: ensureApplicationFormSchema(
-              normalizeApplicationFormSchema(job.applicationFormSchema),
-              mappedRequirementNameOptions,
-            ),
-            status: ((job.status === "ACTIVE" || job.status === "CLOSED")
-              ? job.status
-              : "DRAFT") as EditableStatus,
-            deadline: job.deadline
-              ? new Date(job.deadline).toISOString().split("T")[0]
-              : "",
-          };
-
-          setFormData(mappedData);
-          setOriginalData(mappedData);
-        } else {
-          setError(result.message);
-        }
-      } catch {
-        setError("An error occurred while loading");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchJob();
-  }, [isEditMode, slug]);
 
   const updateScoringBand = (localId: string, updates: Partial<ScoringBandInput>) => {
     setFormData((prev) => ({
@@ -1116,13 +1097,6 @@ export function JobForm({ type, slug }: JobFormProps) {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center p-8">
-        <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
-      </div>
-    );
-  }
 
   return (
     <div className="flex gap-6 items-start w-full">

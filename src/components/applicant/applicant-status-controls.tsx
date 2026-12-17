@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/buttons/button";
 import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
 import { Check, RefreshCcw } from "lucide-react";
-import { updateApplicationStatus, reAnalyzeApplication } from "@/server/application";
+import { updateApplicationStatus, reAnalyzeApplication } from "@/server/actions/applications";
 import { useRouter } from "next/navigation";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
 
