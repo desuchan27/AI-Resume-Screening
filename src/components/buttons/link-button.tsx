@@ -74,7 +74,7 @@ export const LinkButton = forwardRef<HTMLAnchorElement, LinkButtonProps>(
           className={`${baseStyles} ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
         >
           {leftIcon && <span>{leftIcon}</span>}
-          {!iconOnly && children}
+          {children}
           {rightIcon && <span>{rightIcon}</span>}
         </span>
       );
@@ -88,7 +88,7 @@ export const LinkButton = forwardRef<HTMLAnchorElement, LinkButtonProps>(
         className={`${baseStyles} ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
       >
         {leftIcon && <span>{leftIcon}</span>}
-        {!iconOnly && children}
+        {children}
         {rightIcon && <span>{rightIcon}</span>}
       </Link>
     );
