@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { interviews, jobApplication } from "@/db/schema";
@@ -73,19 +73,6 @@ export const createInterview = defineAction({
 
     revalidatePath("/recruitment");
     revalidatePath("/history");
-  },
-});
-
-export const getInterviewByApplicationId = defineAction({
-  name: "getInterviewByApplicationId",
-  access: "ADMIN",
-  input: z.object({ applicationId: id }),
-  handler: async ({ applicationId }) => {
-    const interview = await db.query.interviews.findFirst({
-      where: eq(interviews.jobApplicationId, applicationId),
-      orderBy: [desc(interviews.createdAt)],
-    });
-    return interview ?? null;
   },
 });
 

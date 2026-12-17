@@ -1,6 +1,6 @@
-import { getApplicationById } from "@/server/application";
-import { getJobBySlug } from "@/server/job";
-import { getInterviewByApplicationId } from "@/server/interview";
+import { getApplicationDetail } from "@/server/data/applications";
+import { getInterviewForApplication } from "@/server/data/interviews";
+import { getJobBySlug } from "@/server/data/jobs";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ApplicantMessageButton } from "@/components/applicant/applicant-message-button";
@@ -92,36 +92,17 @@ export default async function ApplicantDetailPage({
   const { slug, applicantId: rawApplicantId } = await params;
   const applicantId = decodeURIComponent(rawApplicantId).split(":")[0].trim();
 
-  // Fetch job and application data
-  const [jobResult, applicationResult, interviewResult] = await Promise.all([
-    getJobBySlug({ slug }),
-    getApplicationById({ applicationId: applicantId }),
-    getInterviewByApplicationId({ applicationId: applicantId }),
+  const [job, app, interview] = await Promise.all([
+    getJobBySlug(slug),
+    getApplicationDetail(applicantId),
+    getInterviewForApplication(applicantId),
   ]);
-
-  if (!jobResult.ok) {
-    if (jobResult.code === "NOT_FOUND") {
-      notFound();
-    }
-    throw new Error(jobResult.message);
-  }
-
-  if (!applicationResult.ok) {
-    if (applicationResult.code === "NOT_FOUND") {
-      notFound();
-    }
-    throw new Error(applicationResult.message);
-  }
-
-  const job = jobResult.data;
-  const app = applicationResult.data;
+  if (!job || !app) notFound();
 
   // Guard against URL tampering/mismatched slugs.
   if (app.jobPostingId && app.jobPostingId !== job.id) {
     notFound();
   }
-
-  const interview = interviewResult.ok ? interviewResult.data : null;
 
   const schemaGroups = Array.isArray(job.applicationFormSchema)
     ? [...job.applicationFormSchema].sort((a, b) => (a.order || 0) - (b.order || 0))
@@ -508,6 +489,7 @@ export default async function ApplicantDetailPage({
                     applicantName={app.name}
                     currentStatus={app.status}
                     jobTitle={job.title}
+                    interview={interview}
                   />
                 )}
               </div>

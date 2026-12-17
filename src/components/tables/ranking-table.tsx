@@ -21,7 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
 import { ApplicationStatus } from "@/lib/application-status-config";
-import { updateApplicationStatus } from "@/server/application";
+import { updateApplicationStatus } from "@/server/actions/applications";
 import { ScoreCircle } from "@/components/ui/score-circle";
 import { BatchEmailModal } from "@/components/modals/batch-email-modal";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";

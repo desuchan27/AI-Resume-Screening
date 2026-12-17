@@ -1,5 +1,5 @@
-import { getJobBySlug } from "@/server/job";
-import { getApplicationsByJobId } from "@/server/application";
+import { listApplicationsForJob } from "@/server/data/applications";
+import { getJobBySlug } from "@/server/data/jobs";
 import { notFound } from "next/navigation";
 import { RankingTable } from "@/components/tables/ranking-table";
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
@@ -11,38 +11,16 @@ export default async function JobPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  // Await params before accessing properties (Next.js 15 requirement)
   const { slug } = await params;
-  const result = await getJobBySlug({ slug });
-
-  if (!result.ok) {
-    notFound();
-  }
-
-  const applicationsResult = await getApplicationsByJobId({ jobPostingId: result.data.id });
-
-  if (!applicationsResult.ok) {
-    return (
-      <div className="p-8">
-        <h1 className="text-2xl font-bold text-red-600">
-          Error loading applications
-        </h1>
-        <p className="text-slate-600 mt-2">
-          {applicationsResult.message}
-        </p>
-      </div>
-    );
-  }
-
-  const job = result.data;
-  const applications = applicationsResult.data;
+  const job = await getJobBySlug(slug);
+  if (!job) notFound();
+  const applications = await listApplicationsForJob(job.id);
 
   const breadcrumbItems = [
     { label: "Recruitment", href: "/recruitment" },
     { label: job.title },
   ];
 
-  // Only show empty state if job is actually CLOSED status
   const isClosed = job.status === "CLOSED";
   const hasNoApplicants = applications.length === 0;
   const showEmptyState = isClosed && hasNoApplicants;
