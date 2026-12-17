@@ -12,7 +12,7 @@ GripVertical,
 Trash2
 } from "lucide-react";
 
-export function RequirementCard({
+function RequirementCard({
   index,
   requirement,
   onChange,

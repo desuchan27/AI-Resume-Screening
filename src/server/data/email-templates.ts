@@ -91,7 +91,7 @@ export async function findEmailTemplate(status: ApplicationStatus): Promise<Emai
   return withDefault(status, saved);
 }
 
-export async function listEmailTemplates(): Promise<EmailTemplateDto[]> {
+async function listEmailTemplates(): Promise<EmailTemplateDto[]> {
   const saved = await db.query.emailTemplate.findMany();
   return applicationStatusEnum.enumValues.map((status) => withDefault(status, saved.find((row) => row.status === status)));
 }
