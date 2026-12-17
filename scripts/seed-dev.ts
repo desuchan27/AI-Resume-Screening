@@ -353,16 +353,14 @@ async function insertJob(
     createdBy,
   });
 
-  await tx
-    .insert(jobScoringBand)
-    .values(
-      DEFAULT_BARS_SCORING_BANDS.map((band, order) => ({
-        id: crypto.randomUUID(),
-        jobPostingId: jobId,
-        ...band,
-        order,
-      })),
-    );
+  await tx.insert(jobScoringBand).values(
+    DEFAULT_BARS_SCORING_BANDS.map((band, order) => ({
+      id: crypto.randomUUID(),
+      jobPostingId: jobId,
+      ...band,
+      order,
+    })),
+  );
 
   const qualificationIds = new Map<string, string>();
   await tx.insert(jobQualification).values(

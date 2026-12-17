@@ -153,15 +153,13 @@ export async function createFirstOwner(input: FirstOwnerInput): Promise<string> 
       throw new AccountError("BOOTSTRAP_CLOSED", "Setup is already complete. Sign in instead.");
     }
     const userId = crypto.randomUUID();
-    await tx
-      .insert(user)
-      .values({
-        id: userId,
-        name: displayName(profile),
-        ...profile,
-        emailVerified: true,
-        role: "OWNER",
-      });
+    await tx.insert(user).values({
+      id: userId,
+      name: displayName(profile),
+      ...profile,
+      emailVerified: true,
+      role: "OWNER",
+    });
     // hashPassword is the same scrypt hash better-auth checks at sign-in.
     await tx.insert(account).values({
       id: crypto.randomUUID(),
