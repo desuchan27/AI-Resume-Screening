@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { RecentApplication } from "@/server/dashboard";
+import type { RecentApplication } from "@/server/data/dashboard";
 import { UserCircleIcon, ClockIcon } from "lucide-react";
 import Image from "next/image";
 import { TableSection } from "../container/table-container";

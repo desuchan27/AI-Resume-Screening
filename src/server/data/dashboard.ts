@@ -1,10 +1,9 @@
-"use server";
-
+import "server-only";
+import { cache } from "react";
 import { db } from "@/db/drizzle";
 import { jobPosting, jobApplication, pinnedJob, interviews } from "@/db/schema";
 import { eq, and, isNull, desc } from "drizzle-orm";
-import { noInput } from "@/schemas/common";
-import { defineAction } from "@/server/actions/define-action";
+import { requireRole } from "@/server/auth/guards";
 
 export type DashboardJob = {
   id: string;
@@ -16,11 +15,8 @@ export type DashboardJob = {
   deadline: Date | null;
 };
 
-export const getActiveJobsForDashboard = defineAction({
-  name: "getActiveJobsForDashboard",
-  access: "ADMIN",
-  input: noInput,
-  handler: async (): Promise<DashboardJob[]> => {
+export const listActiveJobs = cache(async (): Promise<DashboardJob[]> => {
+  await requireRole("ADMIN");
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -81,7 +77,6 @@ export const getActiveJobsForDashboard = defineAction({
     });
 
     return dashboardJobs;
-  },
 });
 
 export type DraftJob = {
@@ -92,11 +87,8 @@ export type DraftJob = {
   createdAt: Date;
 };
 
-export const getDraftJobsForDashboard = defineAction({
-  name: "getDraftJobsForDashboard",
-  access: "ADMIN",
-  input: noInput,
-  handler: async (): Promise<DraftJob[]> => {
+export const listDraftJobs = cache(async (): Promise<DraftJob[]> => {
+  await requireRole("ADMIN");
     const jobs = await db.query.jobPosting.findMany({
       where: eq(jobPosting.status, "DRAFT"),
       columns: {
@@ -118,7 +110,6 @@ export const getDraftJobsForDashboard = defineAction({
     }));
 
     return draftJobs;
-  },
 });
 
 export type InterviewApplicant = {
@@ -136,11 +127,8 @@ export type InterviewApplicant = {
   notes: string | null;
 };
 
-export const getInterviewApplicants = defineAction({
-  name: "getInterviewApplicants",
-  access: "ADMIN",
-  input: noInput,
-  handler: async (): Promise<InterviewApplicant[]> => {
+export const listInterviewApplicants = cache(async (): Promise<InterviewApplicant[]> => {
+  await requireRole("ADMIN");
     const applications = await db.query.jobApplication.findMany({
       where: and(
         eq(jobApplication.status, "INTERVIEW"),
@@ -203,7 +191,6 @@ export const getInterviewApplicants = defineAction({
       .slice(0, 10); // Return top 10 soonest
 
     return interviewApplicants;
-  },
 });
 
 export type RecentApplication = {
@@ -217,11 +204,8 @@ export type RecentApplication = {
   createdAt: Date;
 };
 
-export const getRecentApplications = defineAction({
-  name: "getRecentApplications",
-  access: "ADMIN",
-  input: noInput,
-  handler: async (): Promise<RecentApplication[]> => {
+export const listRecentApplications = cache(async (): Promise<RecentApplication[]> => {
+  await requireRole("ADMIN");
     const applications = await db.query.jobApplication.findMany({
       where: isNull(jobApplication.batchId),
       with: {
@@ -259,7 +243,6 @@ export const getRecentApplications = defineAction({
       }));
 
     return recentApps;
-  },
 });
 
 export type PinnedJobItem = {
@@ -271,11 +254,8 @@ export type PinnedJobItem = {
   pinnedAt: Date;
 };
 
-export const getPinnedJobs = defineAction({
-  name: "getPinnedJobs",
-  access: "ADMIN",
-  input: noInput,
-  handler: async (_, { session }): Promise<PinnedJobItem[]> => {
+export const listPinnedJobs = cache(async (): Promise<PinnedJobItem[]> => {
+  const session = await requireRole("ADMIN");
     const pinned = await db.query.pinnedJob.findMany({
       where: eq(pinnedJob.userId, session.user.id),
       with: {
@@ -308,5 +288,17 @@ export const getPinnedJobs = defineAction({
       }));
 
     return pinnedJobs;
-  },
+});
+
+export const listPinnedJobIds = cache(async () => new Set((await listPinnedJobs()).map((pin) => pin.jobId)));
+
+export const getDashboard = cache(async () => {
+  const [jobs, pinnedJobs, draftJobs, interviews, recentApplications] = await Promise.all([
+    listActiveJobs(),
+    listPinnedJobs(),
+    listDraftJobs(),
+    listInterviewApplicants(),
+    listRecentApplications(),
+  ]);
+  return { jobs, pinnedJobs, draftJobs, interviews, recentApplications };
 });
