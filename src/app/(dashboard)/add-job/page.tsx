@@ -1,7 +1,7 @@
 import { JobForm} from "@/components/job/job-form/job-form";
-import Separator from "@/components/layout/separator";
+import { Separator } from "@/components/ui/separator";
 
-import { Title } from "@/components/typography/title";
+import { Title } from "@/components/ui/title";
 
 export default function AddJobPage() {
   return (

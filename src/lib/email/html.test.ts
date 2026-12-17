@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { escapeHtml, html, raw, safeUrl } from "./html";
+import { escapeHtml, html, raw, safeUrl } from "@/lib/email/html";
 
 test("escapeHtml escapes all five characters", () => {
   assert.equal(escapeHtml(`&<>"'`), "&amp;&lt;&gt;&quot;&#39;");

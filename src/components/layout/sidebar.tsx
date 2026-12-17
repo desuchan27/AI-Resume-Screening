@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogoutButton } from "@/components/buttons/logout-button";
+import { LogoutButton } from "@/components/layout/logout-button";
 
 const RecruitmentLinks = [
   {

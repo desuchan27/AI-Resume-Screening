@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Clock, ChevronDown, ChevronUp } from "lucide-react";
-import { TableContainer, TableHeader, TableSection } from "../container/table-container";
+import { TableContainer, TableHeader, TableSection } from "@/components/ui/table-container";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type EmailLog = any;

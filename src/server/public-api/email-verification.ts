@@ -15,15 +15,15 @@ import {
 import { RateLimitError } from "@/lib/rate-limit-error";
 import { sendVerificationCode } from "@/server/services/email/applicant";
 import { enforceLimit } from "@/server/services/rate-limit";
-import type { ApplicantContext } from "./auth";
+import type { ApplicantContext } from "@/server/public-api/auth";
 import type {
   EmailVerificationConfirmInput,
   EmailVerificationConfirmResult,
   EmailVerificationInput,
   EmailVerificationResult,
-} from "./contract";
-import { PublicApiError } from "./errors";
-import { requireOpenJob } from "./jobs";
+} from "@/server/public-api/contract";
+import { PublicApiError } from "@/server/public-api/errors";
+import { requireOpenJob } from "@/server/public-api/jobs";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 const MIN_SECRET_LENGTH = 32;

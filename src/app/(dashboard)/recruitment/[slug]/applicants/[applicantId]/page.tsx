@@ -4,11 +4,11 @@ import { ApplicantStatusControls } from "@/components/applicant/applicant-status
 import { AnalysisSection } from "@/components/applicant/detail/analysis-section";
 import { DocumentList } from "@/components/applicant/detail/document-list";
 import { InterviewDetails } from "@/components/applicant/interview-details";
-import Separator from "@/components/layout/separator";
-import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
-import { SawMcdmFormulaModalButton } from "@/components/ui/saw-mcdm-formula-modal-button";
-import { ScoreBar } from "@/components/ui/score-bar";
-import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
+import { Separator } from "@/components/ui/separator";
+import { ApplicationStatusBadge } from "@/components/application/application-status-badge";
+import { SawMcdmFormulaModalButton } from "@/components/screening/saw-mcdm-formula-modal-button";
+import { ScoreBar } from "@/components/screening/score-bar";
+import { SetBreadcrumb } from "@/components/layout/set-breadcrumb";
 
 import { findFirstStringByPattern,formatResponseValue } from "@/lib/application-responses";
 import { formatBatchUrl } from "@/lib/batch-url";

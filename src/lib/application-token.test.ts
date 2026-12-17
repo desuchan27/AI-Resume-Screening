@@ -7,7 +7,7 @@ import {
   signApplicationToken,
   VERIFICATION_TOKEN_MINUTES,
   verifyApplicationToken,
-} from "./application-token";
+} from "@/lib/application-token";
 
 const SECRET = "s".repeat(64);
 const NOW = Date.UTC(2026, 11, 14, 8, 0, 0);

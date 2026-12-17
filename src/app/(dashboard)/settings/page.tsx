@@ -1,6 +1,6 @@
 import { Users, UserCircle, MailIcon } from "lucide-react";
 import Link from "next/link";
-import Separator from "@/components/layout/separator";
+import { Separator } from "@/components/ui/separator";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { hasAtLeast } from "@/lib/roles";

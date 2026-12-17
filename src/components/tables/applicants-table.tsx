@@ -11,8 +11,8 @@ import {
   User as UserIcon,
   Phone,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
 import Link from "next/link";
 
 // Define the Applicant type based on your schema or query result

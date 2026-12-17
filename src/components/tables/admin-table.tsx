@@ -13,9 +13,9 @@ import {
   Send,
   KeyRound,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { deleteAdmin, getAdminJobCount, resendAdminSetupLink, sendAdminResetLink } from "@/server/actions/admins";
 import { useRouter } from "next/navigation";
 import { canManage, ROLE_LABELS } from "@/lib/roles";

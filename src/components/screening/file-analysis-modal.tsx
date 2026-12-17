@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 import { X, FileText, Image as ImageIcon } from "lucide-react";
 
 type FileAnalysisModalProps = {

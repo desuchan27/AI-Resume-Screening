@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PublicFormGroup, PublicFormItem } from "./contract";
+import type { PublicFormGroup, PublicFormItem } from "@/server/public-api/contract";
 
 const TEXT_MAX = 200;
 const TEXTAREA_MAX = 5_000;

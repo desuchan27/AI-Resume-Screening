@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Schema } from "@google/genai";
 import { z } from "zod";
 import { AiOutputError, generateValidated } from "@/lib/ai-output";
-import { screeningResponseSchema, screeningResult } from "./ai-screening";
+import { screeningResponseSchema, screeningResult } from "@/schemas/ai-screening";
 
 function zodKeys(schema: z.ZodType): unknown {
   if (schema instanceof z.ZodObject) {

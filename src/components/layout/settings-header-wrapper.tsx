@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { SettingsHeader } from "./settings-header";
+import { SettingsHeader } from "@/components/layout/settings-header";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useEffect } from "react";
 
