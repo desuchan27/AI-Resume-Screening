@@ -20,7 +20,7 @@ import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
-import { ApplicationStatus } from "@/lib/application-status-config";
+import { type ApplicationStatus } from "@/lib/application-status-config";
 import { updateApplicationStatus } from "@/server/actions/applications";
 import { ScoreCircle } from "@/components/screening/score-circle";
 import { BatchEmailModal } from "@/components/modals/batch-email-modal";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Job } from "@/types/job";
+import { type Job } from "@/types/job";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +19,7 @@ import Link from "next/link";
 import {
   getEffectiveJobStatus,
   JOB_FILTER_TABS,
-  JobSortOption,
+  type JobSortOption,
 } from "@/lib/job-utils";
 import { getHistoryLink } from "@/lib/batch-url";
 import { TableContainer } from "@/components/ui/table-container";

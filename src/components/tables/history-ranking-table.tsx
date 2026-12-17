@@ -15,7 +15,7 @@ import { TableContainer } from "@/components/ui/table-container";
 import { Input } from "@/components/ui/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import Link from "next/link";
-import { ApplicationStatus } from "@/lib/application-status-config";
+import { type ApplicationStatus } from "@/lib/application-status-config";
 import { ScoreCircle } from "@/components/screening/score-circle";
 import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
 

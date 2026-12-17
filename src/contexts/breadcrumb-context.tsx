@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, ReactNode, useState } from "react";
+import { createContext, useContext, type ReactNode, useState } from "react";
 
 type BreadcrumbItem = {
   label: string;

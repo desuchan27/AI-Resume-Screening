@@ -1,6 +1,6 @@
 import { DocumentAuthenticityBadge } from "@/components/applicant/document-authenticity-badge";
 import { documentCardStyles } from "@/lib/score-styles";
-import { getApplicationDetail } from "@/server/data/applications";
+import { type getApplicationDetail } from "@/server/data/applications";
 import {
 FileText
 } from "lucide-react";

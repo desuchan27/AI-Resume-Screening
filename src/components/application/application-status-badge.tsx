@@ -1,6 +1,6 @@
 import {
   APPLICATION_STATUS_CONFIG,
-  ApplicationStatus,
+  type ApplicationStatus,
 } from "@/lib/application-status-config";
 
 type ApplicationStatusBadgeProps = {

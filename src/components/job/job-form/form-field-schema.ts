@@ -1,5 +1,5 @@
 import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
-import { FetchedApplicationFormGroup,FetchedApplicationFormItem } from "@/components/job/job-form/job-form-types";
+import { type FetchedApplicationFormGroup,type FetchedApplicationFormItem } from "@/components/job/job-form/job-form-types";
 import type {
 ApplicationFormGroup,
 ApplicationFormItem,
