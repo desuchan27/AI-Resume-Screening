@@ -256,23 +256,12 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
     [formData.postingRequirements],
   );
 
-  useEffect(() => {
-    setFormData((prev) => {
-      const ensuredSchema = ensureApplicationFormSchema(
-        prev.applicationFormSchema,
-        requirementNameOptions,
-      );
-
-      if (JSON.stringify(ensuredSchema) === JSON.stringify(prev.applicationFormSchema)) {
-        return prev;
-      }
-
-      return {
-        ...prev,
-        applicationFormSchema: ensuredSchema,
-      };
-    });
-  }, [requirementNameOptions]);
+  // The schema's system items depend on the requirement names, so it is derived when they change rather than
+  // copied back into state.
+  const applicationFormSchema = useMemo(
+    () => ensureApplicationFormSchema(formData.applicationFormSchema, requirementNameOptions),
+    [formData.applicationFormSchema, requirementNameOptions],
+  );
 
   const hasInvalidQualificationFields = useMemo(
     () =>
@@ -312,7 +301,7 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
 
   const hasInvalidAutoFillRequirementMappings = useMemo(
     () =>
-      formData.applicationFormSchema.some((group) =>
+      applicationFormSchema.some((group) =>
         group.items.some(
           (item) =>
             item.isEnabled !== false &&
@@ -321,7 +310,7 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
             !(item.autoFillRequirementName || "").trim(),
         ),
       ),
-    [formData.applicationFormSchema],
+    [applicationFormSchema],
   );
 
   const isQualificationWeightValid = totalQualificationWeight === 100;
@@ -333,7 +322,7 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
 
   const hasInvalidApplicationFormGroups = useMemo(
     () => {
-      const validGroups = formData.applicationFormSchema
+      const validGroups = applicationFormSchema
         .map((group) => ({
           title: String(group.title || "").trim(),
           items: (group.items || []).filter((item) => {
@@ -346,7 +335,7 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
 
       return validGroups.length === 0;
     },
-    [formData.applicationFormSchema],
+    [applicationFormSchema],
   );
 
   const buildScoringBandsPayload = () =>
@@ -432,7 +421,7 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
     }));
 
   const buildApplicationFormSchemaPayload = () =>
-    formData.applicationFormSchema
+    applicationFormSchema
       .map((group, index) => ({
         id: group.id || crypto.randomUUID(),
         title: group.title.trim(),
@@ -913,7 +902,7 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
         {!isApplicationBuilderCollapsed && (
           <div className="px-5 py-5">
             <ApplicationFormBuilder
-              groups={formData.applicationFormSchema}
+              groups={applicationFormSchema}
               requirementOptions={requirementNameOptions}
               onChange={(groups) =>
                 setFormData((prev) => ({
