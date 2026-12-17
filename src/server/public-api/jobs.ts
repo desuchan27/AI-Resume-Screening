@@ -11,8 +11,8 @@ import type {
   PublicFormGroup,
   PublicJobDetail,
   PublicJobSummary,
-} from "./contract";
-import { PublicApiError } from "./errors";
+} from "@/server/public-api/contract";
+import { PublicApiError } from "@/server/public-api/errors";
 
 const SUMMARY_LENGTH = 300;
 

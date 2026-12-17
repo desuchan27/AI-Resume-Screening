@@ -1,8 +1,8 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { Title } from "@/components/typography/title";
-import { NewAdminForm } from "@/components/forms/admin-forms";
+import { Title } from "@/components/ui/title";
+import { NewAdminForm } from "@/components/auth/auth-forms";
 import { isFirstRun } from "@/server/data/admin-accounts";
 
 export default async function GettingStartedPage() {

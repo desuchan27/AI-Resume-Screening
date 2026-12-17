@@ -1,4 +1,4 @@
-import { UserRole } from "./auth";
+import { UserRole } from "@/types/auth";
 
 export interface Admin {
   id: string;

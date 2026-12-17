@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { RecentApplication } from "@/server/data/dashboard";
 import { UserCircleIcon, ClockIcon } from "lucide-react";
 import Image from "next/image";
-import { TableSection } from "../container/table-container";
+import { TableSection } from "@/components/ui/table-container";
 
 type ApplicationTimelineProps = {
   applications: RecentApplication[];

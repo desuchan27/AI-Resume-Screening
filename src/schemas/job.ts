@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { id, jobStatus, shortText } from "./common";
+import { id, jobStatus, shortText } from "@/schemas/common";
 
 const fileType = z.enum(["image", "pdf"]);
 const description = z.string().trim().max(2_000).optional();

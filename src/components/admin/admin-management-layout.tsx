@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { PageTabs } from "@/components/ui/page-tabs";
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { AdminForm } from "@/components/forms/admin-form";
+import { AdminForm } from "@/components/admin/admin-form";
 import type { Role } from "@/lib/roles";
 
 type AdminManagementLayoutClientProps = {

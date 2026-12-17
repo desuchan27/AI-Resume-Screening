@@ -1,5 +1,5 @@
 import { ApplicantsHeader } from "@/components/applicant/applicants-header";
-import Separator from "@/components/layout/separator";
+import { Separator } from "@/components/ui/separator";
 import { ApplicantsTableSkeleton } from "@/components/tables/table-skeleton";
 
 export default function ApplicantsLoading() {

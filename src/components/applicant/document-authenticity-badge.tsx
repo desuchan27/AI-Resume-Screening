@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
-import { ScoreBar } from "@/components/ui/score-bar";
-import { AnalysisBadge } from "@/components/ui/analysis-badge";
+import { ScoreBar } from "@/components/screening/score-bar";
+import { AnalysisBadge } from "@/components/screening/analysis-badge";
 
 interface DocumentAuthenticityBadgeProps {
   score: number;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildApplicantMessageEmail } from "@/emails/applicant-message";
-import { findUnknownPlaceholders, renderMessageHtml } from "./render-message";
+import { findUnknownPlaceholders, renderMessageHtml } from "@/lib/email/render-message";
 
 const render = (message: string) => String(renderMessageHtml(message));
 

@@ -1,5 +1,5 @@
 import { html } from "@/lib/email/html";
-import { APPLICANT_FOOTNOTE, emailLayout, NOTE_STYLE, PARAGRAPH_STYLE, type Email } from "./layout";
+import { APPLICANT_FOOTNOTE, emailLayout, NOTE_STYLE, PARAGRAPH_STYLE, type Email } from "@/emails/layout";
 
 export function buildVerificationCodeEmail(input: { code: string; jobTitle: string; minutes: number }): Email {
   const body = html`

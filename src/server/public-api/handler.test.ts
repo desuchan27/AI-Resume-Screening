@@ -2,8 +2,8 @@ import { beforeEach, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { signRequest } from "@/lib/portal-signature";
-import { PublicApiError } from "./errors";
-import { publicRoute } from "./handler";
+import { PublicApiError } from "@/server/public-api/errors";
+import { publicRoute } from "@/server/public-api/handler";
 
 const SECRET = "test-secret-".padEnd(64, "x");
 const ORIGIN = "http://localhost:3000";

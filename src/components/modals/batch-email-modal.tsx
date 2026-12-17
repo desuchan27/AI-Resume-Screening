@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 import {
   Mail,
   X,
@@ -9,7 +9,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
-import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
+import { ApplicationStatusBadge } from "@/components/application/application-status-badge";
 import { APPLICATION_STATUS_CONFIG } from "@/lib/application-status-config";
 import { sendApplicantMessage } from "@/server/actions/email";
 import Image from "next/image";
