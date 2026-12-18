@@ -61,6 +61,10 @@
     "typescript": "^5",
     "vitest": "^5.1.2"
   },
+  "overrides": {
+    "effect": "3.22.6",
+    "@effect/platform": "0.97.4"
+  },
   "lint-staged": {
     "*.{ts,tsx}": [
       "prettier --write",
