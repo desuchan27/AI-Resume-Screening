@@ -9,6 +9,7 @@ import { id } from "@/schemas/common";
 import { ActionError, defineAction } from "@/server/actions/define-action";
 import { findEmailTemplate } from "@/server/data/email-templates";
 import { sendApplicantMessage } from "@/server/services/email/applicant";
+import { logger } from "@/lib/logger";
 
 const interviewFields = {
   date: z.coerce.date(),
@@ -92,7 +93,7 @@ export const createInterview = defineAction({
         message: fillPlaceholders(source.message, values),
       });
     } catch (error) {
-      console.error("Failed to send interview email:", error);
+      logger.error("email.failed", { kind: "interview", error });
     }
 
     revalidatePath("/recruitment");

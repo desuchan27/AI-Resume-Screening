@@ -22,6 +22,7 @@ import {
   loadPublicFormSchema,
   requireOpenJob,
 } from "@/server/public-api/jobs";
+import { bindLogContext, logger } from "@/lib/logger";
 
 const ACCEPTED_TYPES: Record<"pdf" | "image", AllowedMimeType[]> = {
   pdf: ["application/pdf"],
@@ -158,7 +159,7 @@ export async function submitApplication(
   const itemIds = await formItemIds(job.id);
   const applicationId = crypto.randomUUID();
 
-  await db.transaction(async (tx) => {
+  const replaced = await db.transaction(async (tx) => {
     // Serialises submissions for the same job and email, so a double click or two tabs leave exactly
     // one application. The unique index on (job, lower(email)) backs this up.
     await tx.execute(
@@ -166,7 +167,7 @@ export async function submitApplication(
     );
 
     // The email is verified, so replacing the applicant's own earlier application is allowed.
-    await tx
+    const previous = await tx
       .delete(jobApplication)
       .where(
         and(
@@ -174,7 +175,8 @@ export async function submitApplication(
           sql`lower(${jobApplication.email}) = ${personal.email}`,
           isNull(jobApplication.batchId),
         ),
-      );
+      )
+      .returning({ id: jobApplication.id });
 
     await tx.insert(jobApplication).values({
       id: applicationId,
@@ -220,9 +222,15 @@ export async function submitApplication(
       fileName: fileKey,
     }));
     if (attachmentRows.length > 0) await tx.insert(applicationAttachment).values(attachmentRows);
+    return previous.map((row) => row.id);
   });
 
-  after(() => runScreening(applicationId));
+  logger.info(replaced.length > 0 ? "submission.replaced" : "submission.created", {
+    applicationId,
+    jobId: job.id,
+    ...(replaced.length > 0 && { replacedApplicationIds: replaced }),
+  });
+  after(bindLogContext(() => runScreening(applicationId)));
 
   return { applicationId };
 }

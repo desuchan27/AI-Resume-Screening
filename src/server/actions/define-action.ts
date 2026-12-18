@@ -10,6 +10,7 @@ import {
 } from "@/server/auth/guards";
 import { RateLimitError, retryMessage } from "@/lib/rate-limit-error";
 import { AccountError } from "@/server/services/admin-accounts";
+import { logger, withLogContext } from "@/lib/logger";
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 type ManagedTarget = Awaited<ReturnType<typeof requireCanManage>>["target"];
@@ -59,9 +60,11 @@ function fieldErrors(error: ZodError): Record<string, string[]> {
   return fields;
 }
 
-function toActionError(error: unknown, name: string): ActionFailure {
-  if (error instanceof AuthError)
+function toActionError(error: unknown): ActionFailure {
+  if (error instanceof AuthError) {
+    if (error.code === "FORBIDDEN") logger.warn("auth.forbidden");
     return { ok: false, code: error.code, message: AUTH_MESSAGES[error.code] };
+  }
   if (error instanceof ZodError) {
     return {
       ok: false,
@@ -81,7 +84,7 @@ function toActionError(error: unknown, name: string): ActionFailure {
   if (error instanceof RateLimitError)
     return { ok: false, code: "RATE_LIMITED", message: retryMessage(error.retryAfterSeconds) };
   if (error instanceof AccountError) return { ok: false, code: error.code, message: error.message };
-  console.error(`[action] ${name} failed:`, error);
+  logger.error("action.failed", { error });
   return { ok: false, code: "INTERNAL", message: "Something went wrong. Try again." };
 }
 
@@ -102,28 +105,29 @@ export function defineAction<S extends ZodType, T, const A extends Access>(confi
   input: S;
   handler: (input: z.output<S>, context: Context<A>) => Promise<T>;
 }): (raw?: z.input<S>) => Promise<ActionResult<T>> {
-  return async (raw) => {
-    try {
-      let context: Context<Access>;
-      if (config.access === "public") {
-        context = { session: null };
-      } else if (config.access === "session") {
-        context = { session: await requireSession() };
-      } else if (typeof config.access === "string") {
-        context = { session: await requireRole(config.access) };
-      } else {
-        await requireRole("SUPERADMIN");
-        const targetId = z.object({ [config.access.canManage]: z.string().max(64) }).parse(raw)[
-          config.access.canManage
-        ];
-        context = await requireCanManage(targetId as string);
-      }
+  return (raw) =>
+    withLogContext({ requestId: crypto.randomUUID(), action: config.name }, async () => {
+      try {
+        let context: Context<Access>;
+        if (config.access === "public") {
+          context = { session: null };
+        } else if (config.access === "session") {
+          context = { session: await requireSession() };
+        } else if (typeof config.access === "string") {
+          context = { session: await requireRole(config.access) };
+        } else {
+          await requireRole("SUPERADMIN");
+          const targetId = z.object({ [config.access.canManage]: z.string().max(64) }).parse(raw)[
+            config.access.canManage
+          ];
+          context = await requireCanManage(targetId as string);
+        }
 
-      const input = config.input.parse(raw);
-      return { ok: true, data: await config.handler(input, context as Context<A>) };
-    } catch (error) {
-      unstable_rethrow(error);
-      return toActionError(error, config.name);
-    }
-  };
+        const input = config.input.parse(raw);
+        return { ok: true as const, data: await config.handler(input, context as Context<A>) };
+      } catch (error) {
+        unstable_rethrow(error);
+        return toActionError(error);
+      }
+    });
 }

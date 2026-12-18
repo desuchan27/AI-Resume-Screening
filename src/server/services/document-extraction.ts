@@ -18,6 +18,7 @@ import {
   PERSONAL_FIELD_KEYS,
   pickFirstMatch,
 } from "@/lib/applicant-fields";
+import { logger } from "@/lib/logger";
 
 export type SourceMatcher = {
   sourceKey: string;
@@ -54,19 +55,17 @@ export async function extractText(file: {
     return response.text || "";
   } catch (error) {
     if (error instanceof RateLimitError) {
-      console.warn("[Gemini] hourly call limit reached; text extraction skipped.");
+      logger.warn("gemini.rate_limited", { task: "text_extraction" });
       return "";
     }
     if (isGeminiRegionUnsupportedError(error)) {
       if (!regionWarningLogged) {
-        console.warn(
-          "[Gemini] Text extraction is unavailable in this region. Continuing without Gemini OCR.",
-        );
+        logger.warn("gemini.region_unsupported", { task: "text_extraction" });
         regionWarningLogged = true;
       }
       return "";
     }
-    console.error("Text extraction failed:", error);
+    logger.error("gemini.text_extraction_failed", { error });
     return "";
   }
 }
@@ -77,7 +76,7 @@ export async function extractTextFromKey(key: string): Promise<string> {
     return await extractText(await downloadUploadedFile(key));
   } catch (error) {
     if (!(error instanceof StorageError)) throw error;
-    console.warn(`[storage] skipped file ${key}: ${error.code}`);
+    logger.warn("upload.skipped", { key, code: error.code });
     return "";
   }
 }
@@ -268,10 +267,10 @@ async function extractValuesWithGemini(
     }
     return mapped;
   } catch (error) {
-    if (error instanceof AiOutputError) console.warn(`[prefill] ${error.message}`);
+    if (error instanceof AiOutputError) logger.warn("prefill.invalid_ai_output", { error });
     else if (error instanceof RateLimitError)
-      console.warn("[Gemini] hourly call limit reached; prefill extraction skipped.");
-    else console.error("Gemini structured extraction failed:", error);
+      logger.warn("gemini.rate_limited", { task: "prefill" });
+    else logger.error("prefill.failed", { error });
     return {};
   }
 }

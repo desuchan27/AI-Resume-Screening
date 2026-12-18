@@ -1,6 +1,7 @@
 import { ZodError } from "zod";
 import { RateLimitError, retryMessage } from "@/lib/rate-limit-error";
 import type { PublicApiErrorCode } from "@/server/public-api/contract";
+import { logger } from "@/lib/logger";
 
 export type { PublicApiErrorCode };
 
@@ -59,6 +60,6 @@ export function toErrorResponse(error: unknown, headers?: HeadersInit): Response
     });
   }
 
-  console.error("[public-api] unhandled error:", error);
+  logger.error("public_api.error", { error });
   return Response.json(errorBody("INTERNAL"), { status: 500, headers });
 }

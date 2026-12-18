@@ -70,8 +70,8 @@ async function fetchTemplateForStatus(status: ApplicationStatus) {
         message: result.data.message,
       };
     }
-  } catch (e) {
-    console.error("Failed to fetch template", e);
+  } catch {
+    // The modal opens with empty fields for the admin to fill in.
   }
   return null;
 }
