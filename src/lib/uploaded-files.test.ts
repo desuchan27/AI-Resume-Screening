@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { fileUrlFromKey, keyFromFileUrl, sniffMimeType, StorageError } from "@/lib/uploaded-files";
 

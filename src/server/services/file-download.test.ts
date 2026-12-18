@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { StorageError } from "@/lib/uploaded-files";
 import { downloadWithLimits, readWithLimit } from "@/server/services/file-download";

@@ -1,4 +1,4 @@
-import { test, type TestContext } from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { signRequest } from "@/lib/portal-signature";
@@ -47,8 +47,8 @@ const echo = publicRoute({
   handler: async ({ input, applicant }) => ({ greeting: `hi ${input.name}`, applicant }),
 });
 
-function silenceErrors(t: TestContext) {
-  t.mock.method(console, "error", () => {});
+function silenceErrors() {
+  vi.spyOn(console, "error").mockImplementation(() => {});
 }
 
 test("a signed request reaches the handler with the applicant context", async () => {
@@ -101,8 +101,8 @@ test("typed errors keep their code and status", async () => {
   assert.equal((await res.json()).error.code, "NOT_FOUND");
 });
 
-test("unknown errors become INTERNAL without their message", async (t) => {
-  silenceErrors(t);
+test("unknown errors become INTERNAL without their message", async () => {
+  silenceErrors();
   const route = publicRoute({
     handler: async () => {
       throw new Error('relation "secret_table" does not exist');
@@ -130,9 +130,9 @@ test("responses carry no CORS headers", async () => {
   assert.equal(res.headers.get("access-control-allow-origin"), null);
 });
 
-test("the portal's request ID is logged, and a malformed one is replaced", async (t) => {
+test("the portal's request ID is logged, and a malformed one is replaced", async () => {
   const lines: Record<string, unknown>[] = [];
-  t.mock.method(console, "info", (line: string) => lines.push(JSON.parse(line)));
+  vi.spyOn(console, "info").mockImplementation((line: string) => lines.push(JSON.parse(line)));
   const body = JSON.stringify({ name: "Ana" });
   const sent = request({ body });
   sent.headers.set("x-request-id", "portal-req-12345678");

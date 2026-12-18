@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { buildAccountSetupEmail } from "@/emails/account-setup";
 import { buildApplicationConfirmationEmail } from "@/emails/application-confirmation";

@@ -2,6 +2,8 @@
 // points at a closed port and the optional service keys stay unset.
 Object.assign(process.env, {
   NODE_ENV: "test",
+  // The team's own time zone, so date bugs that only show away from UTC fail on CI too.
+  TZ: "Asia/Manila",
   DATABASE_URL: "postgresql://test:test@127.0.0.1:1/test",
   BETTER_AUTH_SECRET: "test-better-auth-secret-".padEnd(48, "x"),
   BETTER_AUTH_URL: "http://localhost:3001",

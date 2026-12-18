@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { PublicFormGroup, PublicFormItem } from "@/server/public-api/contract";
 import { buildResponsesSchema } from "@/server/public-api/form-validation";
