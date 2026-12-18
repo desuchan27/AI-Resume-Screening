@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { deleteAbandonedUploads } from "@/server/public-api/uploads";
 import { env } from "@/env";
+import { logger } from "@/lib/logger";
 
 // Vercel Cron sends "Authorization: Bearer <CRON_SECRET>"; nothing else may trigger a deletion run.
 function authorized(req: Request): boolean {
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   try {
     return Response.json({ ok: true, deleted: await deleteAbandonedUploads() });
   } catch (error) {
-    console.error("[cron] upload cleanup failed:", error);
+    logger.error("upload.cleanup_failed", { error });
     return Response.json({ ok: false }, { status: 500 });
   }
 }

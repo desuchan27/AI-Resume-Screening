@@ -9,6 +9,7 @@ import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { assignableRoles, hasAtLeast, type Role } from "@/lib/roles";
 import { appUrl } from "@/server/app-url";
 import { sendAccountSetupEmail } from "@/server/services/email/admin";
+import { logger } from "@/lib/logger";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -150,6 +151,7 @@ export async function createFirstOwner(input: FirstOwnerInput): Promise<string> 
     await tx.execute(sql`select pg_advisory_xact_lock(${BOOTSTRAP_LOCK_ID})`);
     const [{ total }] = await tx.select({ total: count() }).from(user);
     if (total > 0) {
+      logger.warn("auth.bootstrap_closed");
       throw new AccountError("BOOTSTRAP_CLOSED", "Setup is already complete. Sign in instead.");
     }
     const userId = crypto.randomUUID();

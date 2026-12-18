@@ -8,6 +8,7 @@ import { email } from "@/schemas/common";
 import { ActionError, defineAction } from "@/server/actions/define-action";
 import { appUrl } from "@/server/app-url";
 import { enforceLimit } from "@/server/services/rate-limit";
+import { logger } from "@/lib/logger";
 
 export const requestPasswordReset = defineAction({
   name: "requestPasswordReset",
@@ -23,7 +24,7 @@ export const requestPasswordReset = defineAction({
       });
     } catch (error) {
       // Same answer either way, so the form can't be used to find out which emails have accounts.
-      console.error("Password reset request error:", error);
+      logger.warn("auth.password_reset_request_failed", { error });
     }
   },
 });
@@ -42,7 +43,7 @@ export const resetPassword = defineAction({
     try {
       await auth.api.resetPassword({ body: { token, newPassword }, headers: await headers() });
     } catch (error) {
-      console.error("Password reset error:", error);
+      logger.warn("auth.password_reset_failed", { error });
       throw new ActionError(
         "INVALID_TOKEN",
         "Failed to reset password. The link may be invalid or expired.",

@@ -12,6 +12,7 @@ import {
   screeningResult,
   type ScreeningResult,
 } from "@/schemas/ai-screening";
+import { logger } from "@/lib/logger";
 import { analysisModel, getGeminiClient } from "@/server/services/gemini";
 import { enforceLimit } from "@/server/services/rate-limit";
 import type { AIScreeningResult, RedFlagAnalysis } from "@/types/job";
@@ -204,5 +205,6 @@ export async function analyzeApplication(input: AnalysisInput): Promise<AIScreen
   const signals = detectInjectionSignals(
     [answers, ...input.applicant.documents.map((document) => document.text)].join("\n"),
   );
+  if (signals.length > 0) logger.warn("prompt.injection_suspected", { signals });
   return toStoredResult(input, output, signals);
 }

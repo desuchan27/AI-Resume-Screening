@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { RateLimitError } from "@/lib/rate-limit-error";
 import { env } from "@/env";
+import { logger } from "@/lib/logger";
 
 export { RateLimitError };
 
@@ -74,10 +75,13 @@ export async function enforceLimit(rule: RateLimitRule, identifier: string): Pro
       );
     } catch (error) {
       if (rule === "gemini-global") throw error;
-      console.warn(`[rate-limit] ${rule} not enforced, counter store failed:`, error);
+      logger.warn("rate_limit.store_failed", { rule, error });
       return;
     }
-    if (!result.allowed) throw new RateLimitError(result.retryAfter);
+    if (!result.allowed) {
+      logger.info("rate_limit.hit", { rule, windowSeconds: window.seconds });
+      throw new RateLimitError(result.retryAfter);
+    }
   }
 }
 
@@ -89,7 +93,7 @@ export const authRateLimitStorage = {
       const result = await consumeWindow(`auth:${rule.window}:${key}`, rule.max, rule.window);
       return { allowed: result.allowed, retryAfter: result.allowed ? null : result.retryAfter };
     } catch (error) {
-      console.warn("[rate-limit] auth limit not enforced, counter store failed:", error);
+      logger.warn("rate_limit.store_failed", { rule: "auth", error });
       return { allowed: true, retryAfter: null };
     }
   },

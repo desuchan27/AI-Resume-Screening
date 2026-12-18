@@ -18,6 +18,7 @@ import { extractTextFromKey } from "@/server/services/document-extraction";
 import { sendApplicationConfirmation } from "@/server/services/email/applicant";
 import { keyFromFileUrl } from "@/server/services/storage";
 import { recomputeAndPersistSawScoresForJob } from "@/server/services/saw";
+import { logger } from "@/lib/logger";
 
 export class ScreeningError extends Error {
   constructor(message: string) {
@@ -90,7 +91,7 @@ function attachmentKey(attachment: LoadedApplication["attachments"][number]): st
     return attachment.fileKey ?? keyFromFileUrl(attachment.fileUrl);
   } catch (error) {
     if (!(error instanceof StorageError)) throw error;
-    console.warn(`[screening] skipped attachment ${attachment.id}: ${error.code}`);
+    logger.warn("screening.attachment_skipped", { attachmentId: attachment.id, code: error.code });
     return null;
   }
 }
@@ -226,26 +227,27 @@ export async function runScreening(applicationId: string): Promise<void> {
   try {
     loaded = await loadApplication(applicationId);
   } catch (error) {
-    console.error(`[screening] could not load ${applicationId}:`, error);
+    logger.error("screening.load_failed", { applicationId, error });
     return;
   }
 
   try {
     await sendConfirmation(loaded);
   } catch (error) {
-    console.error(`[screening] confirmation email failed for ${applicationId}:`, error);
+    logger.error("email.failed", { kind: "application_confirmation", applicationId, error });
   }
 
   try {
     await analyzeStoredApplication(applicationId);
+    logger.info("screening.completed", { applicationId });
   } catch (error) {
     if (error instanceof ScreeningError) {
       // Usually the applicant resubmitted meanwhile, which deleted this application.
-      console.info(`[screening] analysis skipped for ${applicationId}: ${error.message}`);
+      logger.info("screening.skipped", { applicationId, reason: error.message });
     } else if (error instanceof GeminiNotConfiguredError) {
-      console.warn(`[screening] analysis skipped for ${applicationId}: ${error.message}`);
+      logger.warn("screening.skipped", { applicationId, reason: "gemini_not_configured" });
     } else {
-      console.error(`[screening] analysis failed for ${applicationId}:`, error);
+      logger.error("screening.failed", { applicationId, error });
     }
   }
 }

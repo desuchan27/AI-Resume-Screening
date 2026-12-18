@@ -129,3 +129,17 @@ test("responses carry no CORS headers", async () => {
   const res = await echo(request({ body: JSON.stringify({ name: "Ana" }) }), context);
   assert.equal(res.headers.get("access-control-allow-origin"), null);
 });
+
+test("the portal's request ID is logged, and a malformed one is replaced", async (t) => {
+  const lines: Record<string, unknown>[] = [];
+  t.mock.method(console, "info", (line: string) => lines.push(JSON.parse(line)));
+  const body = JSON.stringify({ name: "Ana" });
+  const sent = request({ body });
+  sent.headers.set("x-request-id", "portal-req-12345678");
+  await echo(sent, context);
+  const forged = request({ body });
+  forged.headers.set("x-request-id", "bad id; DROP");
+  await echo(forged, context);
+  assert.equal(lines[0].requestId, "portal-req-12345678");
+  assert.match(String(lines[1].requestId), /^[0-9a-f-]{36}$/);
+});
