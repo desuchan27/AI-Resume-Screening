@@ -3,6 +3,7 @@ import { buildApplicantMessageEmail } from "@/emails/applicant-message";
 import { buildApplicationConfirmationEmail } from "@/emails/application-confirmation";
 import { buildVerificationCodeEmail } from "@/emails/verification-code";
 import { isEmailConfigured, sendEmail, type SendResult } from "@/server/services/email/client";
+import { env } from "@/env";
 
 export function sendApplicantMessage(input: {
   to: string;
@@ -36,7 +37,7 @@ export async function sendVerificationCode(
   input: Parameters<typeof buildVerificationCodeEmail>[0],
 ): Promise<boolean> {
   // Locally, without email configured, the code is printed so the application flow can still be tested.
-  if (!isEmailConfigured() && process.env.NODE_ENV !== "production") {
+  if (!isEmailConfigured() && env.NODE_ENV !== "production") {
     console.info(`[email verification] email is off; code for ${to}: ${input.code}`);
     return true;
   }

@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+// Imported for its check: dev, build and start stop with a clear message when the environment is invalid.
+import "./src/env";
 
 // The Content-Security-Policy is set per request in src/proxy.ts because it carries a nonce.
 const securityHeaders = [

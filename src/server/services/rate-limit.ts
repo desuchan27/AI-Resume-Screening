@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { RateLimitError } from "@/lib/rate-limit-error";
+import { env } from "@/env";
 
 export { RateLimitError };
 
@@ -55,7 +56,7 @@ export async function consumeWindow(
 }
 
 function enabled(): boolean {
-  return process.env.RATE_LIMIT_ENABLED !== "false";
+  return env.RATE_LIMIT_ENABLED;
 }
 
 // Fails open when the counter store is unreachable, so a database hiccup doesn't block applicants;

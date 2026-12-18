@@ -1,9 +1,10 @@
 import { timingSafeEqual } from "node:crypto";
 import { deleteAbandonedUploads } from "@/server/public-api/uploads";
+import { env } from "@/env";
 
 // Vercel Cron sends "Authorization: Bearer <CRON_SECRET>"; nothing else may trigger a deletion run.
 function authorized(req: Request): boolean {
-  const secret = process.env.CRON_SECRET;
+  const secret = env.CRON_SECRET;
   if (!secret) return false;
   const expected = Buffer.from(`Bearer ${secret}`);
   const actual = Buffer.from(req.headers.get("authorization") ?? "");
