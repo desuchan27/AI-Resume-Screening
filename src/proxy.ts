@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 import { buildContentSecurityPolicy, createNonce, CSP_HEADER } from "@/lib/csp";
+import { env } from "@/env";
 
 const PUBLIC_PAGES = /^\/(login|getting-started|reset-password|setup-password)(\/|$)/;
 
@@ -23,7 +24,7 @@ export function proxy(request: NextRequest) {
 function withContentSecurityPolicy(request: NextRequest): NextResponse {
   const policy = buildContentSecurityPolicy({
     nonce: createNonce(),
-    isDev: process.env.NODE_ENV === "development",
+    isDev: env.NODE_ENV === "development",
     allow: CSP_ALLOW,
   });
   // Next.js reads the nonce from the request's policy and adds it to its own scripts.
