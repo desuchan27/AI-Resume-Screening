@@ -82,6 +82,7 @@ export function prefillResponseSchema(allowedKeys: string[]): Schema {
     properties: {
       values: {
         type: Type.ARRAY,
+        maxItems: "100",
         items: {
           type: Type.OBJECT,
           properties: {

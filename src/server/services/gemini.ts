@@ -22,7 +22,7 @@ export function getGeminiClient(): GoogleGenAI {
   return client;
 }
 
-// Model names live in env so a model upgrade doesn't need a deploy.
+// Model names live in env so switching models is a config change, not a code change.
 export function analysisModel(): string {
   return process.env.GEMINI_ANALYSIS_MODEL?.trim() || "gemini-2.5-pro";
 }

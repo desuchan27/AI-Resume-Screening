@@ -106,7 +106,6 @@ async function analyze(loaded: LoadedApplication): Promise<void> {
       id: qualification.id,
       name: qualification.name,
       description: qualification.description || undefined,
-      weight: qualification.weight || 0,
     })),
     documentRequirements: requirements.map((requirement) => ({
       name: requirement.name,

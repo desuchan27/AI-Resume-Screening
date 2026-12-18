@@ -8,7 +8,7 @@ import type { AIScreeningResult, RedFlagAnalysis } from "@/types/job";
 
 export type AnalysisInput = {
   jobDescription: string;
-  qualifications: { id: string; name: string; description?: string; weight?: number }[];
+  qualifications: { id: string; name: string; description?: string }[];
   documentRequirements: { name: string; description?: string; isMandatory: boolean }[];
   applicant: {
     personalInfo: Record<string, unknown>;
@@ -74,11 +74,10 @@ function documentCheckFor(fileName: string, checks: ScreeningResult["documentChe
   const name = normalizeName(fileName);
   return checks.find((check) => {
     const requirement = normalizeName(check.requirementName);
-    return requirement && (name === requirement || name.startsWith(`${requirement} -`) || name.includes(requirement));
+    return requirement !== "" && name.includes(requirement);
   });
 }
 
-// Maps the validated model output into the stored AIScreeningResult shape the admin pages read.
 // Missing qualifications score 0; the average here is only a display value, the ranking uses SAW.
 function toStoredResult(input: AnalysisInput, output: ScreeningResult, signals: string[]): AIScreeningResult {
   const scores = new Map(output.qualificationScores.map((entry) => [entry.qualificationId, entry]));
