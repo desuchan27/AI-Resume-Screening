@@ -1,5 +1,5 @@
 import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import {
   getBestMatchedValue,
