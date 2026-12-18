@@ -272,6 +272,14 @@ export const emailVerification = pgTable("email_verification", {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }).enableRLS();
 
+// Fixed-window request counters for rate limits (src/server/services/rate-limit.ts), shared by every
+// server instance. One row per rule, window length and identifier.
+export const rateLimitCounter = pgTable("rate_limit", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull(),
+}).enableRLS();
+
 export const applicationFormResponse = pgTable("application_form_response", {
   id: text("id").primaryKey(),
   jobApplicationId: text("job_application_id")

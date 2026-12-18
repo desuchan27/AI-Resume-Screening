@@ -42,13 +42,13 @@ function ResetPasswordContent() {
     }
 
     try {
-      const result = await requestPasswordReset(email);
+      const result = await requestPasswordReset({ email });
 
-      if (result.success) {
+      if (result.ok) {
         setSuccess(true);
         setEmail("");
       } else {
-        setError(result.error || "Failed to send reset email");
+        setError(result.message);
       }
     } catch (error) {
       setError("An unexpected error occurred");

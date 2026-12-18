@@ -12,11 +12,11 @@ export default function JobHistoryRedirect() {
 
   useEffect(() => {
     async function redirectToLatest() {
-      const result = await getBatchesBySlug(slug);
+      const result = await getBatchesBySlug({ slug });
       
-      if (result.success && result.batches && result.batches.length > 0) {
+      if (result.ok && result.data.length > 0) {
         // Batches are already sorted by closedAt desc, so first is latest
-        const latestBatch = result.batches[0];
+        const latestBatch = result.data[0];
         router.replace(`/history/${slug}/${formatBatchUrl(latestBatch)}`);
       } else {
         // No batches found, redirect to main history page

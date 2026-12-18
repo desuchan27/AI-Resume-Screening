@@ -5,6 +5,7 @@ import { schema } from "@/db/schema"
 import { nextCookies } from "better-auth/next-js";
 import { APIError } from "better-auth/api";
 import { MIN_PASSWORD_LENGTH, PASSWORD_RESET_LINK_MINUTES } from "@/lib/password-policy";
+import { authRateLimitStorage } from "@/server/services/rate-limit";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
@@ -51,6 +52,20 @@ export const auth = betterAuth({
         },
       },
     },
+  },
+  // Limits for direct calls to /api/auth/*, counted in the shared rate_limit table so they hold
+  // across server instances. Vercel sets x-forwarded-for, which is better-auth's default IP header.
+  rateLimit: {
+    enabled: process.env.RATE_LIMIT_ENABLED !== "false",
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/request-password-reset": { window: 900, max: 3 },
+      "/forget-password": { window: 900, max: 3 },
+      "/reset-password": { window: 900, max: 5 },
+    },
+    customStorage: authRateLimitStorage,
   },
   plugins: [nextCookies()],
 });
