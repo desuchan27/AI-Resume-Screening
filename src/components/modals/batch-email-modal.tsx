@@ -96,8 +96,7 @@ export function BatchEmailModal({
               /{jobTitle}/g,
               jobTitle,
             );
-          } catch (e) {
-            console.error(`Failed to fetch template for ${status}`, e);
+          } catch {
             newTemplates[status] = { subject: "", message: "" };
           }
         }),
@@ -208,8 +207,7 @@ export function BatchEmailModal({
         setLoading(false);
         setSendingProgress(null);
       }, 1000);
-    } catch (error) {
-      console.error("Batch send error:", error);
+    } catch {
       alert("An error occurred during batch sending. Some emails may not have sent.");
       setLoading(false);
     }

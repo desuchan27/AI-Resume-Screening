@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { db } from "@/db/drizzle";
 import { emailLogs } from "@/db/schema";
 import { env } from "@/env";
+import { logger } from "@/lib/logger";
 
 export type SendResult = { ok: true } | { ok: false; reason: "NOT_CONFIGURED" | "DELIVERY_FAILED" };
 
@@ -32,7 +33,7 @@ export async function sendEmail(input: {
 }): Promise<SendResult> {
   const config = getConfig();
   if (!config) {
-    console.error("Email is not configured: set RESEND_API_KEY and EMAIL_FROM.");
+    logger.error("email.not_configured");
     return { ok: false, reason: "NOT_CONFIGURED" };
   }
 
@@ -45,12 +46,13 @@ export async function sendEmail(input: {
       html: input.html,
     });
     if (error) {
-      console.error("Resend error:", error);
+      logger.error("email.failed", { error });
     } else {
       delivered = true;
+      logger.info("email.sent");
     }
   } catch (error) {
-    console.error("Failed to send email:", error);
+    logger.error("email.failed", { error });
   }
 
   try {
@@ -62,7 +64,7 @@ export async function sendEmail(input: {
       status: delivered ? "SENT" : "FAILED",
     });
   } catch (error) {
-    console.error("Failed to log email:", error);
+    logger.error("email.log_failed", { error });
   }
 
   return delivered ? { ok: true } : { ok: false, reason: "DELIVERY_FAILED" };

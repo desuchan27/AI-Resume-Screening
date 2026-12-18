@@ -16,6 +16,7 @@ import {
   sendPasswordResetLink,
   updateAdminAccount,
 } from "@/server/services/admin-accounts";
+import { logger } from "@/lib/logger";
 
 const token = z.string().min(1).max(500);
 const targetId = z.object({ id });
@@ -44,7 +45,7 @@ export const signIn = defineAction({
     try {
       await auth.api.signInEmail({ body: { email, password } });
     } catch (error) {
-      console.error("Sign in error:", error);
+      logger.warn("auth.sign_in_failed", { error });
       throw new ActionError("INVALID_CREDENTIALS", "Invalid email or password.");
     }
   },

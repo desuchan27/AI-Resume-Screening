@@ -32,9 +32,8 @@ export function ForgotPasswordForm() {
       } else {
         setError(result.message);
       }
-    } catch (error) {
+    } catch {
       setError("An unexpected error occurred");
-      console.error(error);
     } finally {
       setLoading(false);
     }

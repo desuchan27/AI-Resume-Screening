@@ -7,6 +7,7 @@ import { enforceLimit } from "@/server/services/rate-limit";
 import type { ApplicantContext } from "@/server/public-api/auth";
 import type { RegisterUploadInput } from "@/server/public-api/contract";
 import { PublicApiError, type FieldError } from "@/server/public-api/errors";
+import { logger } from "@/lib/logger";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type OwnedKey = { key: string; path: string };
@@ -38,6 +39,7 @@ export async function registerUpload(input: RegisterUploadInput, applicant: Appl
       sizeBytes: input.size,
     })
     .onConflictDoNothing();
+  logger.info("upload.registered", { key: input.key, kind: input.kind, sizeBytes: input.size });
   return { registered: true as const };
 }
 
@@ -60,6 +62,7 @@ export async function removeUpload(key: string, applicant: ApplicantContext) {
 
   await deleteStoredFiles([key]);
   await db.delete(applicantUpload).where(eq(applicantUpload.key, key));
+  logger.info("upload.removed", { key });
   return { removed: true as const };
 }
 
@@ -133,5 +136,6 @@ export async function deleteAbandonedUploads(): Promise<number> {
 
   await deleteStoredFiles(keys);
   await db.delete(applicantUpload).where(inArray(applicantUpload.key, keys));
+  logger.info("upload.cleanup", { deleted: keys.length });
   return keys.length;
 }

@@ -84,8 +84,7 @@ export function ApplicantApplicationsTable({ applications }: ApplicantApplicatio
 
       setStatusChanges({});
       router.refresh();
-    } catch (error) {
-      console.error("Failed to save status changes:", error);
+    } catch {
       alert("Failed to save changes. Please try again.");
     } finally {
       setIsSaving(false);

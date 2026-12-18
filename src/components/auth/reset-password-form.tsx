@@ -64,9 +64,8 @@ export function ResetPasswordForm({ token }: { token: string }) {
       } else {
         setError(result.message);
       }
-    } catch (error) {
+    } catch {
       setError("An unexpected error occurred");
-      console.error(error);
     } finally {
       setLoading(false);
     }
