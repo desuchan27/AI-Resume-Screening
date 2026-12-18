@@ -47,13 +47,13 @@ export function NewAdminForm() {
       return setError("Passwords do not match!");
 
     try {
-      const result = await createFirstOwnerAction(
-        formData.email,
-        formData.password,
-        formData.firstName,
-        formData.middleInitial,
-        formData.lastName
-      );
+      const result = await createFirstOwnerAction({
+        email: formData.email,
+        password: formData.password,
+        firstName: formData.firstName,
+        middleInitial: formData.middleInitial,
+        lastName: formData.lastName,
+      });
 
       if (result.ok) {
         setSuccess(true);
@@ -228,13 +228,13 @@ export function LoginForm() {
     }
 
     try {
-      const result = await signIn(formData.email, formData.password);
+      const result = await signIn({ email: formData.email, password: formData.password });
 
-      if (result.success) {
+      if (result.ok) {
         router.push("/");
         router.refresh();
       } else {
-        setError((result.error as string) || "Invalid email or password!");
+        setError(result.message);
       }
     } catch (error) {
       return error;

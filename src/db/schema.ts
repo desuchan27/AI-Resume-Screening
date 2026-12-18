@@ -250,6 +250,9 @@ export const jobApplication = pgTable("job_application", {
   // UploadThing key of the photo; null on rows saved before keys were stored.
   imageKey: text("image_key"),
   analysisStatus: analysisStatusEnum("analysis_status").default("PENDING").notNull(),
+  // Null on rows saved before consent was captured from the applicant (it used to be hard-coded).
+  consentGivenAt: timestamp("consent_given_at", { withTimezone: true }),
+  consentNoticeVersion: text("consent_notice_version"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
@@ -270,6 +273,14 @@ export const emailVerification = pgTable("email_verification", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}).enableRLS();
+
+// Fixed-window request counters for rate limits (src/server/services/rate-limit.ts), shared by every
+// server instance. One row per rule, window length and identifier.
+export const rateLimitCounter = pgTable("rate_limit", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull(),
 }).enableRLS();
 
 export const applicationFormResponse = pgTable("application_form_response", {

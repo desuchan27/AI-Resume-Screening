@@ -55,7 +55,7 @@ export function AdminForm({ admin, assignableRoles, onClose }: AdminFormProps) {
       };
 
       if (admin) {
-        const result = await updateAdmin(admin.id, input);
+        const result = await updateAdmin({ id: admin.id, ...input });
         if (!result.ok) {
           setError(result.message);
           return;
@@ -67,7 +67,7 @@ export function AdminForm({ admin, assignableRoles, onClose }: AdminFormProps) {
           return;
         }
         alert(
-          result.emailSent
+          result.data.emailSent
             ? `Account created. A setup link was emailed to ${input.email}.`
             : "Account created, but the setup email didn't send. Use \"Resend link\" in the list to try again.",
         );

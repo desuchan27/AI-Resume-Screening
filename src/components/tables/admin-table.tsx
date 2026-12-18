@@ -129,18 +129,18 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     setAdminToDelete(admin);
     setJobCount(null);
     setShowDeleteConfirm(true);
-    const result = await getAdminJobCount(admin.id);
-    if (result.ok) setJobCount(result.jobCount);
+    const result = await getAdminJobCount({ id: admin.id });
+    if (result.ok) setJobCount(result.data);
   };
 
   const handleResendLink = async (admin: Admin) => {
     setSendingId(admin.id);
-    const result = await resendAdminSetupLink(admin.id);
+    const result = await resendAdminSetupLink({ id: admin.id });
     setSendingId(null);
     if (!result.ok) {
       alert(result.message);
     } else {
-      alert(result.emailSent ? `A new setup link was emailed to ${admin.email}. Earlier links no longer work.` : "The setup email didn't send. Try again later.");
+      alert(result.data.emailSent ? `A new setup link was emailed to ${admin.email}. Earlier links no longer work.` : "The setup email didn't send. Try again later.");
       router.refresh();
     }
   };
@@ -148,7 +148,7 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
   const handleResetLink = async (admin: Admin) => {
     if (!confirm(`Email a password reset link to ${admin.email}?`)) return;
     setSendingId(admin.id);
-    const result = await sendAdminResetLink(admin.id);
+    const result = await sendAdminResetLink({ id: admin.id });
     setSendingId(null);
     alert(result.ok ? `A password reset link was emailed to ${admin.email}.` : result.message);
   };
@@ -157,7 +157,7 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     if (!adminToDelete) return;
 
     setDeletingId(adminToDelete.id);
-    const result = await deleteAdmin(adminToDelete.id);
+    const result = await deleteAdmin({ id: adminToDelete.id });
 
     if (result.ok) {
       setShowDeleteConfirm(false);

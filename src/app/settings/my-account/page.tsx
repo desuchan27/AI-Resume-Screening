@@ -16,7 +16,7 @@ export default async function MyAccountPage() {
   // Fetch current user's data
   const result = await getCurrentUser();
 
-  if (!result.success || !result.user) {
+  if (!result.ok) {
     return (
       <p className="text-red-600">Failed to load account information.</p>
     );
@@ -25,7 +25,7 @@ export default async function MyAccountPage() {
   return (
     <>
       <Separator />
-      <MyAccountForm user={result.user} />
+      <MyAccountForm user={result.data} />
     </>
   );
 }

@@ -62,11 +62,11 @@ interface MessageModalProps {
 async function fetchTemplateForStatus(status: ApplicationStatus) {
   try {
     const { getEmailTemplate } = await import("@/server/actions/email-templates");
-    const result = await getEmailTemplate(status);
-    if (result.success && result.template) {
+    const result = await getEmailTemplate({ status });
+    if (result.ok) {
         return {
-            subject: result.template.subject,
-            message: result.template.message
+            subject: result.data.subject,
+            message: result.data.message
         };
     }
   } catch (e) {
@@ -102,7 +102,8 @@ function MessageModal({
       const initialize = async () => {
           if (isInterview) {
               try {
-                  const { interview } = await getInterviewByApplicationId(applicantId);
+                  const result = await getInterviewByApplicationId({ applicationId: applicantId });
+                  const interview = result.ok ? result.data : null;
                   if (interview) {
                       setInterviewId(interview.id);
                       if (interview.date) {
@@ -192,16 +193,12 @@ function MessageModal({
          }
 
          if (interviewId) {
-             await updateInterview(interviewId, {
-                 jobApplicationId: applicantId,
-                 date: interviewDate,
-                 location,
-                 notes
-             });
+             const updated = await updateInterview({ id: interviewId, date: interviewDate, location, notes });
+             if (!updated.ok) throw new Error(updated.message);
              // updateInterview doesn't send email, so the message is sent below.
          } else {
              // createInterview sends the email itself.
-             await createInterview({
+             const created = await createInterview({
                  jobApplicationId: applicantId,
                  date: interviewDate,
                  location,
@@ -211,6 +208,7 @@ function MessageModal({
                      message: finalMessage
                  }
              });
+             if (!created.ok) throw new Error(created.message);
              emailSent = true;
          }
       }

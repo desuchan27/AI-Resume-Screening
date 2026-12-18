@@ -10,9 +10,9 @@ type PageProps = {
 
 export default async function JobDetailPage({ params }: PageProps) {
   const { slug } = await params;
-  const result = await getJobBySlug(slug);
+  const result = await getJobBySlug({ slug });
 
-  if (!result.success || !result.job) {
+  if (!result.ok) {
     notFound();
   }
 

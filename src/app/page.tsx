@@ -432,20 +432,20 @@ export default function Home() {
         getRecentApplications(),
       ]);
 
-      if (jobsResult.success && jobsResult.jobs) {
-        setJobs(jobsResult.jobs);
+      if (jobsResult.ok) {
+        setJobs(jobsResult.data);
       }
-      if (pinnedResult.success && pinnedResult.pinnedJobs) {
-        setPinnedJobs(pinnedResult.pinnedJobs);
+      if (pinnedResult.ok) {
+        setPinnedJobs(pinnedResult.data);
       }
-      if (draftResult.success && draftResult.jobs) {
-        setDraftJobs(draftResult.jobs);
+      if (draftResult.ok) {
+        setDraftJobs(draftResult.data);
       }
-      if (interviewsResult.success && interviewsResult.applicants) {
-        setInterviews(interviewsResult.applicants);
+      if (interviewsResult.ok) {
+        setInterviews(interviewsResult.data);
       }
-      if (recentResult.success && recentResult.applications) {
-        setRecentApps(recentResult.applications);
+      if (recentResult.ok) {
+        setRecentApps(recentResult.data);
       }
 
       setLoading(false);
@@ -458,8 +458,8 @@ export default function Home() {
   }, []);
 
   const handleUnpin = async (jobId: string) => {
-    const result = await unpinJob(jobId);
-    if (result.success) {
+    const result = await unpinJob({ jobId });
+    if (result.ok) {
       setPinnedJobs((prev) => prev.filter((job) => job.jobId !== jobId));
     }
   };
