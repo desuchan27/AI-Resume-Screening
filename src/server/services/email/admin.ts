@@ -6,6 +6,7 @@ import { buildAccountSetupEmail } from "@/emails/account-setup";
 import { buildPasswordResetEmail } from "@/emails/password-reset";
 import { PASSWORD_RESET_LINK_MINUTES } from "@/lib/password-policy";
 import { isEmailConfigured, sendEmail } from "@/server/services/email/client";
+import { env } from "@/env";
 
 type Recipient = { email: string; firstName: string; lastName: string };
 
@@ -15,7 +16,7 @@ export async function sendAccountSetupEmail(
   expiresIn: string,
 ): Promise<boolean> {
   // Locally, without email configured, the link is printed so the setup flow can still be tested.
-  if (!isEmailConfigured() && process.env.NODE_ENV !== "production") {
+  if (!isEmailConfigured() && env.NODE_ENV !== "production") {
     console.info(`[account setup] email is off; setup link for ${to.email}: ${setupLink}`);
     return false;
   }

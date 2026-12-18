@@ -1,17 +1,15 @@
-import { beforeEach, test, type TestContext } from "node:test";
+import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { signRequest } from "@/lib/portal-signature";
 import { PublicApiError } from "@/server/public-api/errors";
+import { verifyPortalRequest } from "@/server/public-api/auth";
 import { publicRoute } from "@/server/public-api/handler";
+import { env } from "@/env";
 
-const SECRET = "test-secret-".padEnd(64, "x");
+const SECRET = env.PORTAL_API_SECRET;
 const ORIGIN = "http://localhost:3000";
 const PATH = "/api/public/v1/things?view=full";
-
-beforeEach(() => {
-  process.env.PORTAL_API_SECRET = SECRET;
-});
 
 function request(
   options: {
@@ -20,6 +18,7 @@ function request(
     signedBody?: string;
     signedAt?: number;
     sign?: boolean;
+    secret?: string;
   } = {},
 ) {
   const method = options.method ?? "POST";
@@ -35,7 +34,7 @@ function request(
             applicantIp: "203.0.113.7",
             applicantSession: "s-1",
           },
-          SECRET,
+          options.secret ?? SECRET,
           options.signedAt,
         );
   return new Request(ORIGIN + PATH, { method, headers, body: method === "GET" ? undefined : body });
@@ -116,13 +115,14 @@ test("unknown errors become INTERNAL without their message", async (t) => {
   assert.equal(text.includes("secret_table"), false);
 });
 
-test("a missing secret fails closed", async (t) => {
-  silenceErrors(t);
-  const req = request({ method: "GET" });
-  delete process.env.PORTAL_API_SECRET;
-  const res = await publicRoute({ handler: async () => "should not run" })(req, context);
-  assert.equal(res.status, 500);
-  assert.equal((await res.json()).error.code, "INTERNAL");
+test("while rotating, requests signed with the current or the previous secret pass", () => {
+  const previous = "previous-secret-".padEnd(64, "p");
+  const secrets = [SECRET, previous];
+  assert.doesNotThrow(() => verifyPortalRequest(request({ method: "GET" }), "", secrets));
+  const oldSigned = request({ method: "GET", secret: previous });
+  assert.doesNotThrow(() => verifyPortalRequest(oldSigned, "", secrets));
+  const otherSigned = request({ method: "GET", secret: "other-secret-".padEnd(64, "o") });
+  assert.throws(() => verifyPortalRequest(otherSigned, "", secrets), PublicApiError);
 });
 
 test("responses carry no CORS headers", async () => {

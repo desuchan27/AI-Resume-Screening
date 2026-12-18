@@ -2,6 +2,7 @@ import "server-only";
 import { Resend } from "resend";
 import { db } from "@/db/drizzle";
 import { emailLogs } from "@/db/schema";
+import { env } from "@/env";
 
 export type SendResult = { ok: true } | { ok: false; reason: "NOT_CONFIGURED" | "DELIVERY_FAILED" };
 
@@ -9,8 +10,8 @@ let client: Resend | null = null;
 
 // Created on first use: the Resend constructor throws without a key, and without one the app should still run.
 function getConfig(): { resend: Resend; from: string } | null {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
+  const apiKey = env.RESEND_API_KEY;
+  const from = env.EMAIL_FROM;
   if (!apiKey || !from) {
     return null;
   }

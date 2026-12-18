@@ -7,12 +7,13 @@ import {
   type AllowedMimeType,
 } from "@/lib/uploaded-files";
 import { downloadWithLimits, MAX_DOWNLOAD_BYTES } from "@/server/services/file-download";
+import { env } from "@/env";
 
 const DOWNLOAD_TIMEOUT_MS = 15_000;
 const APP_ID_PATTERN = /^[a-z0-9]+$/i;
 
 function appIdFromToken(): string | undefined {
-  const token = process.env.UPLOADTHING_TOKEN?.trim();
+  const token = env.UPLOADTHING_TOKEN;
   if (!token) return undefined;
   try {
     const appId: unknown = JSON.parse(Buffer.from(token, "base64").toString("utf8")).appId;
@@ -25,7 +26,7 @@ function appIdFromToken(): string | undefined {
 // UPLOADTHING_APP_ID must be the app the portal uploads into; without it, the ID inside UPLOADTHING_TOKEN
 // is used. Either way it becomes part of every download host, so anything but letters and digits is refused.
 function uploadThingAppId(): string {
-  const appId = process.env.UPLOADTHING_APP_ID?.trim() || appIdFromToken();
+  const appId = env.UPLOADTHING_APP_ID || appIdFromToken();
   if (!appId || !APP_ID_PATTERN.test(appId)) throw new StorageError("NOT_CONFIGURED");
   return appId;
 }
@@ -51,7 +52,7 @@ let utapi: UTApi | null = null;
 
 export async function deleteStoredFiles(keys: string[]): Promise<void> {
   if (keys.length === 0) return;
-  const token = process.env.UPLOADTHING_TOKEN?.trim();
+  const token = env.UPLOADTHING_TOKEN;
   if (!token) throw new StorageError("NOT_CONFIGURED");
   utapi ??= new UTApi({ token });
   const result = await utapi.deleteFiles(keys);
