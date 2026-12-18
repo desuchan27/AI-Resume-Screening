@@ -1,16 +1,25 @@
 "use server";
+
 import { headers } from "next/headers";
+import { eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { user } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { eq } from "drizzle-orm";
-import { requireSession } from "@/server/auth/guards";
+import { noInput } from "@/schemas/common";
+import { changePasswordSchema, myAccountSchema } from "@/schemas/account";
+import { ActionError, defineAction } from "@/server/actions/define-action";
 
-export const getCurrentUser = async () => {
-  const session = await requireSession();
+function isUniqueViolation(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: string } })?.cause;
+  return (error as { code?: string })?.code === "23505" || cause?.code === "23505";
+}
 
-  try {
-    const currentUser = await db
+export const getCurrentUser = defineAction({
+  name: "getCurrentUser",
+  access: "session",
+  input: noInput,
+  handler: async (_, { session }) => {
+    const [currentUser] = await db
       .select({
         id: user.id,
         name: user.name,
@@ -23,71 +32,44 @@ export const getCurrentUser = async () => {
       .from(user)
       .where(eq(user.id, session.user.id))
       .limit(1);
+    if (!currentUser) throw new ActionError("NOT_FOUND", "User not found.");
+    return currentUser;
+  },
+});
 
-    if (!currentUser[0]) {
-      return { success: false, message: "User not found" };
+export const updateMyAccount = defineAction({
+  name: "updateMyAccount",
+  access: "session",
+  input: myAccountSchema,
+  handler: async ({ firstName, middleInitial, lastName, email }, { session }) => {
+    const name = `${firstName} ${middleInitial ? `${middleInitial}.` : ""} ${lastName}`;
+    try {
+      await db
+        .update(user)
+        .set({ firstName, middleInitial: middleInitial || null, lastName, email, name })
+        .where(eq(user.id, session.user.id));
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ActionError("CONFLICT", "Another account already uses this email.", { email: ["Already in use."] });
+      }
+      throw error;
     }
+  },
+});
 
-    return { success: true, user: currentUser[0] };
-  } catch (error) {
-    console.error("Error fetching current user:", error);
-    return { success: false, message: "Failed to fetch user info" };
-  }
-};
-
-export const updateMyAccount = async (data: {
-  firstName: string;
-  middleInitial?: string;
-  lastName: string;
-  email: string;
-}) => {
-  const session = await requireSession();
-
-  try {
-    const name = `${data.firstName} ${
-      data.middleInitial ? data.middleInitial + "." : ""
-    } ${data.lastName}`;
-
-    await db
-      .update(user)
-      .set({
-        firstName: data.firstName,
-        middleInitial: data.middleInitial || null,
-        lastName: data.lastName,
-        email: data.email,
-        name,
-      })
-      .where(eq(user.id, session.user.id));
-
-    return { success: true, message: "Account updated successfully" };
-  } catch (error) {
-    console.error("Error updating account:", error);
-    return { success: false, message: "Failed to update account" };
-  }
-};
-
-export const changeMyPassword = async (
-  currentPassword: string,
-  newPassword: string
-) => {
-  await requireSession();
-
-  try {
-    await auth.api.changePassword({
-      body: {
-        currentPassword,
-        newPassword,
-        revokeOtherSessions: false,
-      },
-      headers: await headers(),
-    });
-
-    return { success: true, message: "Password changed successfully" };
-  } catch (error) {
-    console.error("Error changing password:", error);
-    return {
-      success: false,
-      message: "Failed to change password. Please check your current password.",
-    };
-  }
-};
+export const changeMyPassword = defineAction({
+  name: "changeMyPassword",
+  access: "session",
+  input: changePasswordSchema,
+  handler: async ({ currentPassword, newPassword }) => {
+    try {
+      await auth.api.changePassword({
+        body: { currentPassword, newPassword, revokeOtherSessions: false },
+        headers: await headers(),
+      });
+    } catch (error) {
+      console.error("Error changing password:", error);
+      throw new ActionError("INVALID_PASSWORD", "Failed to change password. Please check your current password.");
+    }
+  },
+});

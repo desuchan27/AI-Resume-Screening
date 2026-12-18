@@ -1,176 +1,107 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { desc, eq } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db/drizzle";
 import { interviews, jobApplication } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
-import { revalidatePath } from "next/cache";
-import { requireRole } from "@/server/auth/guards";
+import { id } from "@/schemas/common";
+import { ActionError, defineAction } from "@/server/actions/define-action";
+import { findEmailTemplate } from "@/server/data/email-templates";
+import { sendApplicantMessage } from "@/server/services/email/applicant";
 
-export type CreateInterviewData = {
-  jobApplicationId: string;
-  date: Date;
-  location: string;
-  notes?: string;
-  allDay?: boolean;
-  emailData?: {
-    subject: string;
-    message: string;
-  };
+const interviewFields = {
+  date: z.coerce.date(),
+  location: z.string().trim().min(1, "A location is required.").max(300),
+  notes: z.string().trim().max(2_000).optional(),
+  allDay: z.boolean().optional(),
 };
 
-export async function createInterview(data: CreateInterviewData) {
-  await requireRole("ADMIN");
+function fillPlaceholders(
+  text: string,
+  values: { name: string; jobTitle: string; date: Date; allDay: boolean; location: string; notes?: string },
+): string {
+  const dateText = values.date.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+  const timeText = values.allDay ? "All Day" : values.date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+  return text
+    .replace(/{name}/g, values.name)
+    .replace(/{jobTitle}/g, values.jobTitle)
+    .replace(/{date}/g, dateText)
+    .replace(/{time}/g, timeText)
+    .replace(/{location}/g, values.location)
+    .replace(/{notes}/g, values.notes ? `Note: ${values.notes}` : "");
+}
 
-  try {
-    const { jobApplicationId, date, location, notes, allDay, emailData } = data;
-
-    await db.insert(interviews).values({
-      id: crypto.randomUUID(),
-      jobApplicationId,
-      date,
-      location,
-      notes,
-      allDay: allDay || false,
+export const createInterview = defineAction({
+  name: "createInterview",
+  access: "ADMIN",
+  input: z.object({
+    jobApplicationId: id,
+    ...interviewFields,
+    emailData: z.object({ subject: z.string().trim().min(1).max(200), message: z.string().trim().min(1).max(10_000) }).optional(),
+  }),
+  handler: async ({ jobApplicationId, date, location, notes, allDay = false, emailData }) => {
+    const applicant = await db.query.jobApplication.findFirst({
+      where: eq(jobApplication.id, jobApplicationId),
+      columns: { firstName: true, lastName: true, email: true },
+      with: { posting: { columns: { title: true } } },
     });
+    if (!applicant) throw new ActionError("NOT_FOUND", "Application not found.");
 
-    await db
-      .update(jobApplication)
-      .set({ status: "INTERVIEW" })
-      .where(eq(jobApplication.id, jobApplicationId));
+    await db.insert(interviews).values({ id: crypto.randomUUID(), jobApplicationId, date, location, notes, allDay });
+    await db.update(jobApplication).set({ status: "INTERVIEW" }).where(eq(jobApplication.id, jobApplicationId));
 
+    // The interview stands even if the email fails; the admin can send it again from the applicant page.
     try {
-      const applicant = await db.query.jobApplication.findFirst({
-        where: eq(jobApplication.id, jobApplicationId),
-        columns: {
-          firstName: true,
-          lastName: true,
-          email: true,
-        },
-        with: {
-            posting: {
-                columns: {
-                    title: true
-                }
-            }
-        }
+      const source = emailData ?? (await findEmailTemplate("INTERVIEW"));
+      const values = {
+        name: `${applicant.firstName} ${applicant.lastName}`,
+        jobTitle: applicant.posting?.title || "Job Application",
+        date,
+        allDay,
+        location,
+        notes,
+      };
+      await sendApplicantMessage({
+        to: applicant.email,
+        subject: fillPlaceholders(source.subject, values),
+        message: fillPlaceholders(source.message, values),
       });
-
-      if (applicant && applicant.email) {
-        let subject = "";
-        let message = "";
-        const jobTitle = applicant.posting?.title || "Job Application";
-
-        if (emailData) {
-            subject = emailData.subject;
-            message = emailData.message;
-        } else {
-            const { getEmailTemplate } = await import("@/server/actions/email-templates");
-            const { template } = await getEmailTemplate("INTERVIEW");
-    
-            if (template) {
-              subject = template.subject;
-              message = template.message;
-              
-              const dateStr = date.toLocaleDateString("en-US", { 
-                weekday: 'long', 
-                year: 'numeric', 
-                month: 'long', 
-                day: 'numeric' 
-              });
-              
-              const timeStr = allDay 
-                ? "All Day" 
-                : date.toLocaleTimeString("en-US", { 
-                    hour: '2-digit', 
-                    minute: '2-digit' 
-                  });
-    
-              subject = subject.replace(/{jobTitle}/g, jobTitle);
-              message = message
-                .replace(/{name}/g, `${applicant.firstName} ${applicant.lastName}`)
-                .replace(/{jobTitle}/g, jobTitle)
-                .replace(/{date}/g, dateStr)
-                .replace(/{time}/g, timeStr)
-                .replace(/{location}/g, location);
-    
-              if (notes) {
-                message = message.replace(/{notes}/g, `Note: ${notes}`);
-              } else {
-                message = message.replace(/{notes}/g, ""); // Remove placeholder if no notes
-              }
-            }
-        }
-
-        if (subject && message) {
-            const { sendApplicantMessage } = await import("@/server/services/email/applicant");
-            
-            // Custom messages can contain placeholders too.
-            
-            message = message.replace(/{name}/g, `${applicant.firstName} ${applicant.lastName}`);
-            
-            const dateStr = date.toLocaleDateString("en-US", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-            const timeStr = allDay ? "All Day" : date.toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' });
-            
-            subject = subject.replace(/{jobTitle}/g, jobTitle);
-            message = message
-                .replace(/{jobTitle}/g, jobTitle)
-                .replace(/{date}/g, dateStr)
-                .replace(/{time}/g, timeStr)
-                .replace(/{location}/g, location)
-                .replace(/{notes}/g, notes ? `Note: ${notes}` : "");
-
-            await sendApplicantMessage({ to: applicant.email, subject, message });
-        }
-      }
-    } catch (emailError) {
-      console.error("Failed to send interview email:", emailError);
-      // An email failure doesn't undo the interview.
+    } catch (error) {
+      console.error("Failed to send interview email:", error);
     }
 
     revalidatePath("/recruitment");
     revalidatePath("/history");
-    
-    return { success: true };
-  } catch (error) {
-    console.error("Error creating interview:", error);
-    return { success: false, error: "Failed to schedule interview" };
-  }
-}
+  },
+});
 
-export async function getInterviewByApplicationId(applicationId: string) {
-  await requireRole("ADMIN");
-
-  try {
+export const getInterviewByApplicationId = defineAction({
+  name: "getInterviewByApplicationId",
+  access: "ADMIN",
+  input: z.object({ applicationId: id }),
+  handler: async ({ applicationId }) => {
     const interview = await db.query.interviews.findFirst({
       where: eq(interviews.jobApplicationId, applicationId),
-      orderBy: [desc(interviews.createdAt)], // Get latest if multiple
+      orderBy: [desc(interviews.createdAt)],
     });
+    return interview ?? null;
+  },
+});
 
-    return { success: true, interview };
-  } catch (error) {
-    console.error("Error fetching interview:", error);
-    return { success: false, error: "Failed to fetch interview details" };
-  }
-}
-
-export async function updateInterview(id: string, data: Partial<CreateInterviewData>) {
-  await requireRole("ADMIN");
-
-  try {
-    await db
+export const updateInterview = defineAction({
+  name: "updateInterview",
+  access: "ADMIN",
+  input: z.object({ id, ...interviewFields }),
+  handler: async ({ id: interviewId, date, location, notes, allDay }) => {
+    const [updated] = await db
       .update(interviews)
-      .set({
-        ...data,
-        updatedAt: new Date(),
-      })
-      .where(eq(interviews.id, id));
+      .set({ date, location, notes: notes ?? null, ...(allDay !== undefined && { allDay }), updatedAt: new Date() })
+      .where(eq(interviews.id, interviewId))
+      .returning({ id: interviews.id });
+    if (!updated) throw new ActionError("NOT_FOUND", "Interview not found.");
 
     revalidatePath("/recruitment");
     revalidatePath("/history");
-
-    return { success: true };
-  } catch (error) {
-    console.error("Error updating interview:", error);
-    return { success: false, error: "Failed to update interview" };
-  }
-}
+  },
+});

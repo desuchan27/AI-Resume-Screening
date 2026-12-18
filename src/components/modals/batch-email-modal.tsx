@@ -80,11 +80,11 @@ export function BatchEmailModal({
         await Promise.all(
           statusesToLoad.map(async (status) => {
             try {
-              const result = await getEmailTemplate(status);
-              if (result.success && result.template) {
+              const result = await getEmailTemplate({ status });
+              if (result.ok) {
                 newTemplates[status] = {
-                  subject: result.template.subject,
-                  message: result.template.message,
+                  subject: result.data.subject,
+                  message: result.data.message,
                 };
               } else {
                 newTemplates[status] = {

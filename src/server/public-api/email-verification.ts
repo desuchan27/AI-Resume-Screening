@@ -12,7 +12,10 @@ import {
   VERIFICATION_CODE_MINUTES,
   type VerifiedEmail,
 } from "@/lib/application-token";
+import { RateLimitError } from "@/lib/rate-limit-error";
 import { sendVerificationCode } from "@/server/services/email/applicant";
+import { enforceLimit } from "@/server/services/rate-limit";
+import type { ApplicantContext } from "./auth";
 import type {
   EmailVerificationConfirmInput,
   EmailVerificationConfirmResult,
@@ -39,9 +42,14 @@ function invalidCode(): PublicApiError {
   ]);
 }
 
-export async function requestEmailVerification(input: EmailVerificationInput): Promise<EmailVerificationResult> {
+export async function requestEmailVerification(
+  input: EmailVerificationInput,
+  applicant: ApplicantContext,
+): Promise<EmailVerificationResult> {
   const job = await requireOpenJob(input.jobId);
   const email = input.email.toLowerCase();
+  await enforceLimit("verify-send-ip", applicant.ip ?? "unknown");
+  await enforceLimit("verify-send-email", email);
 
   const [recent] = await db
     .select({ id: emailVerification.id })
@@ -54,7 +62,7 @@ export async function requestEmailVerification(input: EmailVerificationInput): P
       ),
     )
     .limit(1);
-  if (recent) throw new PublicApiError("RATE_LIMITED");
+  if (recent) throw new RateLimitError(RESEND_COOLDOWN_SECONDS);
 
   const code = generateVerificationCode();
   const id = crypto.randomUUID();

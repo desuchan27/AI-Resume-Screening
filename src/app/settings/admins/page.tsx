@@ -23,5 +23,5 @@ export default async function AdminManagementPage() {
     );
   }
 
-  return <AdminManagementClient admins={result.admins} me={result.me} />;
+  return <AdminManagementClient admins={result.data.admins} me={result.data.me} />;
 }

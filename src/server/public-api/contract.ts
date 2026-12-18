@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// The portal keeps a copy of this file (server/api-contract.ts). Change both in the same pair of PRs.
+// The portal keeps a copy of this file (job-screening-portal/server/api-contract.ts). Change both in the same pair of PRs.
 
 export const PUBLIC_API_ERROR_CODES = [
   "UNAUTHORIZED",
@@ -35,6 +35,15 @@ const uploadedDocument = z.object({ requirementId: id, fileKey });
 
 export const jobSlugParam = z.string().min(1).max(200);
 
+export const fileKeyParam = fileKey;
+
+export const registerUploadInput = z.object({
+  key: fileKey,
+  name: z.string().trim().min(1).max(300),
+  size: z.number().int().min(0).max(16 * 1024 * 1024),
+  kind: z.enum(["photo", "document"]),
+});
+
 export const prefillInput = z.object({
   jobId: id,
   documents: z.array(uploadedDocument).min(1).max(10),
@@ -59,6 +68,12 @@ export const submitInput = z.object({
   photoKey: fileKey.nullish(),
   documents: z.array(uploadedDocument).max(50).default([]),
   responses: z.record(z.string().max(100), z.unknown()),
+  // Both boxes must be ticked by the applicant (RA 10173); the notice version records which text they agreed to.
+  consent: z.object({
+    dataPrivacy: z.literal(true, "You must agree to the Privacy Notice to apply."),
+    accuracy: z.literal(true, "You must confirm that your information is true and correct."),
+    noticeVersion: z.string().trim().min(1).max(20),
+  }),
 });
 
 export const publicFormItem = z.object({
@@ -120,6 +135,10 @@ export const submitResult = z.object({
   applicationId: z.string(),
 });
 
+export const uploadAllowanceResult = z.object({ allowed: z.literal(true) });
+export const registerUploadResult = z.object({ registered: z.literal(true) });
+export const removeUploadResult = z.object({ removed: z.literal(true) });
+
 export const emailVerificationResult = z.object({
   expiresInSeconds: z.number(),
   resendAfterSeconds: z.number(),
@@ -140,6 +159,7 @@ export type PublicJobSummary = z.infer<typeof publicJobSummary>;
 export type PublicJobDetail = z.infer<typeof publicJobDetail>;
 export type PrefillResult = z.infer<typeof prefillResult>;
 export type SubmitResult = z.infer<typeof submitResult>;
+export type RegisterUploadInput = z.infer<typeof registerUploadInput>;
 export type EmailVerificationInput = z.infer<typeof emailVerificationInput>;
 export type EmailVerificationConfirmInput = z.infer<typeof emailVerificationConfirmInput>;
 export type EmailVerificationResult = z.infer<typeof emailVerificationResult>;

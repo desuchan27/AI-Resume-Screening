@@ -27,16 +27,16 @@ export default function BatchHistoryPage() {
       setLoading(true);
 
       // Fetch batches for sidebar - only from same job slug
-      const batchesResult = await getBatchesBySlug(slug);
-      if (batchesResult.success && batchesResult.batches) {
-        setBatches(batchesResult.batches);
+      const batchesResult = await getBatchesBySlug({ slug });
+      if (batchesResult.ok) {
+        setBatches(batchesResult.data);
       }
 
       // Fetch current batch details using composite key
-      const batchResult = await getBatchByUrl(slug, batchKey);
-      if (batchResult.success) {
-        setCurrentBatch(batchResult.batch);
-        setApplications(batchResult.applications || []);
+      const batchResult = await getBatchByUrl({ slug, batchKey });
+      if (batchResult.ok) {
+        setCurrentBatch(batchResult.data.batch);
+        setApplications(batchResult.data.applications);
       }
 
       setLoading(false);

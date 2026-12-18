@@ -34,7 +34,7 @@ export function PasswordSetupForm({ token }: { token: string }) {
     setIsSubmitting(true);
 
     try {
-      const result = await completeSetup(token, password);
+      const result = await completeSetup({ token, password });
 
       if (result.ok) {
         router.push("/login?message=Your password is set. Please log in.");

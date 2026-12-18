@@ -1,4 +1,5 @@
 import "server-only";
+import { UTApi } from "uploadthing/server";
 import {
   fileUrlFromKey as buildFileUrl,
   keyFromFileUrl as parseFileUrl,
@@ -39,4 +40,15 @@ export function keyFromFileUrl(url: string): string | null {
 
 export function downloadUploadedFile(key: string): Promise<{ bytes: Buffer; mimeType: AllowedMimeType }> {
   return downloadWithLimits(fileUrlFromKey(key), { maxBytes: MAX_DOWNLOAD_BYTES, timeoutMs: DOWNLOAD_TIMEOUT_MS });
+}
+
+let utapi: UTApi | null = null;
+
+export async function deleteStoredFiles(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  const token = process.env.UPLOADTHING_TOKEN?.trim();
+  if (!token) throw new StorageError("NOT_CONFIGURED");
+  utapi ??= new UTApi({ token });
+  const result = await utapi.deleteFiles(keys);
+  if (!result.success) throw new StorageError("FETCH_FAILED");
 }

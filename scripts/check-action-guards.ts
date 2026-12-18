@@ -2,8 +2,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 
-// Every export of a "use server" file is a public HTTP endpoint, so each one must start with a guard
-// or be listed in scripts/public-actions.json with the reason it may run without a session.
+// Every export of a "use server" file is a public HTTP endpoint, so each one must be guarded: built
+// with defineAction({ access: ... }) or starting with a guard call. Actions with access "public" (or no
+// guard) must be listed in scripts/public-actions.json with the reason they may run without a session.
 
 const SRC_DIR = path.join(process.cwd(), "src");
 const ALLOW_LIST_PATH = path.join(process.cwd(), "scripts", "public-actions.json");
@@ -33,7 +34,18 @@ function hasExportModifier(node: ts.Node): boolean {
   return ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
 }
 
-type ExportedAction = { name: string; body: ts.Block | undefined };
+type ExportedAction = { name: string; body: ts.Block | undefined; access?: string };
+
+// For `export const x = defineAction({ access: ... })`, the access value as written; undefined otherwise.
+function defineActionAccess(init: ts.Expression | undefined, sourceFile: ts.SourceFile): string | undefined {
+  if (!init || !ts.isCallExpression(init) || init.expression.getText(sourceFile) !== "defineAction") return undefined;
+  const config = init.arguments[0];
+  if (!config || !ts.isObjectLiteralExpression(config)) return "";
+  const access = config.properties.find(
+    (property) => ts.isPropertyAssignment(property) && property.name.getText(sourceFile) === "access",
+  );
+  return access && ts.isPropertyAssignment(access) ? access.initializer.getText(sourceFile) : "";
+}
 
 function exportedActions(sourceFile: ts.SourceFile): ExportedAction[] {
   const actions: ExportedAction[] = [];
@@ -47,7 +59,7 @@ function exportedActions(sourceFile: ts.SourceFile): ExportedAction[] {
           init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && ts.isBlock(init.body)
             ? init.body
             : undefined;
-        actions.push({ name: declaration.name.getText(sourceFile), body });
+        actions.push({ name: declaration.name.getText(sourceFile), body, access: defineActionAccess(init, sourceFile) });
       }
     } else if (ts.isExportDeclaration(node) || ts.isExportAssignment(node)) {
       actions.push({ name: node.getText(sourceFile).slice(0, 60), body: undefined });
@@ -56,8 +68,9 @@ function exportedActions(sourceFile: ts.SourceFile): ExportedAction[] {
   return actions;
 }
 
-function startsWithGuard(body: ts.Block | undefined, sourceFile: ts.SourceFile): boolean {
-  const first = body?.statements[0];
+function isGuarded(action: ExportedAction, sourceFile: ts.SourceFile): boolean {
+  if (action.access !== undefined) return action.access !== "" && action.access !== '"public"';
+  const first = action.body?.statements[0];
   return first !== undefined && GUARD_CALL.test(first.getText(sourceFile));
 }
 
@@ -77,13 +90,13 @@ function checkActionGuards(): number {
       const reason = allowList[relative]?.[action.name];
       if (reason) {
         allowedSeen.add(`${relative}#${action.name}`);
-        if (startsWithGuard(action.body, sourceFile)) {
+        if (isGuarded(action, sourceFile)) {
           problems.push(`${relative}: ${action.name} is guarded but still on the public allow-list; remove it from the list`);
         }
         continue;
       }
-      if (!startsWithGuard(action.body, sourceFile)) {
-        problems.push(`${relative}: ${action.name} must start with await requireSession(), requireRole(...) or requireCanManage(...)`);
+      if (!isGuarded(action, sourceFile)) {
+        problems.push(`${relative}: ${action.name} must use defineAction with a non-public access, or start with await requireSession(), requireRole(...) or requireCanManage(...)`);
       }
     }
   }

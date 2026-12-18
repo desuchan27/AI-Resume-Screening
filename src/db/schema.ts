@@ -9,6 +9,7 @@ import {
   real,
   integer,
   uniqueIndex,
+  index,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import type { ApplicationFormFieldType, ApplicationFormGroup } from "@/types/application-form";
@@ -250,6 +251,9 @@ export const jobApplication = pgTable("job_application", {
   // UploadThing key of the photo; null on rows saved before keys were stored.
   imageKey: text("image_key"),
   analysisStatus: analysisStatusEnum("analysis_status").default("PENDING").notNull(),
+  // Null on rows saved before consent was captured from the applicant (it used to be hard-coded).
+  consentGivenAt: timestamp("consent_given_at", { withTimezone: true }),
+  consentNoticeVersion: text("consent_notice_version"),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
@@ -270,6 +274,29 @@ export const emailVerification = pgTable("email_verification", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}).enableRLS();
+
+export const uploadKindEnum = pgEnum("upload_kind", ["photo", "document"]);
+
+// Every file an applicant uploads through the portal, tied to the applicant session that uploaded it.
+// Prefill and submit accept only the caller's own unclaimed uploads; submit claims them, and unclaimed
+// rows older than a day are deleted with their files by /api/cron/cleanup-uploads.
+export const applicantUpload = pgTable("applicant_upload", {
+  key: text("key").primaryKey(),
+  sessionId: text("session_id").notNull(),
+  kind: uploadKindEnum("kind").notNull(),
+  fileName: text("file_name").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  jobApplicationId: text("job_application_id").references(() => jobApplication.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("applicant_upload_session_idx").on(t.sessionId)]).enableRLS();
+
+// Fixed-window request counters for rate limits (src/server/services/rate-limit.ts), shared by every
+// server instance. One row per rule, window length and identifier.
+export const rateLimitCounter = pgTable("rate_limit", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  count: integer("count").notNull(),
 }).enableRLS();
 
 export const applicationFormResponse = pgTable("application_form_response", {
