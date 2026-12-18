@@ -13,6 +13,7 @@ import {
   FileText,
   CheckCircle,
   X,
+  ShieldCheck,
 } from "lucide-react";
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
 import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
@@ -93,34 +94,34 @@ export default async function ApplicantDetailPage({
 
   // Fetch job and application data
   const [jobResult, applicationResult, interviewResult] = await Promise.all([
-    getJobBySlug(slug),
-    getApplicationById(applicantId),
-    getInterviewByApplicationId(applicantId),
+    getJobBySlug({ slug }),
+    getApplicationById({ applicationId: applicantId }),
+    getInterviewByApplicationId({ applicationId: applicantId }),
   ]);
 
-  if (!jobResult.success || !jobResult.job) {
-    if (jobResult.message === "Job not found") {
+  if (!jobResult.ok) {
+    if (jobResult.code === "NOT_FOUND") {
       notFound();
     }
-    throw new Error(jobResult.message || "Failed to load job");
+    throw new Error(jobResult.message);
   }
 
-  if (!applicationResult.success || !applicationResult.application) {
-    if (applicationResult.message === "Application not found") {
+  if (!applicationResult.ok) {
+    if (applicationResult.code === "NOT_FOUND") {
       notFound();
     }
-    throw new Error(applicationResult.message || "Failed to load application");
+    throw new Error(applicationResult.message);
   }
 
-  const job = jobResult.job;
-  const app = applicationResult.application;
+  const job = jobResult.data;
+  const app = applicationResult.data;
 
   // Guard against URL tampering/mismatched slugs.
   if (app.jobPostingId && app.jobPostingId !== job.id) {
     notFound();
   }
 
-  const interview = interviewResult.success ? interviewResult.interview : null;
+  const interview = interviewResult.ok ? interviewResult.data : null;
 
   const schemaGroups = Array.isArray(job.applicationFormSchema)
     ? [...job.applicationFormSchema].sort((a, b) => (a.order || 0) - (b.order || 0))
@@ -428,6 +429,14 @@ export default async function ApplicantDetailPage({
                   <div className="flex items-center gap-3 text-slate-600">
                     <Calendar className="w-5 h-5 flex-shrink-0" />
                     <span>Applied {formatDate(app.submittedAt)}</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-slate-600">
+                    <ShieldCheck className="w-5 h-5 flex-shrink-0" />
+                    <span>
+                      {app.consentGivenAt
+                        ? `Consented on ${formatDate(app.consentGivenAt)} (notice ${app.consentNoticeVersion ?? "unknown"})`
+                        : "No recorded privacy consent (applied before consent was captured)"}
+                    </span>
                   </div>
                 </div>
 

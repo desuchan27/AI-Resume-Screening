@@ -1,31 +1,31 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { and, desc, eq, isNull } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db/drizzle";
 import {
-  jobApplication,
   aiAnalysis,
   applicationAttachment,
-  applicationQualificationScore,
   applicationFormResponse,
-  jobRequirement,
+  applicationQualificationScore,
+  hiringBatch,
+  interviews,
+  jobApplication,
   jobQualification,
+  jobRequirement,
 } from "@/db/schema";
-import { eq, desc, and } from "drizzle-orm";
-import { requireRole } from "@/server/auth/guards";
-import { revalidatePath } from "next/cache";
+import { applicationStatus, id, pathname } from "@/schemas/common";
+import { ActionError, defineAction } from "@/server/actions/define-action";
 import { GeminiNotConfiguredError } from "@/server/services/gemini";
 import { analyzeStoredApplication, ScreeningError } from "@/server/services/screening";
 
-export const getApplicationsByJobId = async (jobPostingId: string) => {
-  await requireRole("ADMIN");
-
-  try {
-    const { isNull } = await import("drizzle-orm");
-    
-    // A null batchId means the application is in the open hiring round, not an archived batch.
-    const interviewsImport = await import("@/db/schema");
-    const interviewsTable = interviewsImport.interviews;
-
+// Applications in the open hiring round only: archived ones have a batch.
+export const getApplicationsByJobId = defineAction({
+  name: "getApplicationsByJobId",
+  access: "ADMIN",
+  input: z.object({ jobPostingId: id }),
+  handler: async ({ jobPostingId }) => {
     const results = await db
       .select({
         id: jobApplication.id,
@@ -38,26 +38,26 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
         createdAt: jobApplication.createdAt,
         analysisScore: aiAnalysis.score,
         analysisText: aiAnalysis.analysis,
-        interviewDate: interviewsTable.date,
+        interviewDate: interviews.date,
       })
       .from(jobApplication)
       .leftJoin(aiAnalysis, eq(aiAnalysis.jobApplicationId, jobApplication.id))
-      .leftJoin(interviewsTable, eq(interviewsTable.jobApplicationId, jobApplication.id))
+      .leftJoin(interviews, eq(interviews.jobApplicationId, jobApplication.id))
       .where(
         and(
           eq(jobApplication.jobPostingId, jobPostingId),
-          isNull(jobApplication.batchId) // Only current applicants (not archived)
+          isNull(jobApplication.batchId),
         )
       )
       .orderBy(desc(jobApplication.createdAt));
 
     // The interview join can return several rows per application; keep one.
-    const uniqueApps = new Map();
+    const uniqueApps = new Map<string, (typeof results)[number]>();
     results.forEach(row => {
         if (!uniqueApps.has(row.id)) {
             uniqueApps.set(row.id, row);
         } else {
-            const existing = uniqueApps.get(row.id);
+            const existing = uniqueApps.get(row.id)!;
             if (!existing.interviewDate && row.interviewDate) {
                 uniqueApps.set(row.id, row);
             }
@@ -104,45 +104,25 @@ export const getApplicationsByJobId = async (jobPostingId: string) => {
         rank: index + 1,
       }));
 
-    return { success: true, applications: applicationsWithRanking };
-  } catch (error) {
-    console.error("Error fetching applications:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to fetch applications. Please try again.",
-    };
-  }
-};
+    return applicationsWithRanking;
+  },
+});
 
-export const updateApplicationStatus = async (
-  applicationId: string,
-  status: "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW",
-  revalidatePath?: string
-) => {
-  await requireRole("ADMIN");
-
-  try {
+export const updateApplicationStatus = defineAction({
+  name: "updateApplicationStatus",
+  access: "ADMIN",
+  input: z.object({ applicationId: id, status: applicationStatus, revalidatePath: pathname.optional() }),
+  handler: async ({ applicationId, status, revalidatePath: path }) => {
     const [currentApp] = await db
       .select({ status: jobApplication.status })
       .from(jobApplication)
       .where(eq(jobApplication.id, applicationId))
       .limit(1);
-
-    if (!currentApp) {
-      throw new Error("Application not found");
-    }
+    if (!currentApp) throw new ActionError("NOT_FOUND", "Application not found.");
 
     // Leaving INTERVIEW cancels the scheduled interview.
     if (currentApp.status === "INTERVIEW" && status !== "INTERVIEW") {
-      const interviewsImport = await import("@/db/schema");
-      const interviewsTable = interviewsImport.interviews;
-      
-      await db
-        .delete(interviewsTable)
-        .where(eq(interviewsTable.jobApplicationId, applicationId));
+      await db.delete(interviews).where(eq(interviews.jobApplicationId, applicationId));
     }
 
     const [updatedApplication] = await db
@@ -151,34 +131,16 @@ export const updateApplicationStatus = async (
       .where(eq(jobApplication.id, applicationId))
       .returning();
 
-    if (!updatedApplication) {
-      throw new Error("Application not found"); // Should not happen given check above
-    }
+    if (path) revalidatePath(path);
+    return updatedApplication;
+  },
+});
 
-    if (revalidatePath) {
-      const { revalidatePath: revalidate } = await import("next/cache");
-      revalidate(revalidatePath);
-    }
-
-    return { success: true, application: updatedApplication };
-  } catch (error) {
-    console.error("Error updating application status:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to update application status. Please try again.",
-    };
-  }
-};
-
-export const getApplicationById = async (applicationId: string) => {
-  await requireRole("ADMIN");
-
-  try {
-    const { hiringBatch } = await import("@/db/schema");
-    
+export const getApplicationById = defineAction({
+  name: "getApplicationById",
+  access: "ADMIN",
+  input: z.object({ applicationId: id }),
+  handler: async ({ applicationId }) => {
     const result = await db
       .select({
         id: jobApplication.id,
@@ -192,6 +154,8 @@ export const getApplicationById = async (applicationId: string) => {
         phone: jobApplication.phone,
         image: jobApplication.image,
         analysisStatus: jobApplication.analysisStatus,
+        consentGivenAt: jobApplication.consentGivenAt,
+        consentNoticeVersion: jobApplication.consentNoticeVersion,
         createdAt: jobApplication.createdAt,
         updatedAt: jobApplication.updatedAt,
         analysisScore: aiAnalysis.score,
@@ -206,12 +170,7 @@ export const getApplicationById = async (applicationId: string) => {
       .where(eq(jobApplication.id, applicationId))
       .limit(1);
 
-    if (result.length === 0) {
-      return {
-        success: false,
-        message: "Application not found",
-      };
-    }
+    if (result.length === 0) throw new ActionError("NOT_FOUND", "Application not found.");
 
     const app = result[0];
     const score = app.analysisScore ?? null;
@@ -295,6 +254,8 @@ export const getApplicationById = async (applicationId: string) => {
       analysis: app.analysisText || "No AI analysis available yet",
       analysisResultJson: app.analysisResultJson,
       analysisStatus: app.analysisStatus,
+      consentGivenAt: app.consentGivenAt,
+      consentNoticeVersion: app.consentNoticeVersion,
       submittedAt: app.createdAt,
       updatedAt: app.updatedAt,
       attachments: attachments.map((att) => ({
@@ -315,33 +276,23 @@ export const getApplicationById = async (applicationId: string) => {
       })),
     };
 
-    return { success: true, application };
-  } catch (error) {
-    console.error("Error fetching application:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to fetch application. Please try again.",
-    };
-  }
-};
+    return application;
+  },
+});
 
-
-export const reAnalyzeApplication = async (applicationId: string, revalidatePathUrl?: string) => {
-  await requireRole("ADMIN");
-
-  try {
-    await analyzeStoredApplication(applicationId);
-    if (revalidatePathUrl) revalidatePath(revalidatePathUrl);
-    return { success: true, message: "Analysis completed successfully" };
-  } catch (error) {
-    console.error("Error re-analyzing application:", error);
-    const message =
-      error instanceof ScreeningError || error instanceof GeminiNotConfiguredError
-        ? error.message
-        : "Failed to re-analyze application";
-    return { success: false, message };
-  }
-};
+export const reAnalyzeApplication = defineAction({
+  name: "reAnalyzeApplication",
+  access: "ADMIN",
+  input: z.object({ applicationId: id, revalidatePath: pathname.optional() }),
+  handler: async ({ applicationId, revalidatePath: path }) => {
+    try {
+      await analyzeStoredApplication(applicationId);
+    } catch (error) {
+      if (error instanceof ScreeningError || error instanceof GeminiNotConfiguredError) {
+        throw new ActionError("UNAVAILABLE", error.message);
+      }
+      throw error;
+    }
+    if (path) revalidatePath(path);
+  },
+});

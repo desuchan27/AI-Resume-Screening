@@ -34,10 +34,10 @@ function RecruitmentPage() {
       setLoading(true);
       setError("");
       const response = await getJobs();
-      if (response.success && response.jobs) {
-        setJobs(response.jobs);
+      if (response.ok) {
+        setJobs(response.data);
       } else {
-        setError(response.message || "Failed to load recruitment jobs.");
+        setError(response.message);
       }
       setLoading(false);
     }

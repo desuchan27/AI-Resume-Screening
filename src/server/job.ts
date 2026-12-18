@@ -11,8 +11,11 @@ import {
   applicationAttachment,
   applicationFormGroup,
   applicationFormItem,
+  pinnedJob,
 } from "@/db/schema";
-import { requireRole } from "@/server/auth/guards";
+import { createJobSchema, jobIdInput, slugInput, updateJobSchema } from "@/schemas/job";
+import { noInput } from "@/schemas/common";
+import { ActionError, defineAction } from "@/server/actions/define-action";
 import { eq, like, and, isNull, inArray } from "drizzle-orm";
 import { generateSlug, generateUniqueSlug } from "@/lib/utils";
 import type { ApplicationFormGroup } from "@/types/application-form";
@@ -185,20 +188,14 @@ const normalizeApplicationFormSchemaForStorage = (
   return normalizeAndDedupeFirstGroupSystemFields(normalized);
 };
 
-export const createJob = async (
-  title: string,
-  description: string,
-  qualifications: { name: string; description?: string; weight?: number }[] = [],
-  postingRequirements: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; fileTypes?: ("image" | "pdf")[] }[] = [],
-  applicationFormSchema: ApplicationFormGroup[] = [],
-  passingScore: number = 75,
-  deadline: Date | null,
-  status: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED" = "DRAFT",
-  scoringBands?: { minScore: number; maxScore: number; label: string; description: string }[],
-) => {
-  const session = await requireRole("ADMIN");
-
-  try {
+export const createJob = defineAction({
+  name: "createJob",
+  access: "ADMIN",
+  input: createJobSchema,
+  handler: async (
+    { title, description, qualifications, postingRequirements, applicationFormSchema, passingScore, deadline, status, scoringBands },
+    { session },
+  ) => {
     const normalizedPassingScore = clampPassingScore(passingScore);
     const normalizedFormSchema = normalizeApplicationFormSchemaForStorage(applicationFormSchema);
 
@@ -318,36 +315,15 @@ export const createJob = async (
       return newJob;
     });
 
-    return { success: true, job: result };
-  } catch (error) {
-    console.error("Error creating job:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to create job posting. Please try again.",
-    };
-  }
-};
+    return result;
+  },
+});
 
-export const updateJob = async (
-  jobId: string,
-  data: {
-    title?: string;
-    description?: string;
-    qualifications?: { name: string; description?: string; weight?: number }[];
-    scoringBands?: { minScore: number; maxScore: number; label: string; description: string }[];
-    postingRequirements?: { name: string; description?: string; isMandatory?: boolean; acceptsMultiple?: boolean; fileType?: "image" | "pdf"; fileTypes?: ("image" | "pdf")[] }[];
-    applicationFormSchema?: ApplicationFormGroup[];
-    passingScore?: number;
-    deadline?: Date | null;
-    status?: "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
-  }
-) => {
-  await requireRole("ADMIN");
-
-  try {
+export const updateJob = defineAction({
+  name: "updateJob",
+  access: "ADMIN",
+  input: updateJobSchema,
+  handler: async ({ jobId, ...data }) => {
     const normalizedFormSchema =
       data.applicationFormSchema === undefined
         ? undefined
@@ -361,7 +337,7 @@ export const updateJob = async (
         .limit(1);
 
       if (!currentJob) {
-        throw new Error("Job posting not found");
+        throw new ActionError("NOT_FOUND", "Job posting not found.");
       }
 
       const [job] = await tx
@@ -545,23 +521,15 @@ export const updateJob = async (
       return job;
     });
 
-    return { success: true, job: updatedJob };
-  } catch (error) {
-    console.error("Error updating job:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to update job posting. Please try again.",
-    };
-  }
-};
+    return updatedJob;
+  },
+});
 
-export const getJobs = async () => {
-  await requireRole("ADMIN");
-
-  try {
+export const getJobs = defineAction({
+  name: "getJobs",
+  access: "ADMIN",
+  input: noInput,
+  handler: async () => {
     const jobs = await db.query.jobPosting.findMany({
       columns: {
         id: true,
@@ -622,32 +590,22 @@ export const getJobs = async () => {
       latestBatchId: job.batches[0]?.id || null,
     }));
 
-    return { success: true, jobs: jobsWithCount };
-  } catch (error) {
-    console.error("Error fetching jobs:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to fetch job postings. Please try again.",
-    };
-  }
-};
+    return jobsWithCount;
+  },
+});
 
-export const getJobBySlug = async (slug: string) => {
-  await requireRole("ADMIN");
-
-  try {
+export const getJobBySlug = defineAction({
+  name: "getJobBySlug",
+  access: "ADMIN",
+  input: slugInput,
+  handler: async ({ slug }) => {
     const [job] = await db
       .select()
       .from(jobPosting)
       .where(eq(jobPosting.slug, slug))
       .limit(1);
 
-    if (!job) {
-      return { success: false, message: "Job not found" };
-    }
+    if (!job) throw new ActionError("NOT_FOUND", "Job not found.");
 
     const qualifications = await db
       .select()
@@ -737,9 +695,7 @@ export const getJobBySlug = async (slug: string) => {
       : DEFAULT_BARS_SCORING_BANDS.map((b, i) => ({ ...b, id: "", order: i }));
 
     return {
-      success: true,
-      job: {
-        ...job,
+      ...job,
         scoringBands,
         passingScore: clampPassingScore(job.passingScore),
         qualifications: qualifications.map((q) => ({
@@ -761,24 +717,15 @@ export const getJobBySlug = async (slug: string) => {
           fileType: req.fileType,
         })),
         applicationFormSchema: normalizedSchema,
-      },
     };
-  } catch (error) {
-    console.error("Error fetching job:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to fetch job posting. Please try again.",
-    };
-  }
-};
+  },
+});
 
-export const deleteJob = async (jobId: string) => {
-  await requireRole("ADMIN");
-
-  try {
+export const deleteJob = defineAction({
+  name: "deleteJob",
+  access: "ADMIN",
+  input: jobIdInput,
+  handler: async ({ jobId }) => {
     await db.transaction(async (tx) => {
       // jobRequirement cascade handles files; jobPosting cascade handles requirements
       await tx.delete(jobQualification).where(eq(jobQualification.jobPostingId, jobId));
@@ -786,25 +733,15 @@ export const deleteJob = async (jobId: string) => {
       await tx.delete(jobPosting).where(eq(jobPosting.id, jobId));
     });
 
-    return { success: true, message: "Job deleted successfully" };
-  } catch (error) {
-    console.error("Error deleting job:", error);
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Failed to delete job",
-    };
-  }
-};
 
-import { pinnedJob } from "@/db/schema";
+  },
+});
 
-export async function pinJob(jobId: string): Promise<{
-  success: boolean;
-  message?: string;
-}> {
-  const session = await requireRole("ADMIN");
-
-  try {
+export const pinJob = defineAction({
+  name: "pinJob",
+  access: "ADMIN",
+  input: jobIdInput,
+  handler: async ({ jobId }, { session }) => {
     const existing = await db.query.pinnedJob.findFirst({
       where: and(
         eq(pinnedJob.userId, session.user.id),
@@ -812,9 +749,7 @@ export async function pinJob(jobId: string): Promise<{
       ),
     });
 
-    if (existing) {
-      return { success: true, message: "Job already pinned" };
-    }
+    if (existing) return;
 
     await db.insert(pinnedJob).values({
       id: crypto.randomUUID(),
@@ -822,23 +757,15 @@ export async function pinJob(jobId: string): Promise<{
       jobPostingId: jobId,
     });
 
-    return { success: true, message: "Job pinned successfully" };
-  } catch (error) {
-    console.error("Error pinning job:", error);
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Failed to pin job.",
-    };
-  }
-}
 
-export async function unpinJob(jobId: string): Promise<{
-  success: boolean;
-  message?: string;
-}> {
-  const session = await requireRole("ADMIN");
+  },
+});
 
-  try {
+export const unpinJob = defineAction({
+  name: "unpinJob",
+  access: "ADMIN",
+  input: jobIdInput,
+  handler: async ({ jobId }, { session }) => {
     await db
       .delete(pinnedJob)
       .where(
@@ -848,12 +775,6 @@ export async function unpinJob(jobId: string): Promise<{
         )
       );
 
-    return { success: true, message: "Job unpinned successfully" };
-  } catch (error) {
-    console.error("Error unpinning job:", error);
-    return {
-      success: false,
-      message: error instanceof Error ? error.message : "Failed to unpin job.",
-    };
-  }
-}
+
+  },
+});

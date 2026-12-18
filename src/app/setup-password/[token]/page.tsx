@@ -9,7 +9,7 @@ export default async function SetupPasswordPage({
   params: { token: string };
 }) {
   const { token } = await params;
-  const result = await getSetupLink(token);
+  const result = await getSetupLink({ token });
 
   if (!result.ok) {
     return (
@@ -29,7 +29,7 @@ export default async function SetupPasswordPage({
     );
   }
 
-  const { account } = result;
+  const account = result.data;
 
   return (
     <div className="min-h-screen flex items-center justify-center">

@@ -53,11 +53,11 @@ export function EmailManagementForm({
   const handleSave = async () => {
     setSavingStatus(selectedStatus);
     try {
-      const result = await updateEmailTemplate(
-        selectedStatus,
-        formState.subject,
-        formState.message,
-      );
+      const result = await updateEmailTemplate({
+        status: selectedStatus,
+        subject: formState.subject,
+        message: formState.message,
+      });
 
       if (result.ok) {
         setTemplates((prev) =>

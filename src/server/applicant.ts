@@ -7,13 +7,15 @@ import {
   aiAnalysis,
 } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
-import { unstable_cache } from "next/cache";
-import { requireRole } from "@/server/auth/guards";
+import { z } from "zod";
+import { noInput } from "@/schemas/common";
+import { ActionError, defineAction } from "@/server/actions/define-action";
 
-export const getAllUniqueApplicants = async () => {
-  await requireRole("ADMIN");
-
-  try {
+export const getAllUniqueApplicants = defineAction({
+  name: "getAllUniqueApplicants",
+  access: "ADMIN",
+  input: noInput,
+  handler: async () => {
     // Grouped in JS rather than with DISTINCT ON, so one query gives both the latest application and the per-applicant counts.
     const applicants = await db.query.jobApplication.findMany({
        orderBy: [desc(jobApplication.createdAt)],
@@ -39,18 +41,15 @@ export const getAllUniqueApplicants = async () => {
         existing.totalApplications += 1;
     }
     
-    return { success: true, applicants: Array.from(applicantMap.values()) };
+    return Array.from(applicantMap.values());
+  },
+});
 
-  } catch (error) {
-    console.error("Error fetching applicants:", error);
-    return { success: false, message: "Failed to fetch applicants" };
-  }
-};
-
-export const getApplicantDetails = async (email: string) => {
-  await requireRole("ADMIN");
-
-  try {
+export const getApplicantDetails = defineAction({
+  name: "getApplicantDetails",
+  access: "ADMIN",
+  input: z.object({ email: z.string().trim().max(254) }),
+  handler: async ({ email }) => {
     const applications = await db
       .select({
         id: jobApplication.id,
@@ -74,9 +73,7 @@ export const getApplicantDetails = async (email: string) => {
       .where(eq(jobApplication.email, email))
       .orderBy(desc(jobApplication.createdAt));
 
-    if (applications.length === 0) {
-      return { success: false, message: "Applicant not found" };
-    }
+    if (applications.length === 0) throw new ActionError("NOT_FOUND", "Applicant not found.");
 
     const formattedApplications = applications.map((app, index) => {
         const score = app.grade ?? null;
@@ -109,9 +106,6 @@ export const getApplicantDetails = async (email: string) => {
       name: `${applications[0].firstName} ${applications[0].middleInitial ? applications[0].middleInitial + '. ' : ''}${applications[0].lastName}`,
     };
 
-    return { success: true, profile, applications: formattedApplications };
-  } catch (error) {
-    console.error("Error fetching applicant details:", error);
-    return { success: false, message: "Failed to fetch applicant details" };
-  }
-};
+    return { profile, applications: formattedApplications };
+  },
+});

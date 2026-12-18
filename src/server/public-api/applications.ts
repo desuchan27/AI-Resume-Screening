@@ -8,6 +8,8 @@ import { toCanonicalFieldKey } from "@/lib/applicant-fields";
 import { StorageError, type AllowedMimeType } from "@/lib/uploaded-files";
 import { runScreening } from "@/server/services/screening";
 import { downloadUploadedFile, fileUrlFromKey } from "@/server/services/storage";
+import { enforceLimit } from "@/server/services/rate-limit";
+import type { ApplicantContext } from "./auth";
 import type { SubmitInput, SubmitResult } from "./contract";
 import { readVerificationToken } from "./email-verification";
 import { PublicApiError, type FieldError } from "./errors";
@@ -102,9 +104,11 @@ async function formItemIds(jobId: string): Promise<Map<string, string>> {
   return ids;
 }
 
-export async function submitApplication(input: SubmitInput): Promise<SubmitResult> {
+export async function submitApplication(input: SubmitInput, applicant: ApplicantContext): Promise<SubmitResult> {
+  await enforceLimit("submit-ip", applicant.ip ?? "unknown");
   const verified = readVerificationToken(input.verificationToken);
   if (!verified || verified.jobId !== input.jobId) throw new PublicApiError("EMAIL_NOT_VERIFIED");
+  await enforceLimit("submit-email-job", `${verified.email}:${verified.jobId}`);
 
   const job = await requireOpenJob(input.jobId);
 
@@ -140,6 +144,8 @@ export async function submitApplication(input: SubmitInput): Promise<SubmitResul
       image: input.photoKey ? fileUrlFromKey(input.photoKey) : null,
       imageKey: input.photoKey ?? null,
       analysisStatus: "PENDING",
+      consentGivenAt: new Date(),
+      consentNoticeVersion: input.consent.noticeVersion,
     });
 
     const responseRows = Object.entries(responses).flatMap(([fieldKey, value]) => {

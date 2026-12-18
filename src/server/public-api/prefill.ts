@@ -13,6 +13,8 @@ import { extractFieldValues, extractText, type SourceMatcher } from "@/server/se
 import { downloadUploadedFile } from "@/server/services/storage";
 import type { ApplicationFormGroup, ApplicationFormItem } from "@/types/application-form";
 import type { PrefillInput, PrefillResult } from "./contract";
+import { enforceLimit } from "@/server/services/rate-limit";
+import type { ApplicantContext } from "./auth";
 import { PublicApiError } from "./errors";
 import { loadDocumentRequirements, loadFormSchema, requireOpenJob } from "./jobs";
 
@@ -172,7 +174,7 @@ async function readDocument(document: NamedDocument): Promise<string> {
   }
 }
 
-export async function prefillNamedDocuments(
+async function prefillNamedDocuments(
   jobId: string,
   mode: PrefillInput["mode"],
   namedDocuments: NamedDocument[],
@@ -196,7 +198,9 @@ export async function prefillNamedDocuments(
   return { values: buildFormValues(schema, documents, mode) };
 }
 
-export async function prefillApplication(input: PrefillInput): Promise<PrefillResult> {
+// Prefill runs Gemini on every call, so it is limited per applicant IP before anything else.
+export async function prefillApplication(input: PrefillInput, applicant: ApplicantContext): Promise<PrefillResult> {
+  await enforceLimit("prefill-ip", applicant.ip ?? "unknown");
   const job = await requireOpenJob(input.jobId);
   const requirementNames = new Map(
     (await loadDocumentRequirements(job.id)).map((requirement) => [requirement.id, requirement.name]),
