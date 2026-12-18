@@ -12,7 +12,9 @@
     "db:seed": "tsx --env-file=.env.local scripts/seed-dev.ts --apply",
     "check:actions": "tsx scripts/check-action-guards.ts",
     "api:request": "tsx --env-file=.env.local scripts/public-api-request.ts",
-    "test": "tsx --import ./tests/setup-env.ts --test \"src/**/*.test.ts\"",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "check:shared": "node scripts/check-shared-files.mjs ../job-screening-portal",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
@@ -38,11 +40,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^22.20.6",
     "@types/pg": "^8.15.5",
     "@types/react": "^19.3.2",
     "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9",
@@ -54,7 +58,8 @@
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4",
     "tsx": "^4.20.5",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

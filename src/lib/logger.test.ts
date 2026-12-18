@@ -1,10 +1,10 @@
-import { test, type TestContext } from "node:test";
+import { test, vi } from "vitest";
 import assert from "node:assert/strict";
 import { bindLogContext, logger, redact, withLogContext } from "@/lib/logger";
 
-function captureLines(t: TestContext, method: "info" | "warn" | "error"): unknown[] {
+function captureLines(method: "info" | "warn" | "error"): unknown[] {
   const lines: unknown[] = [];
-  t.mock.method(console, method, (line: string) => lines.push(JSON.parse(line)));
+  vi.spyOn(console, method).mockImplementation((line: string) => lines.push(JSON.parse(line)));
   return lines;
 }
 
@@ -42,8 +42,8 @@ test("errors keep their name, code and cause but drop query parameters", () => {
   assert.deepEqual((logged.cause as Record<string, unknown>).code, "ECONNREFUSED");
 });
 
-test("each line is JSON with level, event, time and context", (t) => {
-  const lines = captureLines(t, "warn");
+test("each line is JSON with level, event, time and context", () => {
+  const lines = captureLines("warn");
   logger.warn("rate_limit.hit", { rule: "submit", email: "ana@example.test" });
   const [line] = lines as Record<string, unknown>[];
   assert.equal(line.level, "warn");
@@ -53,8 +53,8 @@ test("each line is JSON with level, event, time and context", (t) => {
   assert.ok(!Number.isNaN(Date.parse(String(line.time))));
 });
 
-test("context from withLogContext reaches nested and deferred calls", async (t) => {
-  const lines = captureLines(t, "info");
+test("context from withLogContext reaches nested and deferred calls", async () => {
+  const lines = captureLines("info");
   let deferred: () => void = () => {};
   await withLogContext({ requestId: "req-1" }, async () => {
     await Promise.resolve();

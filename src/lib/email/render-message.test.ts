@@ -1,4 +1,4 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { buildApplicantMessageEmail } from "@/emails/applicant-message";
 import { findUnknownPlaceholders, renderMessageHtml } from "@/lib/email/render-message";
