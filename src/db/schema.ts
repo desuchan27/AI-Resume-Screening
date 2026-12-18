@@ -23,6 +23,7 @@ export const applicationStatusEnum = pgEnum("application_status", [
   "WAITLISTED", 
   "INTERVIEW",
 ]);
+export const analysisStatusEnum = pgEnum("analysis_status", ["PENDING", "COMPLETED", "FAILED"]);
 // Note: batchStatusEnum removed - batches are only created when job is closed (purely archival)
 
 // --- EMAIL TEMPLATES ---
@@ -248,9 +249,27 @@ export const jobApplication = pgTable("job_application", {
   image: text("image"),
   // UploadThing key of the photo; null on rows saved before keys were stored.
   imageKey: text("image_key"),
+  analysisStatus: analysisStatusEnum("analysis_status").default("PENDING").notNull(),
 
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().$onUpdate(() => new Date()).notNull(),
+}, (t) => [
+  // One application per email per job in the current hiring round; older rounds have a batch.
+  uniqueIndex("job_application_current_email_uniq")
+    .on(t.jobPostingId, sql`lower(${t.email})`)
+    .where(sql`${t.batchId} is null`),
+]).enableRLS();
+
+// One-time codes that prove an applicant owns an email address. Only a peppered SHA-256 of the code is stored.
+export const emailVerification = pgTable("email_verification", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull(),
+  jobPostingId: text("job_posting_id").notNull().references(() => jobPosting.id, { onDelete: "cascade" }),
+  codeHash: text("code_hash").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  consumedAt: timestamp("consumed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }).enableRLS();
 
 export const applicationFormResponse = pgTable("application_form_response", {

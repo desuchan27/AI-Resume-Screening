@@ -241,8 +241,19 @@ export async function getPublicJobById(jobId: string): Promise<PublicJobDetail> 
   return toDetail(await findActiveJob(eq(jobPosting.id, jobId)));
 }
 
+// Drafts were never public, so they look missing; jobs that were public but have ended say so.
 export async function requireOpenJob(jobId: string): Promise<PublicJobRow> {
-  const job = await findActiveJob(eq(jobPosting.id, jobId));
-  if (isPastDeadline(job.deadline)) throw new PublicApiError("JOB_CLOSED");
+  const [job] = await db
+    .select({ ...publicJobColumns, status: jobPosting.status })
+    .from(jobPosting)
+    .where(eq(jobPosting.id, jobId))
+    .limit(1);
+
+  if (!job || job.status === "DRAFT") throw new PublicApiError("NOT_FOUND");
+  if (job.status !== "ACTIVE" || isPastDeadline(job.deadline)) throw new PublicApiError("JOB_CLOSED");
   return job;
+}
+
+export async function loadPublicFormSchema(jobId: string): Promise<PublicFormGroup[]> {
+  return toPublicFormSchema(await loadFormSchema(jobId));
 }

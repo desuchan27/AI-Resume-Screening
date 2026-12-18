@@ -563,9 +563,11 @@ export default async function ApplicantDetailPage({
                 )}
               {/* AI Analysis */}
               <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900">
-                  AI Analysis
-                </h2>
+                <div className="flex items-center gap-3">
+                  <h2 className="text-xl font-bold text-slate-900">AI Analysis</h2>
+                  {app.analysisStatus === "PENDING" && <AnalysisBadge variant="info" text="Analysis running" />}
+                  {app.analysisStatus === "FAILED" && <AnalysisBadge variant="error" text="Analysis failed" />}
+                </div>
 
                 {aiSummaryStats && (
                   <div className="space-y-6">
@@ -729,7 +731,11 @@ export default async function ApplicantDetailPage({
                 ) : (
                   <div className="prose prose-slate max-w-none">
                     <p className="text-slate-700 whitespace-pre-wrap">
-                      {app.analysis}
+                      {app.analysisStatus === "PENDING"
+                        ? "The analysis is still running. Refresh this page in a minute."
+                        : app.analysisStatus === "FAILED"
+                          ? "The analysis didn't finish (or AI analysis isn't configured). Use Re-analyze to try again."
+                          : app.analysis}
                     </p>
                   </div>
                 )}
