@@ -333,7 +333,7 @@ export const reAnalyzeApplication = async (applicationId: string, revalidatePath
   await requireRole("ADMIN");
 
   try {
-    await analyzeStoredApplication(String(applicationId));
+    await analyzeStoredApplication(applicationId);
     if (revalidatePathUrl) revalidatePath(revalidatePathUrl);
     return { success: true, message: "Analysis completed successfully" };
   } catch (error) {

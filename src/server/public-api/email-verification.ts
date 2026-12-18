@@ -57,8 +57,9 @@ export async function requestEmailVerification(input: EmailVerificationInput): P
   if (recent) throw new PublicApiError("RATE_LIMITED");
 
   const code = generateVerificationCode();
+  const id = crypto.randomUUID();
   await db.insert(emailVerification).values({
-    id: crypto.randomUUID(),
+    id,
     email,
     jobPostingId: job.id,
     codeHash: hashVerificationCode(code, tokenSecret()),
@@ -66,7 +67,11 @@ export async function requestEmailVerification(input: EmailVerificationInput): P
   });
 
   const sent = await sendVerificationCode(email, { code, jobTitle: job.title, minutes: VERIFICATION_CODE_MINUTES });
-  if (!sent) throw new Error(`Verification email to ${email} was not sent.`);
+  if (!sent) {
+    // A code that never arrived must not start the resend cooldown, or the applicant waits for nothing.
+    await db.delete(emailVerification).where(eq(emailVerification.id, id));
+    throw new Error("Verification email was not sent.");
+  }
 
   return { expiresInSeconds: VERIFICATION_CODE_MINUTES * 60, resendAfterSeconds: RESEND_COOLDOWN_SECONDS };
 }
