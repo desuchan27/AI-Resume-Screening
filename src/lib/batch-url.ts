@@ -1,12 +1,8 @@
-/**
- * Format closedAt date for URL (YYYY-MM-DD)
- */
+// The URL date is the UTC day formatBatchUrl wrote, so the range is read in UTC too; local hours would
+// miss batches closed while the server's local date differs from UTC.
 export function parseClosedAtFromUrl(dateStr: string): { start: Date; end: Date } {
-  const date = new Date(dateStr);
-  const start = new Date(date);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(date);
-  end.setHours(23, 59, 59, 999);
+  const start = new Date(`${dateStr}T00:00:00.000Z`);
+  const end = new Date(`${dateStr}T23:59:59.999Z`);
   return { start, end };
 }
 
