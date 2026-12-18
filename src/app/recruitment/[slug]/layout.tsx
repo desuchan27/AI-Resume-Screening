@@ -13,8 +13,8 @@ export default async function RecruitmentLayout({
   const { slug } = await params;
 
   // Fetch job data to get title and deadline
-  const result = await getJobBySlug(slug);
-  const job = result.success && result.job ? result.job : null;
+  const result = await getJobBySlug({ slug });
+  const job = result.ok ? result.data : null;
 
   // Format deadline
   const formatDeadline = (deadline: Date | null | undefined) => {

@@ -56,7 +56,8 @@ export function InterviewScheduleModal({
   useEffect(() => {
     if (isOpen) {
       const fetchTemplate = async () => {
-        const { template } = await getEmailTemplate("INTERVIEW");
+        const result = await getEmailTemplate({ status: "INTERVIEW" });
+        const template = result.ok ? result.data : null;
         if (template) {
           setOriginalTemplate({ subject: template.subject, message: template.message });
           setEmailSubject(template.subject);
@@ -107,12 +108,7 @@ export function InterviewScheduleModal({
       let result;
 
       if (existingInterview?.id) {
-          result = await updateInterview(existingInterview.id, {
-              jobApplicationId: applicationId,
-              date: interviewDate,
-              location,
-              notes,
-          });
+          result = await updateInterview({ id: existingInterview.id, date: interviewDate, location, notes });
       } else {
           result = await createInterview({
             jobApplicationId: applicationId,
@@ -126,11 +122,11 @@ export function InterviewScheduleModal({
           });
       }
 
-      if (result.success) {
+      if (result.ok) {
         onSuccess("INTERVIEW");
         onClose();
       } else {
-        setError(result.error as string);
+        setError(result.message);
       }
     } catch {
       setError("An unexpected error occurred");

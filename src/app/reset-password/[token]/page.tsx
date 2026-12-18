@@ -68,15 +68,15 @@ export default function ResetPasswordWithToken({
     }
 
     try {
-      const result = await resetPassword(token, formData.password);
+      const result = await resetPassword({ token, newPassword: formData.password });
 
-      if (result.success) {
+      if (result.ok) {
         setSuccess(true);
         setTimeout(() => {
           router.push("/login");
         }, 3000);
       } else {
-        setError(result.error || "Failed to reset password. The link may be invalid or expired.");
+        setError(result.message);
       }
     } catch (error) {
       setError("An unexpected error occurred");
