@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Input } from "./input";
-import { Button } from "../buttons/button";
-import { updateMyAccount, changeMyPassword } from "@/server/my-account";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { updateMyAccount, changeMyPassword } from "@/server/actions/account";
 import { useRouter } from "next/navigation";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
@@ -43,14 +43,12 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
   const [passwordError, setPasswordError] = useState("");
   const [passwordSuccess, setPasswordSuccess] = useState("");
 
-  // Check if account info has changes
   const hasAccountChanges =
     formData.firstName !== initialData.firstName ||
     formData.middleInitial !== initialData.middleInitial ||
     formData.lastName !== initialData.lastName ||
     formData.email !== initialData.email;
 
-  // Check if password fields are filled
   const hasPasswordData =
     passwordData.currentPassword !== "" &&
     passwordData.newPassword !== "" &&
@@ -127,38 +125,33 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
 
   return (
     <div className="space-y-8">
-      {/* Account Information */}
-      <div className="bg-white rounded-lg border border-slate-200 p-6">
-        <h2 className="text-xl font-semibold mb-4">Account Information</h2>
+      <div className="rounded-lg border border-slate-200 bg-white p-6">
+        <h2 className="mb-4 text-xl font-semibold">Account Information</h2>
         <form onSubmit={handleUpdateInfo} className="space-y-4">
           {error && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {error}
             </div>
           )}
           {success && (
-            <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
+            <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
               {success}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <Input
               type="text"
               label="First Name"
               value={formData.firstName}
-              onChange={(e) =>
-                setFormData({ ...formData, firstName: e.target.value })
-              }
+              onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
               isMandatory
             />
             <Input
               type="text"
               label="Middle Name"
               value={formData.middleInitial}
-              onChange={(e) =>
-                setFormData({ ...formData, middleInitial: e.target.value })
-              }
+              onChange={(e) => setFormData({ ...formData, middleInitial: e.target.value })}
             />
           </div>
 
@@ -166,9 +159,7 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
             type="text"
             label="Last Name"
             value={formData.lastName}
-            onChange={(e) =>
-              setFormData({ ...formData, lastName: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
             isMandatory
           />
 
@@ -176,9 +167,7 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
             type="email"
             label="Email"
             value={formData.email}
-            onChange={(e) =>
-              setFormData({ ...formData, email: e.target.value })
-            }
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
             isMandatory
           />
 
@@ -188,7 +177,7 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
             </div>
           </div>
 
-          <div className="flex justify-end pt-4 border-t border-slate-200">
+          <div className="flex justify-end border-t border-slate-200 pt-4">
             <Button type="submit" variant="primary" disabled={isSubmitting || !hasAccountChanges}>
               {isSubmitting ? "Updating..." : "Update Information"}
             </Button>
@@ -196,17 +185,16 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
         </form>
       </div>
 
-      {/* Change Password */}
-      <div className="bg-white rounded-lg border border-slate-200 p-6">
-        <h2 className="text-xl font-semibold mb-4">Change Password</h2>
+      <div className="rounded-lg border border-slate-200 bg-white p-6">
+        <h2 className="mb-4 text-xl font-semibold">Change Password</h2>
         <form onSubmit={handleChangePassword} className="space-y-4">
           {passwordError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
               {passwordError}
             </div>
           )}
           {passwordSuccess && (
-            <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
+            <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
               {passwordSuccess}
             </div>
           )}
@@ -228,9 +216,7 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
             type="password"
             label="New Password"
             value={passwordData.newPassword}
-            onChange={(e) =>
-              setPasswordData({ ...passwordData, newPassword: e.target.value })
-            }
+            onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
             isMandatory
           />
 
@@ -247,7 +233,7 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
             isMandatory
           />
 
-          <div className="flex justify-end pt-4 border-t border-slate-200">
+          <div className="flex justify-end border-t border-slate-200 pt-4">
             <Button
               type="submit"
               variant="primary"

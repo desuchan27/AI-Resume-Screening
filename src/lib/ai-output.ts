@@ -17,7 +17,11 @@ function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
 
 // Model output is untrusted too: it is parsed and validated before anything uses it, retried once,
 // and a failure reports only the failing paths, never the output itself (it can contain applicant data).
-export async function generateValidated<T>(generate: () => Promise<string>, schema: ZodType<T>, attempts = 2): Promise<T> {
+export async function generateValidated<T>(
+  generate: () => Promise<string>,
+  schema: ZodType<T>,
+  attempts = 2,
+): Promise<T> {
   let issues = "no attempts";
   for (let attempt = 0; attempt < attempts; attempt++) {
     const json = parseJson(await generate());

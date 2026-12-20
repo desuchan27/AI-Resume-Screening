@@ -9,13 +9,22 @@ import { isEmailConfigured, sendEmail } from "@/server/services/email/client";
 
 type Recipient = { email: string; firstName: string; lastName: string };
 
-export async function sendAccountSetupEmail(to: Recipient, setupLink: string, expiresIn: string): Promise<boolean> {
+export async function sendAccountSetupEmail(
+  to: Recipient,
+  setupLink: string,
+  expiresIn: string,
+): Promise<boolean> {
   // Locally, without email configured, the link is printed so the setup flow can still be tested.
   if (!isEmailConfigured() && process.env.NODE_ENV !== "production") {
     console.info(`[account setup] email is off; setup link for ${to.email}: ${setupLink}`);
     return false;
   }
-  const email = buildAccountSetupEmail({ firstName: to.firstName, lastName: to.lastName, setupLink, expiresIn });
+  const email = buildAccountSetupEmail({
+    firstName: to.firstName,
+    lastName: to.lastName,
+    setupLink,
+    expiresIn,
+  });
   const result = await sendEmail({
     to: to.email,
     subject: email.subject,

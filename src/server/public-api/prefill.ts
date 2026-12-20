@@ -1,23 +1,29 @@
+import {
+  CONTACT_FIELD_CANONICAL_MAP,
+  normalizeFieldKey,
+  toCanonicalFieldKey,
+} from "@/lib/form-fields";
 import "server-only";
 import {
-  CONTACT_FIELD_KEYS,
   PERSONAL_FIELD_ALIASES,
   getBestMatchedValue,
   isPersonalFieldKey,
-  normalizeFieldKey,
   pickFirstMatch,
-  toCanonicalFieldKey,
 } from "@/lib/applicant-fields";
 import { StorageError } from "@/lib/uploaded-files";
-import { extractFieldValues, extractText, type SourceMatcher } from "@/server/services/document-extraction";
+import {
+  extractFieldValues,
+  extractText,
+  type SourceMatcher,
+} from "@/server/services/document-extraction";
 import { downloadUploadedFile } from "@/server/services/storage";
 import type { ApplicationFormGroup, ApplicationFormItem } from "@/types/application-form";
-import type { PrefillInput, PrefillResult } from "./contract";
+import type { PrefillInput, PrefillResult } from "@/server/public-api/contract";
 import { enforceLimit } from "@/server/services/rate-limit";
-import type { ApplicantContext } from "./auth";
-import { PublicApiError } from "./errors";
-import { requireOwnedUploads } from "./uploads";
-import { loadDocumentRequirements, loadFormSchema, requireOpenJob } from "./jobs";
+import type { ApplicantContext } from "@/server/public-api/auth";
+import { PublicApiError } from "@/server/public-api/errors";
+import { requireOwnedUploads } from "@/server/public-api/uploads";
+import { loadDocumentRequirements, loadFormSchema, requireOpenJob } from "@/server/public-api/jobs";
 
 type PrefillValue = string | string[];
 
@@ -35,12 +41,16 @@ function buildSourceMatchers(schema: ApplicationFormGroup[]): SourceMatcher[] {
   const bySource = new Map<string, { labels: Set<string>; indicators: Set<string> }>();
 
   for (const item of schema.flatMap((group) => group.items)) {
-    if (item.isEnabled === false || item.type === "consent" || item.autoFillEnabled === false) continue;
+    if (item.isEnabled === false || item.type === "consent" || item.autoFillEnabled === false)
+      continue;
 
     const sourceKey = normalizeFieldKey(item.fieldKey || item.label || "");
     if (!sourceKey) continue;
 
-    const entry = bySource.get(sourceKey) ?? { labels: new Set<string>(), indicators: new Set<string>() };
+    const entry = bySource.get(sourceKey) ?? {
+      labels: new Set<string>(),
+      indicators: new Set<string>(),
+    };
     for (const name of [item.label, item.fieldKey].map((value) => String(value || "").trim())) {
       if (!name) continue;
       entry.labels.add(name);
@@ -51,7 +61,10 @@ function buildSourceMatchers(schema: ApplicationFormGroup[]): SourceMatcher[] {
     const aliases = isPersonalFieldKey(sourceKey) ? PERSONAL_FIELD_ALIASES[sourceKey] : [];
     for (const alias of aliases) entry.labels.add(alias);
 
-    for (const indicator of [...(item.aiIndicators ?? []), ...(DEFAULT_PERSONAL_INDICATORS[sourceKey] ?? [])]) {
+    for (const indicator of [
+      ...(item.aiIndicators ?? []),
+      ...(DEFAULT_PERSONAL_INDICATORS[sourceKey] ?? []),
+    ]) {
       const cleaned = String(indicator || "").trim();
       if (cleaned) entry.indicators.add(cleaned);
     }
@@ -94,8 +107,12 @@ function formatForItem(item: ApplicationFormItem, rawValue: string): PrefillValu
   return matched.size > 0 ? Array.from(matched) : undefined;
 }
 
-function resolveItemValue(item: ApplicationFormItem, documents: ExtractedDocument[]): PrefillValue | undefined {
-  if (item.isEnabled === false || item.type === "consent" || documents.length === 0) return undefined;
+function resolveItemValue(
+  item: ApplicationFormItem,
+  documents: ExtractedDocument[],
+): PrefillValue | undefined {
+  if (item.isEnabled === false || item.type === "consent" || documents.length === 0)
+    return undefined;
 
   const sourceKey = toCanonicalFieldKey(item.fieldKey || item.label || "");
   if (!sourceKey) return undefined;
@@ -103,7 +120,9 @@ function resolveItemValue(item: ApplicationFormItem, documents: ExtractedDocumen
 
   // An item tied to one requirement ("autofill from the resume") reads that document first.
   const preferredKey = normalizeFieldKey(item.autoFillRequirementName || "");
-  const preferred = preferredKey ? documents.filter((document) => document.requirementKey === preferredKey) : [];
+  const preferred = preferredKey
+    ? documents.filter((document) => document.requirementKey === preferredKey)
+    : [];
   const candidates = preferred.length > 0 ? preferred : documents;
 
   for (const document of candidates) {
@@ -137,7 +156,7 @@ function buildFormValues(
     if (value === undefined) continue;
 
     // A form can ask for "email" and "email_address"; only the first one is prefilled.
-    const contact = CONTACT_FIELD_KEYS[fieldKey];
+    const contact = CONTACT_FIELD_CANONICAL_MAP[fieldKey];
     if (contact) {
       if (filledContacts.has(contact)) continue;
       filledContacts.add(contact);
@@ -147,7 +166,10 @@ function buildFormValues(
   }
 
   // Earlier documents win, matching the order the applicant uploaded them in.
-  const merged = documents.reduceRight<Record<string, string>>((acc, document) => ({ ...acc, ...document.values }), {});
+  const merged = documents.reduceRight<Record<string, string>>(
+    (acc, document) => ({ ...acc, ...document.values }),
+    {},
+  );
   const personalFallbacks: Record<string, string> = {
     first_name: pickFirstMatch(merged, "first_name", "firstname", "given_name"),
     middle_initial: pickFirstMatch(merged, "middle_initial", "middle_name", "middlename"),
@@ -157,7 +179,8 @@ function buildFormValues(
   };
 
   for (const [fieldKey, fallback] of Object.entries(personalFallbacks)) {
-    if (!targetedFieldKeys.has(fieldKey) || !fallback.trim() || values[fieldKey] !== undefined) continue;
+    if (!targetedFieldKeys.has(fieldKey) || !fallback.trim() || values[fieldKey] !== undefined)
+      continue;
     values[fieldKey] = fallback;
   }
 
@@ -171,7 +194,9 @@ async function readDocument(document: NamedDocument): Promise<string> {
     return (await extractText(await downloadUploadedFile(document.fileKey))).trim();
   } catch (error) {
     if (!(error instanceof StorageError) || error.code === "NOT_CONFIGURED") throw error;
-    throw new PublicApiError("VALIDATION_FAILED", [{ path: document.path, message: "This file could not be read." }]);
+    throw new PublicApiError("VALIDATION_FAILED", [
+      { path: document.path, message: "This file could not be read." },
+    ]);
   }
 }
 
@@ -194,21 +219,32 @@ async function prefillNamedDocuments(
       };
     }),
   );
-  const documents = extracted.filter((document): document is ExtractedDocument => document !== null);
+  const documents = extracted.filter(
+    (document): document is ExtractedDocument => document !== null,
+  );
 
   return { values: buildFormValues(schema, documents, mode) };
 }
 
 // Prefill runs Gemini on every call, so it is limited per applicant IP before anything else.
-export async function prefillApplication(input: PrefillInput, applicant: ApplicantContext): Promise<PrefillResult> {
+export async function prefillApplication(
+  input: PrefillInput,
+  applicant: ApplicantContext,
+): Promise<PrefillResult> {
   await enforceLimit("prefill-ip", applicant.ip ?? "unknown");
   const job = await requireOpenJob(input.jobId);
   await requireOwnedUploads(
-    input.documents.map((document, index) => ({ key: document.fileKey, path: `documents.${index}.fileKey` })),
+    input.documents.map((document, index) => ({
+      key: document.fileKey,
+      path: `documents.${index}.fileKey`,
+    })),
     applicant,
   );
   const requirementNames = new Map(
-    (await loadDocumentRequirements(job.id)).map((requirement) => [requirement.id, requirement.name]),
+    (await loadDocumentRequirements(job.id)).map((requirement) => [
+      requirement.id,
+      requirement.name,
+    ]),
   );
 
   const namedDocuments = input.documents.map((document, index) => {

@@ -38,7 +38,11 @@ function hmac(secret: string, value: string): string {
   return createHmac("sha256", secret).update(value).digest("hex");
 }
 
-export function signRequest(request: SignedRequest, secret: string, now = Date.now()): Record<string, string> {
+export function signRequest(
+  request: SignedRequest,
+  secret: string,
+  now = Date.now(),
+): Record<string, string> {
   const timestamp = String(Math.floor(now / 1000));
   const headers: Record<string, string> = {
     [PORTAL_HEADERS.timestamp]: timestamp,
@@ -57,7 +61,8 @@ export function verifyRequest(
   const { timestamp, signature } = request;
   if (!timestamp || !/^\d{1,12}$/.test(timestamp)) return false;
   if (!signature || !/^[0-9a-f]{64}$/.test(signature)) return false;
-  if (Math.abs(Math.floor(now / 1000) - Number(timestamp)) > SIGNATURE_MAX_AGE_SECONDS) return false;
+  if (Math.abs(Math.floor(now / 1000) - Number(timestamp)) > SIGNATURE_MAX_AGE_SECONDS)
+    return false;
 
   const expected = Buffer.from(hmac(secret, canonicalString(request, timestamp)), "hex");
   return timingSafeEqual(expected, Buffer.from(signature, "hex"));

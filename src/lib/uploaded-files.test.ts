@@ -1,11 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fileUrlFromKey, keyFromFileUrl, sniffMimeType, StorageError } from "./uploaded-files";
+import { fileUrlFromKey, keyFromFileUrl, sniffMimeType, StorageError } from "@/lib/uploaded-files";
 
 const APP_ID = "abc123";
 
 test("keys map to this app's UploadThing URL", () => {
-  assert.equal(fileUrlFromKey(APP_ID, "Ezs8NjB7pTRl.pdf"), "https://abc123.ufs.sh/f/Ezs8NjB7pTRl.pdf");
+  assert.equal(
+    fileUrlFromKey(APP_ID, "Ezs8NjB7pTRl.pdf"),
+    "https://abc123.ufs.sh/f/Ezs8NjB7pTRl.pdf",
+  );
 });
 
 test("keys that could change the URL are refused", () => {
@@ -16,7 +19,10 @@ test("keys that could change the URL are refused", () => {
 
 test("only URLs on our hosts map back to a key", () => {
   assert.equal(keyFromFileUrl("https://abc123.ufs.sh/f/Ezs8NjB7", APP_ID), "Ezs8NjB7");
-  assert.equal(keyFromFileUrl("https://utfs.io/f/2e0fdb64-9957-6g9lx5.pdf", APP_ID), "2e0fdb64-9957-6g9lx5.pdf");
+  assert.equal(
+    keyFromFileUrl("https://utfs.io/f/2e0fdb64-9957-6g9lx5.pdf", APP_ID),
+    "2e0fdb64-9957-6g9lx5.pdf",
+  );
   for (const url of [
     "https://other.ufs.sh/f/Ezs8NjB7",
     "http://abc123.ufs.sh/f/Ezs8NjB7",
@@ -34,9 +40,15 @@ test("only URLs on our hosts map back to a key", () => {
 test("file types come from magic bytes", () => {
   const bytes = (...values: number[]) => Uint8Array.from(values);
   assert.equal(sniffMimeType(new TextEncoder().encode("%PDF-1.7\n")), "application/pdf");
-  assert.equal(sniffMimeType(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0)), "image/png");
+  assert.equal(
+    sniffMimeType(bytes(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0)),
+    "image/png",
+  );
   assert.equal(sniffMimeType(bytes(0xff, 0xd8, 0xff, 0xe0)), "image/jpeg");
   assert.equal(sniffMimeType(new TextEncoder().encode("RIFF\0\0\0\0WEBPVP8 ")), "image/webp");
-  assert.equal(sniffMimeType(new TextEncoder().encode("<html><body>resume.pdf</body></html>")), null);
+  assert.equal(
+    sniffMimeType(new TextEncoder().encode("<html><body>resume.pdf</body></html>")),
+    null,
+  );
   assert.equal(sniffMimeType(new Uint8Array()), null);
 });

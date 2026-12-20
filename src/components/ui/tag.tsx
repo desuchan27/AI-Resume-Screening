@@ -12,7 +12,7 @@ type TagProps = {
 export function Tag({ children, onRemove, onClick, className = "" }: TagProps) {
   return (
     <div
-      className={`inline-flex items-center gap-[0.5rem] px-3 py-1.5 bg-slate-100 text-black rounded-full text-sm ${
+      className={`inline-flex items-center gap-[0.5rem] rounded-full bg-slate-100 px-3 py-1.5 text-sm text-black ${
         onClick ? "cursor-pointer hover:bg-slate-200" : ""
       } ${className}`}
       onClick={onClick}
@@ -25,9 +25,9 @@ export function Tag({ children, onRemove, onClick, className = "" }: TagProps) {
             e.stopPropagation(); // Prevent tag click when clicking X
             onRemove();
           }}
-          className="hover:bg-slate-300 rounded-full p-0.5 transition-colors"
+          className="rounded-full p-0.5 transition-colors hover:bg-slate-300"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="h-3.5 w-3.5" />
         </button>
       )}
     </div>

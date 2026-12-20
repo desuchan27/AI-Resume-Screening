@@ -23,7 +23,9 @@ async function reportDuplicateApplications(): Promise<void> {
     return;
   }
   console.table(rows);
-  console.log(`${rows.length} group(s). Keep the newest application in each and delete the others before migrating.`);
+  console.log(
+    `${rows.length} group(s). Keep the newest application in each and delete the others before migrating.`,
+  );
 }
 
 reportDuplicateApplications()

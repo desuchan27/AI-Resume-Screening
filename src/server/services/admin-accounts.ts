@@ -43,16 +43,21 @@ export class AccountError extends Error {
   }
 }
 
-export const SETUP_LINK_HOURS = 72;
+const SETUP_LINK_HOURS = 72;
 
 // Any fixed number works; it only has to be the same for every first-run request so they queue on one lock.
 const BOOTSTRAP_LOCK_ID = 590_210_001;
 
 function normalizeProfile(input: AdminProfileInput): AdminProfileInput {
   const profile = {
-    email: String(input.email ?? "").trim().toLowerCase(),
+    email: String(input.email ?? "")
+      .trim()
+      .toLowerCase(),
     firstName: String(input.firstName ?? "").trim(),
-    middleInitial: String(input.middleInitial ?? "").trim().replace(/\.$/, "") || null,
+    middleInitial:
+      String(input.middleInitial ?? "")
+        .trim()
+        .replace(/\.$/, "") || null,
     lastName: String(input.lastName ?? "").trim(),
   };
   if (!profile.firstName || !profile.lastName) {
@@ -72,7 +77,10 @@ function normalizeProfile(input: AdminProfileInput): AdminProfileInput {
 
 function assertPassword(password: string): void {
   if (typeof password !== "string" || password.length < MIN_PASSWORD_LENGTH) {
-    throw new AccountError("INVALID_INPUT", `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
+    throw new AccountError(
+      "INVALID_INPUT",
+      `Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`,
+    );
   }
 }
 
@@ -89,7 +97,9 @@ async function assertEmailFree(tx: Tx, email: string, exceptUserId?: string): Pr
   const [taken] = await tx
     .select({ id: user.id })
     .from(user)
-    .where(exceptUserId ? and(eq(user.email, email), ne(user.id, exceptUserId)) : eq(user.email, email))
+    .where(
+      exceptUserId ? and(eq(user.email, email), ne(user.id, exceptUserId)) : eq(user.email, email),
+    )
     .limit(1);
   if (taken) {
     throw new AccountError("EMAIL_TAKEN", "An account with this email already exists.");
@@ -143,7 +153,13 @@ export async function createFirstOwner(input: FirstOwnerInput): Promise<string> 
       throw new AccountError("BOOTSTRAP_CLOSED", "Setup is already complete. Sign in instead.");
     }
     const userId = crypto.randomUUID();
-    await tx.insert(user).values({ id: userId, name: displayName(profile), ...profile, emailVerified: true, role: "OWNER" });
+    await tx.insert(user).values({
+      id: userId,
+      name: displayName(profile),
+      ...profile,
+      emailVerified: true,
+      role: "OWNER",
+    });
     // hashPassword is the same scrypt hash better-auth checks at sign-in.
     await tx.insert(account).values({
       id: crypto.randomUUID(),
@@ -184,12 +200,23 @@ export async function createAdminAccount(
   return { userId, emailSent: await sendSetupLink(profile, token) };
 }
 
-export async function resendSetupLink(actor: Actor, targetUserId: string): Promise<{ emailSent: boolean }> {
+export async function resendSetupLink(
+  actor: Actor,
+  targetUserId: string,
+): Promise<{ emailSent: boolean }> {
   const { profile, token } = await db.transaction(async (tx) => {
-    const [target] = await tx.select().from(user).where(eq(user.id, targetUserId)).limit(1).for("update");
+    const [target] = await tx
+      .select()
+      .from(user)
+      .where(eq(user.id, targetUserId))
+      .limit(1)
+      .for("update");
     if (!target) throw new AccountError("NOT_SET_UP", "Account not found.");
     if (await hasCredential(tx, targetUserId)) {
-      throw new AccountError("ALREADY_SET_UP", "This account is already set up. Send a reset link instead.");
+      throw new AccountError(
+        "ALREADY_SET_UP",
+        "This account is already set up. Send a reset link instead.",
+      );
     }
     return { profile: target, token: await issueSetupToken(tx, targetUserId, actor.id) };
   });
@@ -204,10 +231,16 @@ async function findUsableToken(tx: Tx | typeof db, rawToken: string, lock: boole
     .limit(1);
   const [row] = lock ? await query.for("update") : await query;
   if (!row || row.usedAt) {
-    throw new AccountError("LINK_INVALID", "This setup link is not valid or has already been used.");
+    throw new AccountError(
+      "LINK_INVALID",
+      "This setup link is not valid or has already been used.",
+    );
   }
   if (row.expiresAt < new Date()) {
-    throw new AccountError("LINK_EXPIRED", "This setup link has expired. Ask your owner or superadmin to send a new one.");
+    throw new AccountError(
+      "LINK_EXPIRED",
+      "This setup link has expired. Ask your owner or superadmin to send a new one.",
+    );
   }
   return row;
 }
@@ -226,7 +259,10 @@ export async function getSetupLinkProfile(rawToken: string) {
     .where(eq(user.id, row.userId))
     .limit(1);
   if (!target) {
-    throw new AccountError("LINK_INVALID", "This setup link is not valid or has already been used.");
+    throw new AccountError(
+      "LINK_INVALID",
+      "This setup link is not valid or has already been used.",
+    );
   }
   return { ...target, expiresAt: row.expiresAt };
 }
@@ -296,7 +332,10 @@ export async function deleteAdminAccount(targetUserId: string): Promise<void> {
 // request headers, so no cookie reaches the caller.
 export async function sendPasswordResetLink(target: { id: string; email: string }): Promise<void> {
   if (!(await hasCredential(db, target.id))) {
-    throw new AccountError("NOT_SET_UP", "This account isn't set up yet. Resend the setup link instead.");
+    throw new AccountError(
+      "NOT_SET_UP",
+      "This account isn't set up yet. Resend the setup link instead.",
+    );
   }
   await auth.api.requestPasswordReset({
     body: { email: target.email, redirectTo: appUrl("/reset-password") },

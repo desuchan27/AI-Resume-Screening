@@ -1,6 +1,13 @@
-import { escapeHtml, html, raw, type SafeHtml } from "./html";
+import { escapeHtml, html, raw, type SafeHtml } from "@/lib/email/html";
 
-export const MESSAGE_PLACEHOLDERS = ["name", "jobTitle", "date", "time", "location", "notes"] as const;
+export const MESSAGE_PLACEHOLDERS = [
+  "name",
+  "jobTitle",
+  "date",
+  "time",
+  "location",
+  "notes",
+] as const;
 
 const PLACEHOLDER_PATTERN = /\{(\w+)\}/g;
 const PARAGRAPH_STYLE = "margin: 0 0 16px; font-size: 16px; line-height: 24px; color: #3f3f46;";

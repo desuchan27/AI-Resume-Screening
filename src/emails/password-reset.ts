@@ -1,5 +1,12 @@
 import { html } from "@/lib/email/html";
-import { button, emailLayout, linkFallback, NOTE_STYLE, PARAGRAPH_STYLE, type Email } from "./layout";
+import {
+  button,
+  emailLayout,
+  linkFallback,
+  NOTE_STYLE,
+  PARAGRAPH_STYLE,
+  type Email,
+} from "@/emails/layout";
 
 export function buildPasswordResetEmail(input: {
   firstName: string;
@@ -19,7 +26,8 @@ export function buildPasswordResetEmail(input: {
     html: emailLayout({
       heading: "Password Reset Request",
       body,
-      footnote: "If you didn't request this password reset, you can safely ignore this email. Your password will not be changed.",
+      footnote:
+        "If you didn't request this password reset, you can safely ignore this email. Your password will not be changed.",
     }),
   };
 }

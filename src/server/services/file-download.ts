@@ -7,7 +7,10 @@ export const MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024;
 
 // Reads chunk by chunk and stops past the limit, so a missing or false Content-Length can't make the
 // server buffer an arbitrarily large body.
-export async function readWithLimit(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<Buffer> {
+export async function readWithLimit(
+  body: ReadableStream<Uint8Array>,
+  maxBytes: number,
+): Promise<Buffer> {
   const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -34,7 +37,11 @@ export async function downloadWithLimits(
   let res: Response;
   try {
     // redirect: "error" keeps an allowed host from bouncing the request to an internal address.
-    res = await fetchImpl(url, { redirect: "error", signal: AbortSignal.timeout(options.timeoutMs), cache: "no-store" });
+    res = await fetchImpl(url, {
+      redirect: "error",
+      signal: AbortSignal.timeout(options.timeoutMs),
+      cache: "no-store",
+    });
   } catch {
     throw new StorageError("FETCH_FAILED");
   }

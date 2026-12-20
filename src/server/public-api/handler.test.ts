@@ -2,8 +2,8 @@ import { beforeEach, test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { signRequest } from "@/lib/portal-signature";
-import { PublicApiError } from "./errors";
-import { publicRoute } from "./handler";
+import { PublicApiError } from "@/server/public-api/errors";
+import { publicRoute } from "@/server/public-api/handler";
 
 const SECRET = "test-secret-".padEnd(64, "x");
 const ORIGIN = "http://localhost:3000";
@@ -13,14 +13,28 @@ beforeEach(() => {
   process.env.PORTAL_API_SECRET = SECRET;
 });
 
-function request(options: { method?: string; body?: string; signedBody?: string; signedAt?: number; sign?: boolean } = {}) {
+function request(
+  options: {
+    method?: string;
+    body?: string;
+    signedBody?: string;
+    signedAt?: number;
+    sign?: boolean;
+  } = {},
+) {
   const method = options.method ?? "POST";
   const body = options.body ?? "";
   const headers =
     options.sign === false
       ? {}
       : signRequest(
-          { method, path: PATH, body: options.signedBody ?? body, applicantIp: "203.0.113.7", applicantSession: "s-1" },
+          {
+            method,
+            path: PATH,
+            body: options.signedBody ?? body,
+            applicantIp: "203.0.113.7",
+            applicantSession: "s-1",
+          },
           SECRET,
           options.signedAt,
         );

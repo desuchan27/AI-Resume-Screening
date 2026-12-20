@@ -1,0 +1,5 @@
+drizzle/
+.next/
+package-lock.json
+public/
+docs/

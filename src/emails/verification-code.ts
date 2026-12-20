@@ -1,7 +1,17 @@
 import { html } from "@/lib/email/html";
-import { APPLICANT_FOOTNOTE, emailLayout, NOTE_STYLE, PARAGRAPH_STYLE, type Email } from "./layout";
+import {
+  APPLICANT_FOOTNOTE,
+  emailLayout,
+  NOTE_STYLE,
+  PARAGRAPH_STYLE,
+  type Email,
+} from "@/emails/layout";
 
-export function buildVerificationCodeEmail(input: { code: string; jobTitle: string; minutes: number }): Email {
+export function buildVerificationCodeEmail(input: {
+  code: string;
+  jobTitle: string;
+  minutes: number;
+}): Email {
   const body = html`
     <p style="${PARAGRAPH_STYLE}">Use this code to confirm your email address for your application to <strong>${input.jobTitle}</strong>:</p>
     <p style="margin: 24px 0; font-size: 32px; font-weight: 700; letter-spacing: 8px; text-align: center; color: #18181b;">${input.code}</p>
