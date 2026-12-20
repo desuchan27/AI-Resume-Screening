@@ -52,8 +52,8 @@ export function JobListTable({ jobs }: JobListTableProps) {
   useEffect(() => {
     async function fetchPinned() {
       const result = await getPinnedJobs();
-      if (result.success && result.pinnedJobs) {
-        setPinnedJobIds(new Set(result.pinnedJobs.map((p) => p.jobId)));
+      if (result.ok) {
+        setPinnedJobIds(new Set(result.data.map((p) => p.jobId)));
       }
     }
     fetchPinned();
@@ -62,8 +62,8 @@ export function JobListTable({ jobs }: JobListTableProps) {
   const handleTogglePin = async (jobId: string) => {
     const isPinned = pinnedJobIds.has(jobId);
     if (isPinned) {
-      const result = await unpinJob(jobId);
-      if (result.success) {
+      const result = await unpinJob({ jobId });
+      if (result.ok) {
         setPinnedJobIds((prev) => {
           const next = new Set(prev);
           next.delete(jobId);
@@ -71,8 +71,8 @@ export function JobListTable({ jobs }: JobListTableProps) {
         });
       }
     } else {
-      const result = await pinJob(jobId);
-      if (result.success) {
+      const result = await pinJob({ jobId });
+      if (result.ok) {
         setPinnedJobIds((prev) => new Set([...prev, jobId]));
       }
     }

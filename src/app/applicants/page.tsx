@@ -27,8 +27,8 @@ export default function ApplicantsPage() {
     async function fetchApplicants() {
       setLoading(true);
       const result = await getAllUniqueApplicants();
-      if (result.success && result.applicants) {
-        setApplicants(result.applicants);
+      if (result.ok) {
+        setApplicants(result.data);
       }
       setLoading(false);
     }

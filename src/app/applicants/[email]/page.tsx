@@ -4,9 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getApplicantDetails } from "@/server/applicant";
 import { getApplicantEmails } from "@/server/actions/email";
 import { ApplicantProfileCard } from "@/components/cards/applicant-profile-card";
-import { ApplicantApplicationsTable } from "@/components/tables/applicant-applications-table";
 import { ApplicantDetailsTabs } from "@/components/applicant/applicant-details-tabs";
-import Separator from "@/components/layout/separator";
 
 export default async function ApplicantDetailsPage({
   params,
@@ -25,20 +23,20 @@ export default async function ApplicantDetailsPage({
 
   // Fetch applicant details and email logs in parallel
   const [result, emailLogsResult] = await Promise.all([
-    getApplicantDetails(decodedEmail),
-    getApplicantEmails(decodedEmail)
+    getApplicantDetails({ email: decodedEmail }),
+    getApplicantEmails({ email: decodedEmail })
   ]);
 
-  if (!result.success || !result.profile) {
+  if (!result.ok) {
     notFound();
   }
 
   // Enrich profile with latest stats from applications if available
   const profile = {
-    ...result.profile,
-    latestStatus: result.applications?.length > 0 ? result.applications[0].status : undefined,
-    latestGrade: result.applications?.length > 0 ? result.applications[0].grade : undefined,
-    latestSubmittedAt: result.applications?.length > 0 ? result.applications[0].submittedAt : undefined,
+    ...result.data.profile,
+    latestStatus: result.data.applications[0]?.status,
+    latestGrade: result.data.applications[0]?.grade,
+    latestSubmittedAt: result.data.applications[0]?.submittedAt,
   };
 
   return (
@@ -53,9 +51,9 @@ export default async function ApplicantDetailsPage({
         {/* Right: Tabs (2 cols) */}
         <div className="lg:col-span-2">
            <ApplicantDetailsTabs 
-             applications={result.applications || []} 
-             profile={{ email: result.profile.email, name: result.profile.name }}
-             emailLogs={emailLogsResult.logs || []}
+             applications={result.data.applications} 
+             profile={{ email: result.data.profile.email, name: result.data.profile.name }}
+             emailLogs={emailLogsResult.ok ? emailLogsResult.data : []}
            />
         </div>
       </div>

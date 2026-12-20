@@ -13,29 +13,29 @@ export default async function JobPage({
 }) {
   // Await params before accessing properties (Next.js 15 requirement)
   const { slug } = await params;
-  const result = await getJobBySlug(slug);
+  const result = await getJobBySlug({ slug });
 
-  if (!result.success || !result.job) {
+  if (!result.ok) {
     notFound();
   }
 
-  const applicationsResult = await getApplicationsByJobId(result.job.id);
+  const applicationsResult = await getApplicationsByJobId({ jobPostingId: result.data.id });
 
-  if (!applicationsResult.success || !applicationsResult.applications) {
+  if (!applicationsResult.ok) {
     return (
       <div className="p-8">
         <h1 className="text-2xl font-bold text-red-600">
           Error loading applications
         </h1>
         <p className="text-slate-600 mt-2">
-          {applicationsResult.message || "Failed to load applications"}
+          {applicationsResult.message}
         </p>
       </div>
     );
   }
 
-  const job = result.job;
-  const applications = applicationsResult.applications;
+  const job = result.data;
+  const applications = applicationsResult.data;
 
   const breadcrumbItems = [
     { label: "Recruitment", href: "/recruitment" },

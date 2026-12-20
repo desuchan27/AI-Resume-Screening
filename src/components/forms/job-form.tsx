@@ -511,18 +511,19 @@ export function JobForm({ type, slug }: JobFormProps) {
       if (!isEditMode || !slug) return;
 
       try {
-        const result = await getJobBySlug(slug);
-        if (result.success && result.job) {
-          setJobId(result.job.id);
+        const result = await getJobBySlug({ slug });
+        if (result.ok) {
+          const job = result.data;
+          setJobId(job.id);
 
-          const fetchedJob = result.job as FetchedJob;
+          const fetchedJob = job as FetchedJob;
           const fetchedPassingScore =
             typeof fetchedJob.passingScore === "number"
               ? fetchedJob.passingScore
               : 75;
 
           const mappedRequirements =
-            result.job.postingRequirements?.map((r: FetchedRequirement) => ({
+            job.postingRequirements?.map((r: FetchedRequirement) => ({
               localId: r.id || crypto.randomUUID(),
               name: r.name || "",
               description: r.description || "",
@@ -543,8 +544,8 @@ export function JobForm({ type, slug }: JobFormProps) {
           );
 
           const mappedData = {
-            title: result.job.title || "",
-            description: result.job.description || "",
+            title: job.title || "",
+            description: job.description || "",
             scoringBands: (fetchedJob.scoringBands && fetchedJob.scoringBands.length > 0)
               ? fetchedJob.scoringBands.map((b) => ({ ...b, localId: crypto.randomUUID() }))
               : DEFAULT_BARS_SCORING_BANDS.map((b) => ({ ...b, localId: crypto.randomUUID() })),
@@ -552,7 +553,7 @@ export function JobForm({ type, slug }: JobFormProps) {
               clampPercentage(fetchedPassingScore),
             ),
             qualifications:
-              result.job.qualifications?.map((q: FetchedQualification) => ({
+              job.qualifications?.map((q: FetchedQualification) => ({
                 localId: q.id || crypto.randomUUID(),
                 name: q.name || "",
                 description: q.description || "",
@@ -560,21 +561,21 @@ export function JobForm({ type, slug }: JobFormProps) {
               })) || [],
             postingRequirements: mappedRequirements,
             applicationFormSchema: ensureApplicationFormSchema(
-              normalizeApplicationFormSchema(result.job.applicationFormSchema),
+              normalizeApplicationFormSchema(job.applicationFormSchema),
               mappedRequirementNameOptions,
             ),
-            status: ((result.job.status === "ACTIVE" || result.job.status === "CLOSED")
-              ? result.job.status
+            status: ((job.status === "ACTIVE" || job.status === "CLOSED")
+              ? job.status
               : "DRAFT") as EditableStatus,
-            deadline: result.job.deadline
-              ? new Date(result.job.deadline).toISOString().split("T")[0]
+            deadline: job.deadline
+              ? new Date(job.deadline).toISOString().split("T")[0]
               : "",
           };
 
           setFormData(mappedData);
           setOriginalData(mappedData);
         } else {
-          setError(result.message || "Failed to load job");
+          setError(result.message);
         }
       } catch {
         setError("An error occurred while loading");
@@ -761,23 +762,12 @@ export function JobForm({ type, slug }: JobFormProps) {
     [formData.postingRequirements],
   );
 
-  useEffect(() => {
-    setFormData((prev) => {
-      const ensuredSchema = ensureApplicationFormSchema(
-        prev.applicationFormSchema,
-        requirementNameOptions,
-      );
-
-      if (JSON.stringify(ensuredSchema) === JSON.stringify(prev.applicationFormSchema)) {
-        return prev;
-      }
-
-      return {
-        ...prev,
-        applicationFormSchema: ensuredSchema,
-      };
-    });
-  }, [requirementNameOptions]);
+  // The schema's system items depend on the requirement names, so it is derived when they change rather than
+  // copied back into state.
+  const applicationFormSchema = useMemo(
+    () => ensureApplicationFormSchema(formData.applicationFormSchema, requirementNameOptions),
+    [formData.applicationFormSchema, requirementNameOptions],
+  );
 
   const hasInvalidQualificationFields = useMemo(
     () =>
@@ -817,7 +807,7 @@ export function JobForm({ type, slug }: JobFormProps) {
 
   const hasInvalidAutoFillRequirementMappings = useMemo(
     () =>
-      formData.applicationFormSchema.some((group) =>
+      applicationFormSchema.some((group) =>
         group.items.some(
           (item) =>
             item.isEnabled !== false &&
@@ -826,7 +816,7 @@ export function JobForm({ type, slug }: JobFormProps) {
             !(item.autoFillRequirementName || "").trim(),
         ),
       ),
-    [formData.applicationFormSchema],
+    [applicationFormSchema],
   );
 
   const isQualificationWeightValid = totalQualificationWeight === 100;
@@ -838,7 +828,7 @@ export function JobForm({ type, slug }: JobFormProps) {
 
   const hasInvalidApplicationFormGroups = useMemo(
     () => {
-      const validGroups = formData.applicationFormSchema
+      const validGroups = applicationFormSchema
         .map((group) => ({
           title: String(group.title || "").trim(),
           items: (group.items || []).filter((item) => {
@@ -851,7 +841,7 @@ export function JobForm({ type, slug }: JobFormProps) {
 
       return validGroups.length === 0;
     },
-    [formData.applicationFormSchema],
+    [applicationFormSchema],
   );
 
   const buildScoringBandsPayload = () =>
@@ -937,7 +927,7 @@ export function JobForm({ type, slug }: JobFormProps) {
     }));
 
   const buildApplicationFormSchemaPayload = () =>
-    formData.applicationFormSchema
+    applicationFormSchema
       .map((group, index) => ({
         id: group.id || crypto.randomUUID(),
         title: group.title.trim(),
@@ -1006,29 +996,27 @@ export function JobForm({ type, slug }: JobFormProps) {
     setError("");
 
     try {
-      const result = await createJob(
-        formData.title,
-        formData.description || "Draft",
-        buildQualificationsPayload(),
-        buildPostingRequirementsPayload(),
-        buildApplicationFormSchemaPayload(),
-        Number(formData.passingScore),
-        formData.deadline ? new Date(formData.deadline) : null,
-        forceDraft ? "DRAFT" : formData.status,
-        buildScoringBandsPayload(),
-      );
+      const result = await createJob({
+        title: formData.title,
+        description: formData.description || "Draft",
+        qualifications: buildQualificationsPayload(),
+        postingRequirements: buildPostingRequirementsPayload(),
+        applicationFormSchema: buildApplicationFormSchemaPayload(),
+        passingScore: Number(formData.passingScore),
+        deadline: formData.deadline ? new Date(formData.deadline) : null,
+        status: forceDraft ? "DRAFT" : formData.status,
+        scoringBands: buildScoringBandsPayload(),
+      });
 
-      if (result.success) {
+      if (result.ok) {
         setSuccess(true);
         setSuccessMessage(
           forceDraft ? "Draft saved! Redirecting..." : "Job posted! Redirecting...",
         );
-        const redirectUrl = result.job?.slug
-          ? `/recruitment/${result.job.slug}`
-          : "/recruitment";
+        const redirectUrl = `/recruitment/${result.data.slug}`;
         setTimeout(() => (window.location.href = redirectUrl), 1200);
       } else {
-        setError(result.message || "Failed to create job");
+        setError(result.message);
       }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Error creating job");
@@ -1064,7 +1052,8 @@ export function JobForm({ type, slug }: JobFormProps) {
     setError("");
 
     try {
-      const result = await updateJob(jobId, {
+      const result = await updateJob({
+        jobId,
         title: formData.title,
         description: formData.description,
         qualifications: buildQualificationsPayload(),
@@ -1076,12 +1065,12 @@ export function JobForm({ type, slug }: JobFormProps) {
         status: formData.status,
       });
 
-      if (result.success) {
+      if (result.ok) {
         setSuccessMessage("Changes saved successfully!");
         setOriginalData(formData);
         setTimeout(() => setSuccessMessage(""), 2500);
       } else {
-        setError(result.message || "Failed to update job");
+        setError(result.message);
       }
     } catch {
       setError("An error occurred while saving");
@@ -1105,7 +1094,8 @@ export function JobForm({ type, slug }: JobFormProps) {
     setIsDeleting(true);
     try {
       if (jobId) {
-        await deleteJob(jobId);
+        const result = await deleteJob({ jobId });
+        if (!result.ok) throw new Error(result.message);
         window.location.href = "/recruitment";
       }
     } catch {
@@ -1431,7 +1421,7 @@ export function JobForm({ type, slug }: JobFormProps) {
         {!isApplicationBuilderCollapsed && (
           <div className="px-5 py-5">
             <ApplicationFormBuilder
-              groups={formData.applicationFormSchema}
+              groups={applicationFormSchema}
               requirementOptions={requirementNameOptions}
               onChange={(groups) =>
                 setFormData((prev) => ({

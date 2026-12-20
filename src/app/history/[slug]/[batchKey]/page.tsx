@@ -12,14 +12,16 @@ import { Users } from "lucide-react";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { TableBody, TableContainer, TableHeader, TableSection } from "@/components/container/table-container";
 
+type BatchDetails = Extract<Awaited<ReturnType<typeof getBatchByUrl>>, { ok: true }>["data"];
+
 export default function BatchHistoryPage() {
   const params = useParams();
   const slug = params.slug as string;
   const batchKey = params.batchKey as string;
 
   const [batches, setBatches] = useState<BatchWithCount[]>([]);
-  const [currentBatch, setCurrentBatch] = useState<any>(null);
-  const [applications, setApplications] = useState<any[]>([]);
+  const [currentBatch, setCurrentBatch] = useState<BatchDetails["batch"] | null>(null);
+  const [applications, setApplications] = useState<BatchDetails["applications"]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -27,16 +29,16 @@ export default function BatchHistoryPage() {
       setLoading(true);
 
       // Fetch batches for sidebar - only from same job slug
-      const batchesResult = await getBatchesBySlug(slug);
-      if (batchesResult.success && batchesResult.batches) {
-        setBatches(batchesResult.batches);
+      const batchesResult = await getBatchesBySlug({ slug });
+      if (batchesResult.ok) {
+        setBatches(batchesResult.data);
       }
 
       // Fetch current batch details using composite key
-      const batchResult = await getBatchByUrl(slug, batchKey);
-      if (batchResult.success) {
-        setCurrentBatch(batchResult.batch);
-        setApplications(batchResult.applications || []);
+      const batchResult = await getBatchByUrl({ slug, batchKey });
+      if (batchResult.ok) {
+        setCurrentBatch(batchResult.data.batch);
+        setApplications(batchResult.data.applications);
       }
 
       setLoading(false);
@@ -50,7 +52,7 @@ export default function BatchHistoryPage() {
     rank: index + 1,
     name: `${app.firstName} ${app.middleInitial ? app.middleInitial + "." : ""} ${app.lastName}`,
     email: app.email,
-    image: app.applicantImage,
+    image: app.image,
     grade: app.aiAnalysis?.score ?? null,
     gradeLabel: app.aiAnalysis
       ? app.aiAnalysis.score >= 80

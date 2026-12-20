@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
 import { updateMyAccount, changeMyPassword } from "@/server/my-account";
@@ -70,14 +70,14 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
         email: formData.email,
       });
 
-      if (result.success) {
+      if (result.ok) {
         setSuccess("Account information updated successfully!");
         router.refresh();
         setTimeout(() => setSuccess(""), 3000);
       } else {
-        setError(result.message || "Failed to update account");
+        setError(result.message);
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -102,12 +102,12 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
     setIsChangingPassword(true);
 
     try {
-      const result = await changeMyPassword(
-        passwordData.currentPassword,
-        passwordData.newPassword
-      );
+      const result = await changeMyPassword({
+        currentPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword,
+      });
 
-      if (result.success) {
+      if (result.ok) {
         setPasswordSuccess("Password changed successfully!");
         setPasswordData({
           currentPassword: "",
@@ -116,9 +116,9 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
         });
         setTimeout(() => setPasswordSuccess(""), 3000);
       } else {
-        setPasswordError(result.message || "Failed to change password");
+        setPasswordError(result.message);
       }
-    } catch (err) {
+    } catch {
       setPasswordError("An error occurred. Please try again.");
     } finally {
       setIsChangingPassword(false);

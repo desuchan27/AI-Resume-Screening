@@ -2,8 +2,9 @@
 
 import { db } from "@/db/drizzle";
 import { jobPosting, jobApplication, pinnedJob, interviews } from "@/db/schema";
-import { eq, and, isNull, gte, desc } from "drizzle-orm";
-import { requireRole } from "@/server/auth/guards";
+import { eq, and, isNull, desc } from "drizzle-orm";
+import { noInput } from "@/schemas/common";
+import { defineAction } from "@/server/actions/define-action";
 
 export type DashboardJob = {
   id: string;
@@ -15,14 +16,11 @@ export type DashboardJob = {
   deadline: Date | null;
 };
 
-export async function getActiveJobsForDashboard(): Promise<{
-  success: boolean;
-  jobs?: DashboardJob[];
-  message?: string;
-}> {
-  await requireRole("ADMIN");
-
-  try {
+export const getActiveJobsForDashboard = defineAction({
+  name: "getActiveJobsForDashboard",
+  access: "ADMIN",
+  input: noInput,
+  handler: async (): Promise<DashboardJob[]> => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -82,18 +80,9 @@ export async function getActiveJobsForDashboard(): Promise<{
       return a.title.localeCompare(b.title);
     });
 
-    return { success: true, jobs: dashboardJobs };
-  } catch (error) {
-    console.error("Error fetching dashboard jobs:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to fetch dashboard data.",
-    };
-  }
-}
+    return dashboardJobs;
+  },
+});
 
 export type DraftJob = {
   id: string;
@@ -103,14 +92,11 @@ export type DraftJob = {
   createdAt: Date;
 };
 
-export async function getDraftJobsForDashboard(): Promise<{
-  success: boolean;
-  jobs?: DraftJob[];
-  message?: string;
-}> {
-  await requireRole("ADMIN");
-
-  try {
+export const getDraftJobsForDashboard = defineAction({
+  name: "getDraftJobsForDashboard",
+  access: "ADMIN",
+  input: noInput,
+  handler: async (): Promise<DraftJob[]> => {
     const jobs = await db.query.jobPosting.findMany({
       where: eq(jobPosting.status, "DRAFT"),
       columns: {
@@ -131,18 +117,9 @@ export async function getDraftJobsForDashboard(): Promise<{
       createdAt: job.createdAt,
     }));
 
-    return { success: true, jobs: draftJobs };
-  } catch (error) {
-    console.error("Error fetching draft jobs:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to fetch draft jobs.",
-    };
-  }
-}
+    return draftJobs;
+  },
+});
 
 export type InterviewApplicant = {
   id: string;
@@ -159,14 +136,11 @@ export type InterviewApplicant = {
   notes: string | null;
 };
 
-export async function getInterviewApplicants(): Promise<{
-  success: boolean;
-  applicants?: InterviewApplicant[];
-  message?: string;
-}> {
-  await requireRole("ADMIN");
-
-  try {
+export const getInterviewApplicants = defineAction({
+  name: "getInterviewApplicants",
+  access: "ADMIN",
+  input: noInput,
+  handler: async (): Promise<InterviewApplicant[]> => {
     const applications = await db.query.jobApplication.findMany({
       where: and(
         eq(jobApplication.status, "INTERVIEW"),
@@ -228,18 +202,9 @@ export async function getInterviewApplicants(): Promise<{
       })
       .slice(0, 10); // Return top 10 soonest
 
-    return { success: true, applicants: interviewApplicants };
-  } catch (error) {
-    console.error("Error fetching interview applicants:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to fetch interview applicants.",
-    };
-  }
-}
+    return interviewApplicants;
+  },
+});
 
 export type RecentApplication = {
   id: string;
@@ -252,14 +217,11 @@ export type RecentApplication = {
   createdAt: Date;
 };
 
-export async function getRecentApplications(): Promise<{
-  success: boolean;
-  applications?: RecentApplication[];
-  message?: string;
-}> {
-  await requireRole("ADMIN");
-
-  try {
+export const getRecentApplications = defineAction({
+  name: "getRecentApplications",
+  access: "ADMIN",
+  input: noInput,
+  handler: async (): Promise<RecentApplication[]> => {
     const applications = await db.query.jobApplication.findMany({
       where: isNull(jobApplication.batchId),
       with: {
@@ -296,18 +258,9 @@ export async function getRecentApplications(): Promise<{
         createdAt: app.createdAt,
       }));
 
-    return { success: true, applications: recentApps };
-  } catch (error) {
-    console.error("Error fetching recent applications:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to fetch recent applications.",
-    };
-  }
-}
+    return recentApps;
+  },
+});
 
 export type PinnedJobItem = {
   id: string;
@@ -318,14 +271,11 @@ export type PinnedJobItem = {
   pinnedAt: Date;
 };
 
-export async function getPinnedJobs(): Promise<{
-  success: boolean;
-  pinnedJobs?: PinnedJobItem[];
-  message?: string;
-}> {
-  const session = await requireRole("ADMIN");
-
-  try {
+export const getPinnedJobs = defineAction({
+  name: "getPinnedJobs",
+  access: "ADMIN",
+  input: noInput,
+  handler: async (_, { session }): Promise<PinnedJobItem[]> => {
     const pinned = await db.query.pinnedJob.findMany({
       where: eq(pinnedJob.userId, session.user.id),
       with: {
@@ -357,15 +307,6 @@ export async function getPinnedJobs(): Promise<{
         pinnedAt: p.pinnedAt,
       }));
 
-    return { success: true, pinnedJobs };
-  } catch (error) {
-    console.error("Error fetching pinned jobs:", error);
-    return {
-      success: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Failed to fetch pinned jobs.",
-    };
-  }
-}
+    return pinnedJobs;
+  },
+});

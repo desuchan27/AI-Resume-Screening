@@ -62,11 +62,11 @@ export function ApplicantStatusControls({
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const result = await updateApplicationStatus(applicationId, status);
-      if (result.success) {
+      const result = await updateApplicationStatus({ applicationId, status });
+      if (result.ok) {
         router.refresh();
       } else {
-        alert(result.message || "Failed to update status");
+        alert(result.message);
         setStatus(initialStatus);
       }
     } catch {
@@ -82,14 +82,14 @@ export function ApplicantStatusControls({
     
     setIsAnalyzing(true);
     try {
-      const result = await reAnalyzeApplication(applicationId);
-      if (result.success) {
+      const result = await reAnalyzeApplication({ applicationId });
+      if (result.ok) {
         // Force refresh to show new analysis
         router.refresh();
       } else {
-        alert(result.message || "Failed to re-analyze application");
+        alert(result.message);
       }
-    } catch (e) {
+    } catch {
       alert("An error occurred during re-analysis");
     } finally {
       setIsAnalyzing(false);

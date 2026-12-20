@@ -6,7 +6,7 @@ import { formatBatchUrl } from "@/lib/batch-utils";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { Title } from "@/components/typography/title";
 import Link from "next/link";
-import { Archive, Users, Briefcase, ChevronDown, ChevronRight } from "lucide-react";
+import { Archive, Briefcase, ChevronDown, ChevronRight } from "lucide-react";
 import { APPLICATION_STATUS_CONFIG, ApplicationStatus } from "@/lib/application-status-config";
 
 // Helper component for dynamic status badges
@@ -123,8 +123,8 @@ export default function HistoryPage() {
     async function fetchData() {
       setLoading(true);
       const result = await getAllBatches();
-      if (result.success && result.batches) {
-        setBatches(result.batches);
+      if (result.ok) {
+        setBatches(result.data);
       }
       setLoading(false);
     }

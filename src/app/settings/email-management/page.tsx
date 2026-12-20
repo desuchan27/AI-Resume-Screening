@@ -8,17 +8,17 @@ export const metadata = {
 };
 
 export default async function EmailManagementPage() {
-    const { templates, error } = await getAllEmailTemplates();
+    const result = await getAllEmailTemplates();
 
     return (
         <>
         <Separator />
-            {error ? (
+            {!result.ok ? (
                 <div className="p-4 bg-red-50 text-red-700 rounded-lg border border-red-200">
-                    Error loading templates: {error}
+                    Error loading templates: {result.message}
                 </div>
             ) : (
-                <EmailManagementForm initialTemplates={templates ?? []} />
+                <EmailManagementForm initialTemplates={result.data} />
             )}
         </>
     );
