@@ -9,6 +9,7 @@ import type { RegisterUploadInput } from "./contract";
 import { PublicApiError, type FieldError } from "./errors";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+type OwnedKey = { key: string; path: string };
 
 function requireSessionId(applicant: ApplicantContext): string {
   if (applicant.sessionId) return applicant.sessionId;
@@ -47,13 +48,11 @@ export async function removeUpload(key: string, applicant: ApplicantContext) {
   return { removed: true as const };
 }
 
-export type OwnedKey = { key: string; path: string };
-
 // Every key must be one this applicant session uploaded and no application has claimed yet.
-export async function requireOwnedUploads(keys: OwnedKey[], applicant: ApplicantContext, tx: Transaction | typeof db = db) {
+export async function requireOwnedUploads(keys: OwnedKey[], applicant: ApplicantContext) {
   if (keys.length === 0) return;
   const sessionId = requireSessionId(applicant);
-  const owned = await tx
+  const owned = await db
     .select({ key: applicantUpload.key })
     .from(applicantUpload)
     .where(
@@ -90,15 +89,11 @@ export async function claimUploads(tx: Transaction, keys: string[], applicant: A
 
 const CLEANUP_BATCH = 100;
 
-function sqlOlderThanADay() {
-  return lt(applicantUpload.createdAt, sql`now() - interval '24 hours'`);
-}
-
 export async function deleteAbandonedUploads(): Promise<number> {
   const stale = await db
     .select({ key: applicantUpload.key })
     .from(applicantUpload)
-    .where(and(isNull(applicantUpload.jobApplicationId), sqlOlderThanADay()))
+    .where(and(isNull(applicantUpload.jobApplicationId), lt(applicantUpload.createdAt, sql`now() - interval '24 hours'`)))
     .limit(CLEANUP_BATCH);
   const keys = stale.map((row) => row.key);
   if (keys.length === 0) return 0;

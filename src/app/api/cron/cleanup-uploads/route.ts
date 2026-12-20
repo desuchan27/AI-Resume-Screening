@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { deleteAbandonedUploads } from "@/server/public-api/uploads";
 
-// Vercel Cron sends "Authorization: Bearer <CRON_SECRET>"; nothing else may trigger a deletion run.
+// A GET despite deleting files because Vercel Cron only sends GET requests. It sends
+// "Authorization: Bearer <CRON_SECRET>", and nothing else may trigger a deletion run.
 function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
   if (!secret) return false;
