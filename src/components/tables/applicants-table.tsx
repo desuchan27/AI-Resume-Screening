@@ -11,11 +11,10 @@ import {
   User as UserIcon,
   Phone,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
 import Link from "next/link";
 
-// Define the Applicant type based on your schema or query result
 type Applicant = {
   id: string; // latest app id
   firstName: string;
@@ -100,13 +99,11 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
     return sortDirection === "asc" ? comparison : -comparison;
   });
   
-  // Pagination
   const totalPages = Math.ceil(sortedApplicants.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const currentItems = sortedApplicants.slice(startIndex, endIndex);
 
-  // Format date
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -234,7 +231,6 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
               </tbody>
             </table>
           </div>
-           {/* Empty State */}
           {currentItems.length === 0 && (
             <div className="py-12 text-center text-slate-500">
               <p className="text-lg">No applicants found</p>
@@ -243,7 +239,6 @@ export function ApplicantsTable({ applicants }: ApplicantsTableProps) {
           )}
         </TableContainer>
 
-        {/* Pagination logic reusing AdminTable style */}
         <div className="flex items-center justify-between pt-4">
           <p className="text-sm text-slate-600">
              {startIndex + 1}-{Math.min(endIndex, sortedApplicants.length)} of{" "}

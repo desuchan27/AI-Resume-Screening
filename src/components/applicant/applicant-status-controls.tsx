@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/buttons/button";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
+import { Button } from "@/components/ui/button";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
 import { Check, RefreshCcw } from "lucide-react";
-import { updateApplicationStatus, reAnalyzeApplication } from "@/server/application";
+import { updateApplicationStatus, reAnalyzeApplication } from "@/server/actions/applications";
 import { useRouter } from "next/navigation";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
 
@@ -105,7 +105,6 @@ export function ApplicantStatusControls({
 
   return (
     <div className="flex justify-between items-center bg-white border-t border-slate-200 p-6">
-      {/* Interview Modal */}
       <InterviewScheduleModal
         isOpen={isInterviewModalOpen}
         onClose={() => setIsInterviewModalOpen(false)}
@@ -113,7 +112,6 @@ export function ApplicantStatusControls({
         onSuccess={handleInterviewScheduled}
       />
 
-      {/* Left: Re-Analyze Button */}
       <div>
         <Button
           type="button"
@@ -126,9 +124,7 @@ export function ApplicantStatusControls({
         </Button>
       </div>
 
-      {/* Right: Status Controls */}
       <div className="flex justify-end items-center gap-4">
-        {/* Status Switcher */}
         <div className="flex items-center gap-3">
           <label className="text-sm font-medium text-gray-700">Status:</label>
           <ApplicationStatusDropdown
@@ -139,7 +135,6 @@ export function ApplicantStatusControls({
           />
         </div>
 
-        {/* Action Buttons */}
         <div className="flex gap-2">
           <Button
             type="button"

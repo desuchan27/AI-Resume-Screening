@@ -1,7 +1,7 @@
 import { Breadcrumb } from "@/components/ui/breadcrumb";
-import { Title } from "@/components/typography/title";
+import { Title } from "@/components/ui/title";
 import { PageTabs } from "@/components/ui/page-tabs";
-import { LinkButton } from "@/components/buttons/link-button";
+import { LinkButton } from "@/components/ui/link-button";
 import { Archive } from "lucide-react";
 
 type BreadcrumbItem = {

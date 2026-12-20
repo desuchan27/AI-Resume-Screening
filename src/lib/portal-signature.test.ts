@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PORTAL_HEADERS, signRequest, verifyRequest, type SignedRequest } from "./portal-signature";
+import { PORTAL_HEADERS, signRequest, verifyRequest, type SignedRequest } from "@/lib/portal-signature";
 
 const SECRET = "a".repeat(64);
 const NOW = Date.UTC(2026, 11, 14, 12, 0, 0);

@@ -1,23 +1,16 @@
+import { CONTACT_FIELD_CANONICAL_MAP, normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
 import "server-only";
-import {
-  CONTACT_FIELD_KEYS,
-  PERSONAL_FIELD_ALIASES,
-  getBestMatchedValue,
-  isPersonalFieldKey,
-  normalizeFieldKey,
-  pickFirstMatch,
-  toCanonicalFieldKey,
-} from "@/lib/applicant-fields";
+import { PERSONAL_FIELD_ALIASES, getBestMatchedValue, isPersonalFieldKey, pickFirstMatch } from "@/lib/applicant-fields";
 import { StorageError } from "@/lib/uploaded-files";
 import { extractFieldValues, extractText, type SourceMatcher } from "@/server/services/document-extraction";
 import { downloadUploadedFile } from "@/server/services/storage";
 import type { ApplicationFormGroup, ApplicationFormItem } from "@/types/application-form";
-import type { PrefillInput, PrefillResult } from "./contract";
+import type { PrefillInput, PrefillResult } from "@/server/public-api/contract";
 import { enforceLimit } from "@/server/services/rate-limit";
-import type { ApplicantContext } from "./auth";
-import { PublicApiError } from "./errors";
-import { requireOwnedUploads } from "./uploads";
-import { loadDocumentRequirements, loadFormSchema, requireOpenJob } from "./jobs";
+import type { ApplicantContext } from "@/server/public-api/auth";
+import { PublicApiError } from "@/server/public-api/errors";
+import { requireOwnedUploads } from "@/server/public-api/uploads";
+import { loadDocumentRequirements, loadFormSchema, requireOpenJob } from "@/server/public-api/jobs";
 
 type PrefillValue = string | string[];
 
@@ -137,7 +130,7 @@ function buildFormValues(
     if (value === undefined) continue;
 
     // A form can ask for "email" and "email_address"; only the first one is prefilled.
-    const contact = CONTACT_FIELD_KEYS[fieldKey];
+    const contact = CONTACT_FIELD_CANONICAL_MAP[fieldKey];
     if (contact) {
       if (filledContacts.has(contact)) continue;
       filledContacts.add(contact);

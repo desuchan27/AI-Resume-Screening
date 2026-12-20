@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { TabButton } from "@/components/buttons/tab-button";
+import { TabButton } from "@/components/ui/tab-button";
 import Link from "next/link";
 
 type PageTab = {
@@ -20,7 +20,6 @@ export function PageTabs({ tabs, className = "" }: PageTabsProps) {
   return (
     <div className={`flex items-end gap-[0.5rem] ${className}`}>
       {tabs.map((tab) => {
-        // Check if current path matches the tab href
         let isActive = pathname === tab.href;
 
         // Special case: Ranking tab should also be active for applicant pages

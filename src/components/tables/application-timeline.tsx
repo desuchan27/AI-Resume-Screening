@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { RecentApplication } from "@/server/dashboard";
+import type { RecentApplication } from "@/server/data/dashboard";
 import { UserCircleIcon, ClockIcon } from "lucide-react";
 import Image from "next/image";
-import { TableSection } from "../container/table-container";
+import { TableSection } from "@/components/ui/table-container";
 
 type ApplicationTimelineProps = {
   applications: RecentApplication[];
@@ -69,7 +69,6 @@ export function ApplicationTimeline({
           key={app.id}
           className="flex items-start gap-3 p-3 hover:bg-slate-50 transition-colors"
         >
-          {/* Avatar */}
           <div className="shrink-0 mt-0.5">
             {app.applicantImage ? (
               <Image
@@ -86,7 +85,6 @@ export function ApplicationTimeline({
             )}
           </div>
 
-          {/* Content */}
           <div className="flex-1 min-w-0">
             <p className="text-sm text-slate-600 leading-relaxed">
               <Link

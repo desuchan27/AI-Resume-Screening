@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildAccountSetupEmail } from "./account-setup";
-import { buildApplicationConfirmationEmail } from "./application-confirmation";
-import { buildPasswordResetEmail } from "./password-reset";
+import { buildAccountSetupEmail } from "@/emails/account-setup";
+import { buildApplicationConfirmationEmail } from "@/emails/application-confirmation";
+import { buildPasswordResetEmail } from "@/emails/password-reset";
 
 const INJECTION = '<a href="https://evil.example">Click</a>';
 

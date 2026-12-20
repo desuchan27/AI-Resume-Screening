@@ -1,6 +1,6 @@
 import type { ZodType } from "zod";
-import { verifyPortalRequest, type ApplicantContext } from "./auth";
-import { PublicApiError, toErrorResponse } from "./errors";
+import { verifyPortalRequest, type ApplicantContext } from "@/server/public-api/auth";
+import { PublicApiError, toErrorResponse } from "@/server/public-api/errors";
 
 const MAX_BODY_BYTES = 1_000_000;
 

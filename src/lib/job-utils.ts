@@ -1,4 +1,4 @@
-import { JobStatus } from "@/types/job";
+import { type JobStatus } from "@/types/job";
 
 // Extended job status type that includes DEADLINE for UI display
 export type DisplayJobStatus = JobStatus | "DEADLINE";

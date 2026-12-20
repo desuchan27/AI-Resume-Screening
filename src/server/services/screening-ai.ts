@@ -1,8 +1,8 @@
 import "server-only";
 import { generateValidated } from "@/lib/ai-output";
-import { buildBarsRubricText, DEFAULT_BARS_SCORING_BANDS, type ScoringBandInput } from "@/lib/analysis-prompt-template";
+import { buildBarsRubricText, DEFAULT_BARS_SCORING_BANDS, type ScoringBandInput } from "@/lib/scoring-bands";
 import { detectInjectionSignals, UNTRUSTED_DATA_RULE, wrapUntrusted } from "@/lib/prompt-safety";
-import { DOCUMENT_AUTHENTICITY, screeningResponseSchema, screeningResult, type ScreeningResult } from "@/schemas/ai-screening";
+import { type DOCUMENT_AUTHENTICITY, screeningResponseSchema, screeningResult, type ScreeningResult } from "@/schemas/ai-screening";
 import { analysisModel, getGeminiClient } from "@/server/services/gemini";
 import { enforceLimit } from "@/server/services/rate-limit";
 import type { AIScreeningResult, RedFlagAnalysis } from "@/types/job";

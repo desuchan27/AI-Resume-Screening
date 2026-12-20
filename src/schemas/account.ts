@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 import { ROLES } from "@/lib/roles";
-import { email } from "./common";
+import { email } from "@/schemas/common";
 
-export const personName = z.string().trim().min(1, "Required.").max(100);
-export const middleInitial = z.string().trim().max(2).optional();
+const personName = z.string().trim().min(1, "Required.").max(100);
+const middleInitial = z.string().trim().max(2).optional();
 
 export const myAccountSchema = z.object({
   firstName: personName,

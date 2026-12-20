@@ -1,8 +1,11 @@
 import "server-only";
+import { cache } from "react";
 import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { account, accountSetupToken, jobPosting, user } from "@/db/schema";
 import type { Role } from "@/lib/roles";
+import { requireRole } from "@/server/auth/guards";
+import { AccountError, getSetupLinkProfile } from "@/server/services/admin-accounts";
 
 export async function isFirstRun(): Promise<boolean> {
   const [{ total }] = await db.select({ total: count() }).from(user);
@@ -27,7 +30,7 @@ export type AdminListItem = {
   setupLinkExpiresAt: Date | null;
 };
 
-export async function listAdminAccounts(): Promise<AdminListItem[]> {
+async function listAdminAccounts(): Promise<AdminListItem[]> {
   const rows = await db
     .select({
       id: user.id,
@@ -54,4 +57,27 @@ export async function listAdminAccounts(): Promise<AdminListItem[]> {
     status: credentialId ? "ACTIVE" : "WAITING_FOR_SETUP",
     setupLinkExpiresAt: credentialId ? null : (linkExpiry.get(row.id) ?? null),
   }));
+}
+
+export const getAdminManagement = cache(async () => {
+  const session = await requireRole("SUPERADMIN");
+  return {
+    admins: await listAdminAccounts(),
+    me: { id: session.user.id, role: session.user.role as string },
+  };
+});
+
+export type SetupLinkView =
+  | { ok: true; account: Awaited<ReturnType<typeof getSetupLinkProfile>> }
+  | { ok: false; message: string };
+
+// Public: the one-time token is the credential, and only that account's own name, email and role come back.
+export async function readSetupLink(token: string): Promise<SetupLinkView> {
+  if (!token || token.length > 500) return { ok: false, message: "This setup link is not valid or has already been used." };
+  try {
+    return { ok: true, account: await getSetupLinkProfile(token) };
+  } catch (error) {
+    if (error instanceof AccountError) return { ok: false, message: error.message };
+    throw error;
+  }
 }

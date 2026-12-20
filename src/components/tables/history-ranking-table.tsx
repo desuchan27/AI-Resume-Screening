@@ -11,13 +11,13 @@ import {
   ArrowDown,
   ArrowRight,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import Link from "next/link";
-import { ApplicationStatus } from "@/lib/application-status-config";
-import { ScoreCircle } from "@/components/ui/score-circle";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
+import { type ApplicationStatus } from "@/lib/application-status-config";
+import { ScoreCircle } from "@/components/screening/score-circle";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
 
 // Application status options based on applicationStatusEnum
 const APPLICATION_STATUS_OPTIONS = [
@@ -54,7 +54,6 @@ type SortOption = "ranking" | "name" | "submission";
 export function HistoryRankingTable({
   applications,
   jobSlug,
-  batchId,
 }: HistoryRankingTableProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("All");
@@ -64,7 +63,6 @@ export function HistoryRankingTable({
   const [itemsPerPage, setItemsPerPage] = useState(20);
   const [itemsPerPageInput, setItemsPerPageInput] = useState("20");
 
-  // Handle column header click for sorting
   const handleColumnSort = (column: SortOption) => {
     if (sortBy === column) {
       setSortDirection(sortDirection === "asc" ? "desc" : "asc");
@@ -76,7 +74,6 @@ export function HistoryRankingTable({
     }
   };
 
-  // Render sort icon for table headers
   const renderSortIcon = (column: SortOption) => {
     if (sortBy !== column) {
       return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
@@ -88,9 +85,7 @@ export function HistoryRankingTable({
     );
   };
 
-  // Filter applications
   const filteredApplications = applications.filter((app) => {
-    // Search filter
     if (
       searchTerm &&
       !app.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
@@ -99,7 +94,6 @@ export function HistoryRankingTable({
       return false;
     }
 
-    // Status filter
     if (statusFilter !== "All" && app.status !== statusFilter) {
       return false;
     }
@@ -107,7 +101,6 @@ export function HistoryRankingTable({
     return true;
   });
 
-  // Sort applications
   const sortedApplications = [...filteredApplications].sort((a, b) => {
     let comparison = 0;
 
@@ -130,13 +123,11 @@ export function HistoryRankingTable({
     return sortDirection === "asc" ? comparison : -comparison;
   });
 
-  // Pagination
   const totalPages = Math.ceil(sortedApplications.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const currentApplications = sortedApplications.slice(startIndex, endIndex);
 
-  // Format date
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -193,7 +184,6 @@ export function HistoryRankingTable({
         </div>
       </div>
       <TableContainer>
-        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
@@ -250,7 +240,6 @@ export function HistoryRankingTable({
                       }
                       className="flex items-start justify-start gap-3 hover:opacity-80 transition-opacity group"
                     >
-                      {/* Avatar */}
                       <div className="flex-shrink-0">
                         {app.image ? (
                           <img
@@ -264,7 +253,6 @@ export function HistoryRankingTable({
                           </div>
                         )}
                       </div>
-                      {/* Name and Email */}
                       <div className="flex flex-col items-start justify-start">
                         <span className="font-semibold text-black group-hover:text-blue-600 transition-colors">
                           {app.name}
@@ -331,7 +319,6 @@ export function HistoryRankingTable({
             </tbody>
           </table>
         </div>
-        {/* Empty State */}
         {currentApplications.length === 0 && (
           <div className="py-12 text-center text-slate-500">
             <p className="text-lg">No applications found</p>
@@ -342,7 +329,6 @@ export function HistoryRankingTable({
         )}
       </TableContainer>
 
-      {/* Pagination */}
       <div className="flex items-center justify-between pt-4">
         <p className="text-sm text-slate-600">
           {sortedApplications.length > 0 ? startIndex + 1 : 0}-{Math.min(endIndex, sortedApplications.length)} of{" "}

@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Calendar, MapPin, AlignLeft, Check, ChevronDown, ChevronUp, Mail } from "lucide-react";
-import { createInterview, updateInterview } from "@/server/interview";
-import { ApplicationStatus } from "@/lib/application-status-config";
-import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
+import { createInterview, updateInterview } from "@/server/actions/interviews";
+import { type ApplicationStatus } from "@/lib/application-status-config";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { getEmailTemplate } from "@/server/actions/email-templates";
 import { EmailPreview } from "@/components/email/email-preview";
 

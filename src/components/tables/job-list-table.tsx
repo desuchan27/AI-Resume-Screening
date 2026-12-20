@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Job } from "@/types/job";
+import { useState } from "react";
+import { type Job } from "@/types/job";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 import {
   Edit2Icon,
   ChevronLeft,
@@ -19,14 +19,13 @@ import Link from "next/link";
 import {
   getEffectiveJobStatus,
   JOB_FILTER_TABS,
-  JobSortOption,
+  type JobSortOption,
 } from "@/lib/job-utils";
-import { getHistoryLink } from "@/lib/batch-utils";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
+import { getHistoryLink } from "@/lib/batch-url";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
-import { getPinnedJobs } from "@/server/dashboard";
-import { pinJob, unpinJob } from "@/server/job";
+import { pinJob, unpinJob } from "@/server/actions/jobs";
 
 type JobListTableProps = {
   jobs: Array<
@@ -38,26 +37,17 @@ type JobListTableProps = {
       latestBatchId?: string | null;
     }
   >;
+  pinnedJobIds: string[];
 };
 
-export function JobListTable({ jobs }: JobListTableProps) {
+export function JobListTable({ jobs, pinnedJobIds: initialPinnedJobIds }: JobListTableProps) {
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [currentPage, setCurrentPage] = useState(1);
   const [sortBy, setSortBy] = useState<JobSortOption | null>(null);
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [searchTerm, setSearchTerm] = useState("");
-  const [pinnedJobIds, setPinnedJobIds] = useState<Set<string>>(new Set());
+  const [pinnedJobIds, setPinnedJobIds] = useState(() => new Set(initialPinnedJobIds));
 
-  // Fetch pinned jobs on mount
-  useEffect(() => {
-    async function fetchPinned() {
-      const result = await getPinnedJobs();
-      if (result.ok) {
-        setPinnedJobIds(new Set(result.data.map((p) => p.jobId)));
-      }
-    }
-    fetchPinned();
-  }, []);
 
   const handleTogglePin = async (jobId: string) => {
     const isPinned = pinnedJobIds.has(jobId);
@@ -79,19 +69,15 @@ export function JobListTable({ jobs }: JobListTableProps) {
   };
   const itemsPerPage = 8;
 
-  // Handle column header click for sorting
   const handleColumnSort = (column: JobSortOption) => {
     if (sortBy === column) {
-      // Toggle direction if clicking the same column
       setSortDirection(sortDirection === "asc" ? "desc" : "asc");
     } else {
-      // Set new sort with default direction
       setSortBy(column);
       setSortDirection(column === "title" ? "asc" : "desc");
     }
   };
 
-  // Render sort icon for table headers
   const renderSortIcon = (column: JobSortOption) => {
     if (sortBy !== column) {
       return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
@@ -103,11 +89,9 @@ export function JobListTable({ jobs }: JobListTableProps) {
     );
   };
 
-  // Filter jobs based on effective status and search term
   const filteredJobs = jobs.filter((job) => {
     const effectiveStatus = getEffectiveJobStatus(job);
 
-    // Search filter
     if (
       searchTerm &&
       !job.title.toLowerCase().includes(searchTerm.toLowerCase())
@@ -115,7 +99,6 @@ export function JobListTable({ jobs }: JobListTableProps) {
       return false;
     }
 
-    // Status filter
     if (statusFilter === "All") return true;
 
     // For DRAFT, ACTIVE, CLOSED, ARCHIVED - match the effective status
@@ -162,7 +145,6 @@ export function JobListTable({ jobs }: JobListTableProps) {
     return bTime - aTime;
   };
 
-  // Sort filtered jobs
   const sortedJobs = [...filteredJobs].sort((a, b) => {
     if (!sortBy) {
       const statusA = getEffectiveJobStatus(a);
@@ -202,17 +184,14 @@ export function JobListTable({ jobs }: JobListTableProps) {
         return 0;
     }
 
-    // Reverse if ascending
     return sortDirection === "asc" ? -comparison : comparison;
   });
 
-  // Pagination
   const totalPages = Math.ceil(sortedJobs.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const currentJobs = sortedJobs.slice(startIndex, endIndex);
 
-  // Format date
   const formatDate = (date: Date | null | undefined) => {
     if (!date) return "-";
     return new Date(date).toLocaleDateString("en-US", {
@@ -224,7 +203,6 @@ export function JobListTable({ jobs }: JobListTableProps) {
 
   return (
     <div className="flex flex-col gap-[1.5rem]">
-      {/* Filter and Search Bar */}
       <div className="flex flex-row gap-[0.5rem]">
         <FilterDropdown
           options={[...JOB_FILTER_TABS]}
@@ -247,7 +225,6 @@ export function JobListTable({ jobs }: JobListTableProps) {
         />
       </div>
       <TableContainer>
-        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
@@ -351,7 +328,6 @@ export function JobListTable({ jobs }: JobListTableProps) {
           </table>
         </div>
 
-        {/* Pagination */}
         {totalPages > 1 && (
           <div className="flex items-center justify-between pt-4 border-t border-slate-200">
             <p className="text-sm text-slate-600">
