@@ -24,7 +24,13 @@ if (!process.argv[2] || !existsSync(other)) {
 let failed = 0;
 for (const pair of SHARED) {
   const [mine, theirs] = hereIsAdmin ? [pair.admin, pair.portal] : [pair.portal, pair.admin];
-  if (read(here, mine) === read(other, theirs)) {
+  const missing = [path.join(here, mine), path.join(other, theirs)].find(
+    (file) => !existsSync(file),
+  );
+  if (missing) {
+    console.log(`MISSING   ${path.relative(here, missing)}`);
+    failed += 1;
+  } else if (read(here, mine) === read(other, theirs)) {
     console.log(`same      ${mine}`);
   } else {
     console.log(`DIFFERENT ${mine}  <>  ${path.relative(here, path.join(other, theirs))}`);
