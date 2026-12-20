@@ -6,7 +6,7 @@ import {
   StorageError,
   type AllowedMimeType,
 } from "@/lib/uploaded-files";
-import { downloadWithLimits, MAX_DOWNLOAD_BYTES } from "./file-download";
+import { downloadWithLimits, MAX_DOWNLOAD_BYTES } from "@/server/services/file-download";
 
 const DOWNLOAD_TIMEOUT_MS = 15_000;
 const APP_ID_PATTERN = /^[a-z0-9]+$/i;
@@ -38,8 +38,13 @@ export function keyFromFileUrl(url: string): string | null {
   return parseFileUrl(url, uploadThingAppId());
 }
 
-export function downloadUploadedFile(key: string): Promise<{ bytes: Buffer; mimeType: AllowedMimeType }> {
-  return downloadWithLimits(fileUrlFromKey(key), { maxBytes: MAX_DOWNLOAD_BYTES, timeoutMs: DOWNLOAD_TIMEOUT_MS });
+export function downloadUploadedFile(
+  key: string,
+): Promise<{ bytes: Buffer; mimeType: AllowedMimeType }> {
+  return downloadWithLimits(fileUrlFromKey(key), {
+    maxBytes: MAX_DOWNLOAD_BYTES,
+    timeoutMs: DOWNLOAD_TIMEOUT_MS,
+  });
 }
 
 let utapi: UTApi | null = null;

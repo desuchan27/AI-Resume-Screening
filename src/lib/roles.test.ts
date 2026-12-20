@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assignableRoles, canManage, hasAtLeast, ROLES, type Role } from "./roles";
+import { assignableRoles, canManage, hasAtLeast, ROLES, type Role } from "@/lib/roles";
 
 test("rank order is OWNER > SUPERADMIN > ADMIN", () => {
   assert.equal(hasAtLeast("OWNER", "SUPERADMIN"), true);

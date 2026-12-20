@@ -4,9 +4,18 @@ import { buildApplicationConfirmationEmail } from "@/emails/application-confirma
 import { buildVerificationCodeEmail } from "@/emails/verification-code";
 import { isEmailConfigured, sendEmail, type SendResult } from "@/server/services/email/client";
 
-export function sendApplicantMessage(input: { to: string; subject: string; message: string }): Promise<SendResult> {
+export function sendApplicantMessage(input: {
+  to: string;
+  subject: string;
+  message: string;
+}): Promise<SendResult> {
   const email = buildApplicantMessageEmail(input);
-  return sendEmail({ to: input.to, subject: email.subject, html: email.html, logMessage: input.message });
+  return sendEmail({
+    to: input.to,
+    subject: email.subject,
+    html: email.html,
+    logMessage: input.message,
+  });
 }
 
 export function sendApplicationConfirmation(
@@ -14,7 +23,12 @@ export function sendApplicationConfirmation(
   input: Parameters<typeof buildApplicationConfirmationEmail>[0],
 ): Promise<SendResult> {
   const email = buildApplicationConfirmationEmail(input);
-  return sendEmail({ to, subject: email.subject, html: email.html, logMessage: "Application Confirmation Email" });
+  return sendEmail({
+    to,
+    subject: email.subject,
+    html: email.html,
+    logMessage: "Application Confirmation Email",
+  });
 }
 
 export async function sendVerificationCode(
@@ -27,6 +41,11 @@ export async function sendVerificationCode(
     return true;
   }
   const email = buildVerificationCodeEmail(input);
-  const result = await sendEmail({ to, subject: email.subject, html: email.html, logMessage: "Email verification code" });
+  const result = await sendEmail({
+    to,
+    subject: email.subject,
+    html: email.html,
+    logMessage: "Email verification code",
+  });
   return result.ok;
 }

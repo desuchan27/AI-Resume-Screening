@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { SettingsHeader } from "./settings-header";
+import { SettingsHeader } from "@/components/layout/settings-header";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useEffect } from "react";
 
@@ -28,8 +28,7 @@ const PAGE_CONFIG: Record<string, { title: string; description: string }> = {
 export function SettingsHeaderWrapper() {
   const pathname = usePathname();
   const { items, setItems } = useBreadcrumb();
-  
-  // Find the config that matches the current path
+
   const config = PAGE_CONFIG[pathname] || {
     title: "Settings",
     description: "Manage your system configuration",
@@ -37,7 +36,7 @@ export function SettingsHeaderWrapper() {
 
   useEffect(() => {
     const breadcrumbItems = [];
-    
+
     // Only add breadcrumbs if not on main settings page
     if (pathname !== "/settings") {
       breadcrumbItems.push({ label: "Settings", href: "/settings" });
@@ -48,10 +47,6 @@ export function SettingsHeaderWrapper() {
   }, [pathname, config.title, setItems]);
 
   return (
-    <SettingsHeader
-      title={config.title}
-      description={config.description}
-      breadcrumbItems={items}
-    />
+    <SettingsHeader title={config.title} description={config.description} breadcrumbItems={items} />
   );
 }

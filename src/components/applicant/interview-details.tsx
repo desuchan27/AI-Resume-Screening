@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, MapPin, Edit2, Clock } from "lucide-react";
+import { Calendar, Edit2 } from "lucide-react";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
-import { Button } from "@/components/buttons/button";
-import { ApplicationStatus } from "@/lib/application-status-config";
+import { Button } from "@/components/ui/button";
+import { type ApplicationStatus } from "@/lib/application-status-config";
 import { useRouter } from "next/navigation";
 
 type InterviewDetailsProps = {
@@ -18,15 +18,11 @@ type InterviewDetailsProps = {
   status: ApplicationStatus;
 };
 
-export function InterviewDetails({
-  applicationId,
-  interview,
-  status,
-}: InterviewDetailsProps) {
+export function InterviewDetails({ applicationId, interview, status }: InterviewDetailsProps) {
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const handleSuccess = (newStatus: ApplicationStatus) => {
+  const handleSuccess = () => {
     router.refresh();
   };
 
@@ -37,30 +33,30 @@ export function InterviewDetails({
 
   return (
     <>
-      <div className="mt-4 p-4 rounded-lg border bg-slate-50 border-slate-200">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900">
-            <Calendar className="w-4 h-4" />
+      <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+            <Calendar className="h-4 w-4" />
             {interview ? "Scheduled Interview" : "Interview Pending Scheduling"}
           </h3>
           <Button
             size="sm"
             variant={interview ? "ghost" : "primary"}
-            className={interview ? "text-slate-600 hover:text-slate-900 hover:bg-slate-100" : ""}
+            className={interview ? "text-slate-600 hover:bg-slate-100 hover:text-slate-900" : ""}
             onClick={() => setIsModalOpen(true)}
-            leftIcon={interview ? <Edit2 className="w-3 h-3" /> : undefined}
+            leftIcon={interview ? <Edit2 className="h-3 w-3" /> : undefined}
           >
             {interview ? "Edit" : "Schedule Interview"}
           </Button>
         </div>
 
         {interview ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="text-xs font-medium text-slate-500 uppercase tracking-wider">
+              <label className="text-xs font-medium tracking-wider text-slate-500 uppercase">
                 Date & Time
               </label>
-              <p className="text-slate-900 font-medium mt-1">
+              <p className="mt-1 font-medium text-slate-900">
                 {new Date(interview.date).toLocaleString([], {
                   dateStyle: "medium",
                   timeStyle: "short",
@@ -68,28 +64,25 @@ export function InterviewDetails({
               </p>
             </div>
             <div>
-              <label className="text-xs font-medium text-slate-500 uppercase tracking-wider">
+              <label className="text-xs font-medium tracking-wider text-slate-500 uppercase">
                 Location
               </label>
-              <p className="text-slate-900 font-medium mt-1">
-                {interview.location}
-              </p>
+              <p className="mt-1 font-medium text-slate-900">{interview.location}</p>
             </div>
             {interview.notes && (
               <div className="md:col-span-2">
-                <label className="text-xs font-medium text-slate-500 uppercase tracking-wider">
+                <label className="text-xs font-medium tracking-wider text-slate-500 uppercase">
                   Notes
                 </label>
-                <p className="text-slate-900 text-sm mt-1 whitespace-pre-wrap">
-                  {interview.notes}
-                </p>
+                <p className="mt-1 text-sm whitespace-pre-wrap text-slate-900">{interview.notes}</p>
               </div>
             )}
           </div>
         ) : (
           <div className="text-sm text-slate-600">
             <p>
-              The applicant status is set to <strong>Interview</strong>, but no interview details have been scheduled yet.
+              The applicant status is set to <strong>Interview</strong>, but no interview details
+              have been scheduled yet.
             </p>
           </div>
         )}

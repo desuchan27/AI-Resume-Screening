@@ -27,14 +27,26 @@ export function codeMatches(code: string, storedHash: string, secret: string): b
 }
 
 // Stateless proof that the email was verified for this job: base64url(payload).base64url(hmac).
-export function signApplicationToken(verified: VerifiedEmail, secret: string, now = Date.now()): string {
+export function signApplicationToken(
+  verified: VerifiedEmail,
+  secret: string,
+  now = Date.now(),
+): string {
   const payload = Buffer.from(
-    JSON.stringify({ email: verified.email, jobId: verified.jobId, exp: now + VERIFICATION_TOKEN_MINUTES * 60_000 }),
+    JSON.stringify({
+      email: verified.email,
+      jobId: verified.jobId,
+      exp: now + VERIFICATION_TOKEN_MINUTES * 60_000,
+    }),
   ).toString("base64url");
   return `${payload}.${hmac(secret, `application-token:${payload}`).toString("base64url")}`;
 }
 
-export function verifyApplicationToken(token: string, secret: string, now = Date.now()): VerifiedEmail | null {
+export function verifyApplicationToken(
+  token: string,
+  secret: string,
+  now = Date.now(),
+): VerifiedEmail | null {
   const [payload, signature, ...rest] = token.split(".");
   if (!payload || !signature || rest.length > 0) return null;
 
@@ -44,7 +56,12 @@ export function verifyApplicationToken(token: string, secret: string, now = Date
 
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
-    if (typeof data.email !== "string" || typeof data.jobId !== "string" || typeof data.exp !== "number") return null;
+    if (
+      typeof data.email !== "string" ||
+      typeof data.jobId !== "string" ||
+      typeof data.exp !== "number"
+    )
+      return null;
     if (data.exp < now) return null;
     return { email: data.email, jobId: data.jobId };
   } catch {

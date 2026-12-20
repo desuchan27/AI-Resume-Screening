@@ -1,7 +1,8 @@
 import type { ApplicationFormGroup } from "@/types/application-form";
 
 export type JobStatus = "DRAFT" | "ACTIVE" | "CLOSED" | "ARCHIVED";
-export type ApplicationStatus = "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW";
+export type ApplicationStatus =
+  "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW";
 
 export interface JobScoringBand {
   id: string;
@@ -87,7 +88,8 @@ export interface AIScreeningAnalysis {
   };
 }
 
-export interface CriteriaAnalysis { // Fixing typo from original request if any, but using standard naming
+export interface CriteriaAnalysis {
+  // Fixing typo from original request if any, but using standard naming
   criteria: string;
   matched: boolean;
   evidence: string;

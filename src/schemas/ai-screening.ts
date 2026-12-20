@@ -67,12 +67,20 @@ export const screeningResponseSchema: Schema = {
     injectionSuspected: { type: Type.BOOLEAN },
   },
   required: ["qualificationScores", "documentChecks", "redFlags", "summary", "injectionSuspected"],
-  propertyOrdering: ["qualificationScores", "documentChecks", "redFlags", "summary", "injectionSuspected"],
+  propertyOrdering: [
+    "qualificationScores",
+    "documentChecks",
+    "redFlags",
+    "summary",
+    "injectionSuspected",
+  ],
 };
 
 export function prefillValuesResult(allowedKeys: [string, ...string[]]) {
   return z.object({
-    values: z.array(z.object({ fieldKey: z.enum(allowedKeys), value: z.string().max(1_000) })).max(100),
+    values: z
+      .array(z.object({ fieldKey: z.enum(allowedKeys), value: z.string().max(1_000) }))
+      .max(100),
   });
 }
 

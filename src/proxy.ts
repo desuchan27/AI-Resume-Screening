@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
 // Only checks that a session cookie exists, to redirect logged-out visitors early. It is not a security
@@ -15,6 +15,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!login|getting-started|reset-password|api|_next/static|_next/image|favicon.ico).*)",
+    "/((?!login|getting-started|reset-password|setup-password|api|_next/static|_next/image|favicon.ico).*)",
   ],
 };
