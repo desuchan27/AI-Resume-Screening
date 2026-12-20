@@ -5,7 +5,9 @@ import { z } from "zod";
 import { findUnknownPlaceholders, MESSAGE_PLACEHOLDERS } from "@/lib/email/render-message";
 import { applicationStatus } from "@/schemas/common";
 import { ActionError, defineAction } from "@/server/actions/define-action";
-import { findEmailTemplate, saveEmailTemplate } from "@/server/data/email-templates";
+import { db } from "@/db/drizzle";
+import { emailTemplate } from "@/db/schema";
+import { findEmailTemplate } from "@/server/data/email-templates";
 
 export const getEmailTemplate = defineAction({
   name: "getEmailTemplate",
@@ -31,7 +33,11 @@ export const updateEmailTemplate = defineAction({
         `Unknown placeholder ${unknown.map((name) => `{${name}}`).join(", ")}. Available: ${available}.`,
       );
     }
-    await saveEmailTemplate(status, subject, message);
+    // Stored as plain text; values are escaped only when an email is rendered.
+    await db
+      .insert(emailTemplate)
+      .values({ id: crypto.randomUUID(), status, subject, message })
+      .onConflictDoUpdate({ target: emailTemplate.status, set: { subject, message } });
     revalidatePath("/settings/email-management");
   },
 });
