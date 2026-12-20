@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
 import { X } from "lucide-react";
-import { createAdmin, updateAdmin } from "@/server/admin";
+import { createAdmin, updateAdmin } from "@/server/actions/admins";
 import { useRouter } from "next/navigation";
 import { ROLE_LABELS, type Role } from "@/lib/roles";
 

@@ -1,7 +1,9 @@
 import "server-only";
+import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { emailTemplate, applicationStatusEnum } from "@/db/schema";
+import { requireRole } from "@/server/auth/guards";
 
 export type ApplicationStatus = (typeof applicationStatusEnum.enumValues)[number];
 
@@ -94,10 +96,7 @@ export async function listEmailTemplates(): Promise<EmailTemplateDto[]> {
   return applicationStatusEnum.enumValues.map((status) => withDefault(status, saved.find((row) => row.status === status)));
 }
 
-// Templates are stored as plain text and escaped only when an email is rendered.
-export async function saveEmailTemplate(status: ApplicationStatus, subject: string, message: string): Promise<void> {
-  await db
-    .insert(emailTemplate)
-    .values({ id: crypto.randomUUID(), status, subject, message })
-    .onConflictDoUpdate({ target: emailTemplate.status, set: { subject, message } });
-}
+export const getEmailTemplatesForAdmin = cache(async (): Promise<EmailTemplateDto[]> => {
+  await requireRole("ADMIN");
+  return listEmailTemplates();
+});

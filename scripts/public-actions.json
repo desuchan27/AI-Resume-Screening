@@ -1,7 +1,6 @@
 {
-  "src/server/admin.ts": {
+  "src/server/actions/admins.ts": {
     "signIn": "The login form; better-auth checks the credentials.",
-    "getSetupLink": "The setup-password page; the one-time setup token is the credential, and it returns only that account's own name, email and role.",
     "completeSetup": "The setup-password form; the one-time setup token is the credential.",
     "createFirstOwnerAction": "First-run setup; the service's advisory lock closes it once any account exists."
   },
