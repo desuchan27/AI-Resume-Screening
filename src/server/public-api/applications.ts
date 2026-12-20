@@ -144,6 +144,8 @@ export async function submitApplication(input: SubmitInput, applicant: Applicant
       image: input.photoKey ? fileUrlFromKey(input.photoKey) : null,
       imageKey: input.photoKey ?? null,
       analysisStatus: "PENDING",
+      consentGivenAt: new Date(),
+      consentNoticeVersion: input.consent.noticeVersion,
     });
 
     const responseRows = Object.entries(responses).flatMap(([fieldKey, value]) => {

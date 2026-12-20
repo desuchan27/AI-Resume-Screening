@@ -13,6 +13,7 @@ import {
   FileText,
   CheckCircle,
   X,
+  ShieldCheck,
 } from "lucide-react";
 import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
 import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
@@ -428,6 +429,14 @@ export default async function ApplicantDetailPage({
                   <div className="flex items-center gap-3 text-slate-600">
                     <Calendar className="w-5 h-5 flex-shrink-0" />
                     <span>Applied {formatDate(app.submittedAt)}</span>
+                  </div>
+                  <div className="flex items-center gap-3 text-slate-600">
+                    <ShieldCheck className="w-5 h-5 flex-shrink-0" />
+                    <span>
+                      {app.consentGivenAt
+                        ? `Consented on ${formatDate(app.consentGivenAt)} (notice ${app.consentNoticeVersion ?? "unknown"})`
+                        : "No recorded privacy consent (applied before consent was captured)"}
+                    </span>
                   </div>
                 </div>
 
