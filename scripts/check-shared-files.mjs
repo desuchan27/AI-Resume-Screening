@@ -9,6 +9,9 @@ const SHARED = [
   { admin: "src/lib/form-fields.ts", portal: "src/lib/form-fields.ts" },
   { admin: "src/lib/portal-signature.ts", portal: "src/lib/portal-signature.ts" },
   { admin: "src/server/public-api/contract.ts", portal: "src/server/api-contract.ts" },
+  { admin: "src/lib/csp.ts", portal: "src/lib/csp.ts" },
+  { admin: "src/server/csp-report.ts", portal: "src/server/csp-report.ts" },
+  { admin: "src/lib/logger.ts", portal: "src/lib/logger.ts" },
 ];
 
 const here = process.cwd();

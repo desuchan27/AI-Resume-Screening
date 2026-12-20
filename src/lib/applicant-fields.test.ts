@@ -1,7 +1,12 @@
-import { normalizeFieldKey, toCanonicalFieldKey } from "./form-fields";
-import { test } from "node:test";
+import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { getBestMatchedValue, keyMatchesSource, normalizeRecordKeys, pickFirstMatch } from "./applicant-fields";
+import {
+  getBestMatchedValue,
+  keyMatchesSource,
+  normalizeRecordKeys,
+  pickFirstMatch,
+} from "@/lib/applicant-fields";
 
 test("field keys are lowercased snake_case without punctuation", () => {
   assert.equal(normalizeFieldKey("  Mobile No. "), "mobile_no");

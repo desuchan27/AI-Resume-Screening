@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { AdminTable } from "@/components/tables/admin-table";
-import { AdminForm } from "@/components/forms/admin-form";
+import { AdminForm } from "@/components/admin/admin-form";
 import { assignableRoles } from "@/lib/roles";
 import type { AdminListItem } from "@/server/data/admin-accounts";
 

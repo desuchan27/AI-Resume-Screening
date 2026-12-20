@@ -1,5 +1,15 @@
-import { ensureApplicationFormSchema,normalizeApplicationFormSchema } from "@/components/job/job-form/form-field-schema";
-import { EditableStatus,FetchedJob,FetchedQualification,FetchedRequirement,QualificationInput,RequirementInput } from "@/components/job/job-form/job-form-types";
+import {
+  ensureApplicationFormSchema,
+  normalizeApplicationFormSchema,
+} from "@/components/job/job-form/form-field-schema";
+import {
+  type EditableStatus,
+  type FetchedJob,
+  type FetchedQualification,
+  type FetchedRequirement,
+  type QualificationInput,
+  type RequirementInput,
+} from "@/components/job/job-form/job-form-types";
 import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/scoring-bands";
 import type { JobDetail } from "@/server/data/jobs";
 
@@ -19,8 +29,7 @@ export const createEmptyRequirement = (): RequirementInput => ({
   fileTypes: ["pdf"],
 });
 
-export const safeWeight = (value: number) =>
-  Number.isFinite(value) ? Math.max(0, value) : 0;
+export const safeWeight = (value: number) => (Number.isFinite(value) ? Math.max(0, value) : 0);
 
 export const clampPercentage = (value: number) =>
   Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
@@ -40,9 +49,7 @@ export const getMaxWeightForQualification = (
 export function formStateFromJob(job: JobDetail) {
   const fetchedJob = job as FetchedJob;
   const fetchedPassingScore =
-    typeof fetchedJob.passingScore === "number"
-      ? fetchedJob.passingScore
-      : 75;
+    typeof fetchedJob.passingScore === "number" ? fetchedJob.passingScore : 75;
 
   const mappedRequirements =
     job.postingRequirements?.map((r: FetchedRequirement) => ({
@@ -54,26 +61,21 @@ export function formStateFromJob(job: JobDetail) {
       fileTypes:
         Array.isArray(r.fileTypes) && r.fileTypes.length > 0
           ? r.fileTypes
-          : [((r.fileType || "pdf") as "image" | "pdf")],
+          : [(r.fileType || "pdf") as "image" | "pdf"],
     })) || [];
 
   const mappedRequirementNameOptions = Array.from(
-    new Set(
-      mappedRequirements
-        .map((requirement) => requirement.name.trim())
-        .filter(Boolean),
-    ),
+    new Set(mappedRequirements.map((requirement) => requirement.name.trim()).filter(Boolean)),
   );
 
   const mappedData = {
     title: job.title || "",
     description: job.description || "",
-    scoringBands: (fetchedJob.scoringBands && fetchedJob.scoringBands.length > 0)
-      ? fetchedJob.scoringBands.map((b) => ({ ...b, localId: crypto.randomUUID() }))
-      : DEFAULT_BARS_SCORING_BANDS.map((b) => ({ ...b, localId: crypto.randomUUID() })),
-    passingScore: String(
-      clampPercentage(fetchedPassingScore),
-    ),
+    scoringBands:
+      fetchedJob.scoringBands && fetchedJob.scoringBands.length > 0
+        ? fetchedJob.scoringBands.map((b) => ({ ...b, localId: crypto.randomUUID() }))
+        : DEFAULT_BARS_SCORING_BANDS.map((b) => ({ ...b, localId: crypto.randomUUID() })),
+    passingScore: String(clampPercentage(fetchedPassingScore)),
     qualifications:
       job.qualifications?.map((q: FetchedQualification) => ({
         localId: q.id || crypto.randomUUID(),
@@ -86,12 +88,10 @@ export function formStateFromJob(job: JobDetail) {
       normalizeApplicationFormSchema(job.applicationFormSchema),
       mappedRequirementNameOptions,
     ),
-    status: ((job.status === "ACTIVE" || job.status === "CLOSED")
+    status: (job.status === "ACTIVE" || job.status === "CLOSED"
       ? job.status
       : "DRAFT") as EditableStatus,
-    deadline: job.deadline
-      ? new Date(job.deadline).toISOString().split("T")[0]
-      : "",
+    deadline: job.deadline ? new Date(job.deadline).toISOString().split("T")[0] : "",
   };
   return mappedData;
 }

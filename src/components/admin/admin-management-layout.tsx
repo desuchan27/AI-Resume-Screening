@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { PageTabs } from "@/components/ui/page-tabs";
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
-import { AdminForm } from "@/components/forms/admin-form";
+import { AdminForm } from "@/components/admin/admin-form";
 import type { Role } from "@/lib/roles";
 
 type AdminManagementLayoutClientProps = {
@@ -23,7 +23,7 @@ export function AdminManagementLayoutClient({
   return (
     <>
       <div className="flex flex-col gap-[3rem]">
-        <div className="flex justify-between items-end border-b border-slate-200">
+        <div className="flex items-end justify-between border-b border-slate-200">
           <div className="flex-1">
             <PageTabs tabs={pageTabs} />
           </div>
@@ -31,7 +31,7 @@ export function AdminManagementLayoutClient({
             <Button
               variant="primary"
               onClick={() => setShowForm(true)}
-              rightIcon={<Plus className="w-4 h-4" />}
+              rightIcon={<Plus className="h-4 w-4" />}
             >
               Add New Admin
             </Button>
@@ -41,7 +41,11 @@ export function AdminManagementLayoutClient({
       </div>
 
       {showForm && (
-        <AdminForm admin={null} assignableRoles={assignableRoles} onClose={() => setShowForm(false)} />
+        <AdminForm
+          admin={null}
+          assignableRoles={assignableRoles}
+          onClose={() => setShowForm(false)}
+        />
       )}
     </>
   );

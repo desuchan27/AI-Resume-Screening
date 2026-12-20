@@ -12,16 +12,16 @@ This file defines the **target** standard, not a description of the current code
 
 ## Stack
 
-| Concern | Choice |
-| --- | --- |
-| Framework | Next.js (App Router) + React 19, TypeScript `strict` |
-| Styling | Tailwind CSS v4 |
-| Database | PostgreSQL via Drizzle ORM (`src/db/schema.ts` is the only schema source) |
-| Auth | better-auth (email + password, sign-up disabled; accounts created by an owner or superadmin) |
-| Validation | zod, on every server boundary |
-| AI | `@google/genai` (server only) |
-| Email | Resend (server only) |
-| Files | UploadThing (server-side auth middleware required) |
+| Concern    | Choice                                                                                       |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| Framework  | Next.js (App Router) + React 19, TypeScript `strict`                                         |
+| Styling    | Tailwind CSS v4                                                                              |
+| Database   | PostgreSQL via Drizzle ORM (`src/db/schema.ts` is the only schema source)                    |
+| Auth       | better-auth (email + password, sign-up disabled; accounts created by an owner or superadmin) |
+| Validation | zod, on every server boundary                                                                |
+| AI         | `@google/genai` (server only)                                                                |
+| Email      | Resend (server only)                                                                         |
+| Files      | UploadThing (server-side auth middleware required)                                           |
 
 Keep `next`, `react`, `react-dom`, `better-auth` and `drizzle-orm` on current patched releases. Run `npm audit --omit=dev` before every release; no unresolved high or critical advisories.
 
@@ -55,17 +55,17 @@ scripts/                    one-off scripts run with tsx, never exposed as route
 
 ## Naming
 
-| Thing | Convention | Example |
-| --- | --- | --- |
-| Files and folders | kebab-case | `applicant-status-controls.tsx` |
-| React components | PascalCase, named export | `export function ApplicantStatusControls()` |
-| Hooks | `use-` file, `useX` export | `use-auth.ts` → `useAuth` |
-| Functions, variables | camelCase | `getApplicationById` |
-| Constants | SCREAMING_SNAKE_CASE | `MAX_UPLOAD_BYTES` |
-| Types, interfaces | PascalCase, no `I` prefix | `ApplicationDto` |
-| DB tables (Drizzle) | camelCase export, snake_case SQL name | `jobApplication` → `job_application` |
-| Server actions | verb first | `updateApplicationStatus`, `inviteAdmin` |
-| Route params | camelCase | `[applicantId]` |
+| Thing                | Convention                            | Example                                     |
+| -------------------- | ------------------------------------- | ------------------------------------------- |
+| Files and folders    | kebab-case                            | `applicant-status-controls.tsx`             |
+| React components     | PascalCase, named export              | `export function ApplicantStatusControls()` |
+| Hooks                | `use-` file, `useX` export            | `use-auth.ts` → `useAuth`                   |
+| Functions, variables | camelCase                             | `getApplicationById`                        |
+| Constants            | SCREAMING_SNAKE_CASE                  | `MAX_UPLOAD_BYTES`                          |
+| Types, interfaces    | PascalCase, no `I` prefix             | `ApplicationDto`                            |
+| DB tables (Drizzle)  | camelCase export, snake_case SQL name | `jobApplication` → `job_application`        |
+| Server actions       | verb first                            | `updateApplicationStatus`, `inviteAdmin`    |
+| Route params         | camelCase                             | `[applicantId]`                             |
 
 Default exports only where Next.js requires them (`page`, `layout`, `route`, `error`, `loading`, `not-found`).
 
@@ -126,7 +126,7 @@ Actions return `{ ok: true, data? }` or `{ ok: false, code, message }`. Never th
 
 ## Code style
 
-- No comments by default. Write code whose names explain it. Allowed: a short *why* comment for non-obvious business rules, security decisions, or workarounds. Never narrate *what* the code does, never leave commented-out code, never leave AI chat leftovers ("Let me fix…", "New field for…").
+- No comments by default. Write code whose names explain it. Allowed: a short _why_ comment for non-obvious business rules, security decisions, or workarounds. Never narrate _what_ the code does, never leave commented-out code, never leave AI chat leftovers ("Let me fix…", "New field for…").
 - No `any`, no `eslint-disable` without a one-line reason on the same line.
 - No `console.log`. Use `src/lib/logger.ts`; `console.error` only inside it.
 - Prefer early returns over nested `if`.

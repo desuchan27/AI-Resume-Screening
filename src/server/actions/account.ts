@@ -7,6 +7,7 @@ import { user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { changePasswordSchema, myAccountSchema } from "@/schemas/account";
 import { ActionError, defineAction } from "@/server/actions/define-action";
+import { logger } from "@/lib/logger";
 
 function isUniqueViolation(error: unknown): boolean {
   const cause = (error as { cause?: { code?: string } })?.cause;
@@ -26,7 +27,9 @@ export const updateMyAccount = defineAction({
         .where(eq(user.id, session.user.id));
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ActionError("CONFLICT", "Another account already uses this email.", { email: ["Already in use."] });
+        throw new ActionError("CONFLICT", "Another account already uses this email.", {
+          email: ["Already in use."],
+        });
       }
       throw error;
     }
@@ -44,8 +47,11 @@ export const changeMyPassword = defineAction({
         headers: await headers(),
       });
     } catch (error) {
-      console.error("Error changing password:", error);
-      throw new ActionError("INVALID_PASSWORD", "Failed to change password. Please check your current password.");
+      logger.warn("auth.password_change_failed", { error });
+      throw new ActionError(
+        "INVALID_PASSWORD",
+        "Failed to change password. Please check your current password.",
+      );
     }
   },
 });

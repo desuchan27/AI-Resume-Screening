@@ -1,6 +1,6 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import { isPastDeadline } from "./dates";
+import { isPastDeadline } from "@/lib/dates";
 
 const deadline = new Date("2026-12-20");
 

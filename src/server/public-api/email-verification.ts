@@ -15,26 +15,18 @@ import {
 import { RateLimitError } from "@/lib/rate-limit-error";
 import { sendVerificationCode } from "@/server/services/email/applicant";
 import { enforceLimit } from "@/server/services/rate-limit";
-import type { ApplicantContext } from "./auth";
+import type { ApplicantContext } from "@/server/public-api/auth";
 import type {
   EmailVerificationConfirmInput,
   EmailVerificationConfirmResult,
   EmailVerificationInput,
   EmailVerificationResult,
-} from "./contract";
-import { PublicApiError } from "./errors";
-import { requireOpenJob } from "./jobs";
+} from "@/server/public-api/contract";
+import { PublicApiError } from "@/server/public-api/errors";
+import { requireOpenJob } from "@/server/public-api/jobs";
+import { env } from "@/env";
 
 const RESEND_COOLDOWN_SECONDS = 60;
-const MIN_SECRET_LENGTH = 32;
-
-function tokenSecret(): string {
-  const secret = process.env.APPLICATION_TOKEN_SECRET;
-  if (!secret || secret.length < MIN_SECRET_LENGTH) {
-    throw new Error(`APPLICATION_TOKEN_SECRET must be set to at least ${MIN_SECRET_LENGTH} characters.`);
-  }
-  return secret;
-}
 
 function invalidCode(): PublicApiError {
   return new PublicApiError("VALIDATION_FAILED", [
@@ -58,7 +50,10 @@ export async function requestEmailVerification(
       and(
         eq(emailVerification.email, email),
         eq(emailVerification.jobPostingId, job.id),
-        gt(emailVerification.createdAt, sql`now() - make_interval(secs => ${RESEND_COOLDOWN_SECONDS})`),
+        gt(
+          emailVerification.createdAt,
+          sql`now() - make_interval(secs => ${RESEND_COOLDOWN_SECONDS})`,
+        ),
       ),
     )
     .limit(1);
@@ -70,18 +65,25 @@ export async function requestEmailVerification(
     id,
     email,
     jobPostingId: job.id,
-    codeHash: hashVerificationCode(code, tokenSecret()),
+    codeHash: hashVerificationCode(code, env.APPLICATION_TOKEN_SECRET),
     expiresAt: new Date(Date.now() + VERIFICATION_CODE_MINUTES * 60_000),
   });
 
-  const sent = await sendVerificationCode(email, { code, jobTitle: job.title, minutes: VERIFICATION_CODE_MINUTES });
+  const sent = await sendVerificationCode(email, {
+    code,
+    jobTitle: job.title,
+    minutes: VERIFICATION_CODE_MINUTES,
+  });
   if (!sent) {
     // A code that never arrived must not start the resend cooldown, or the applicant waits for nothing.
     await db.delete(emailVerification).where(eq(emailVerification.id, id));
     throw new Error("Verification email was not sent.");
   }
 
-  return { expiresInSeconds: VERIFICATION_CODE_MINUTES * 60, resendAfterSeconds: RESEND_COOLDOWN_SECONDS };
+  return {
+    expiresInSeconds: VERIFICATION_CODE_MINUTES * 60,
+    resendAfterSeconds: RESEND_COOLDOWN_SECONDS,
+  };
 }
 
 // Only the newest unexpired code counts, and it allows MAX_CODE_ATTEMPTS guesses. The row is locked so
@@ -91,7 +93,7 @@ export async function confirmEmailVerification(
 ): Promise<EmailVerificationConfirmResult> {
   const job = await requireOpenJob(input.jobId);
   const email = input.email.toLowerCase();
-  const secret = tokenSecret();
+  const secret = env.APPLICATION_TOKEN_SECRET;
 
   const verified = await db.transaction(async (tx) => {
     const [latest] = await tx
@@ -119,7 +121,10 @@ export async function confirmEmailVerification(
       return false;
     }
 
-    await tx.update(emailVerification).set({ consumedAt: new Date() }).where(eq(emailVerification.id, latest.id));
+    await tx
+      .update(emailVerification)
+      .set({ consumedAt: new Date() })
+      .where(eq(emailVerification.id, latest.id));
     return true;
   });
 
@@ -145,5 +150,5 @@ export async function confirmEmailVerification(
 }
 
 export function readVerificationToken(token: string): VerifiedEmail | null {
-  return verifyApplicationToken(token, tokenSecret());
+  return verifyApplicationToken(token, env.APPLICATION_TOKEN_SECRET);
 }

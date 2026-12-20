@@ -13,7 +13,10 @@ export async function isFirstRun(): Promise<boolean> {
 }
 
 export async function countJobsCreatedBy(userId: string): Promise<number> {
-  const [{ total }] = await db.select({ total: count() }).from(jobPosting).where(eq(jobPosting.createdBy, userId));
+  const [{ total }] = await db
+    .select({ total: count() })
+    .from(jobPosting)
+    .where(eq(jobPosting.createdBy, userId));
   return total;
 }
 
@@ -30,7 +33,7 @@ export type AdminListItem = {
   setupLinkExpiresAt: Date | null;
 };
 
-export async function listAdminAccounts(): Promise<AdminListItem[]> {
+async function listAdminAccounts(): Promise<AdminListItem[]> {
   const rows = await db
     .select({
       id: user.id,
@@ -73,7 +76,8 @@ export type SetupLinkView =
 
 // Public: the one-time token is the credential, and only that account's own name, email and role come back.
 export async function readSetupLink(token: string): Promise<SetupLinkView> {
-  if (!token || token.length > 500) return { ok: false, message: "This setup link is not valid or has already been used." };
+  if (!token || token.length > 500)
+    return { ok: false, message: "This setup link is not valid or has already been used." };
   try {
     return { ok: true, account: await getSetupLinkProfile(token) };
   } catch (error) {

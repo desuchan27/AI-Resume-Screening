@@ -7,7 +7,13 @@ import { requireRole } from "@/server/auth/guards";
 
 export type ApplicationStatus = (typeof applicationStatusEnum.enumValues)[number];
 
-export type EmailTemplateDto = { id: string; status: ApplicationStatus; subject: string; message: string; updatedAt: Date };
+export type EmailTemplateDto = {
+  id: string;
+  status: ApplicationStatus;
+  subject: string;
+  message: string;
+  updatedAt: Date;
+};
 
 const DEFAULT_TEMPLATES: Record<ApplicationStatus, { subject: string; message: string }> = {
   QUALIFIED: {
@@ -82,8 +88,18 @@ The Recruitment Team`,
 };
 
 // Statuses without a saved template use the default; nothing is stored until an admin edits it.
-function withDefault(status: ApplicationStatus, saved: EmailTemplateDto | undefined): EmailTemplateDto {
-  return saved ?? { id: `default-${status}`, status, ...DEFAULT_TEMPLATES[status], updatedAt: new Date() };
+function withDefault(
+  status: ApplicationStatus,
+  saved: EmailTemplateDto | undefined,
+): EmailTemplateDto {
+  return (
+    saved ?? {
+      id: `default-${status}`,
+      status,
+      ...DEFAULT_TEMPLATES[status],
+      updatedAt: new Date(),
+    }
+  );
 }
 
 export async function findEmailTemplate(status: ApplicationStatus): Promise<EmailTemplateDto> {
@@ -91,9 +107,14 @@ export async function findEmailTemplate(status: ApplicationStatus): Promise<Emai
   return withDefault(status, saved);
 }
 
-export async function listEmailTemplates(): Promise<EmailTemplateDto[]> {
+async function listEmailTemplates(): Promise<EmailTemplateDto[]> {
   const saved = await db.query.emailTemplate.findMany();
-  return applicationStatusEnum.enumValues.map((status) => withDefault(status, saved.find((row) => row.status === status)));
+  return applicationStatusEnum.enumValues.map((status) =>
+    withDefault(
+      status,
+      saved.find((row) => row.status === status),
+    ),
+  );
 }
 
 export const getEmailTemplatesForAdmin = cache(async (): Promise<EmailTemplateDto[]> => {

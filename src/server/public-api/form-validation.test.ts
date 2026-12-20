@@ -1,7 +1,7 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
-import type { PublicFormGroup, PublicFormItem } from "./contract";
-import { buildResponsesSchema } from "./form-validation";
+import type { PublicFormGroup, PublicFormItem } from "@/server/public-api/contract";
+import { buildResponsesSchema } from "@/server/public-api/form-validation";
 
 function item(fieldKey: string, overrides: Partial<PublicFormItem> = {}): PublicFormItem {
   return {
@@ -34,7 +34,12 @@ const form: PublicFormGroup[] = [
       item("phone"),
       item("work_setup", { type: "radio", options: ["On-site", "Hybrid", "Remote"] }),
       item("skills", { type: "multiCheckbox", options: ["React", "SQL"], isMandatory: false }),
-      item("source", { type: "radio", options: ["Facebook"], allowOther: true, isMandatory: false }),
+      item("source", {
+        type: "radio",
+        options: ["Facebook"],
+        allowOther: true,
+        isMandatory: false,
+      }),
       item("privacy", { type: "consent" }),
       item("motivation", { type: "textarea", isMandatory: false }),
     ],
@@ -57,7 +62,12 @@ function errorPaths(input: unknown): string[] {
 }
 
 test("a complete answer set passes and normalises the phone", () => {
-  const parsed = schema.parse({ ...valid, middle_initial: "", skills: ["SQL"], source: "A friend" });
+  const parsed = schema.parse({
+    ...valid,
+    middle_initial: "",
+    skills: ["SQL"],
+    source: "A friend",
+  });
   assert.equal(parsed.phone, "09171234567");
   assert.equal(parsed.middle_initial, undefined);
 });

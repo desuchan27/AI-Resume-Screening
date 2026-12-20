@@ -1,19 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/buttons/button";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
+import { Button } from "@/components/ui/button";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
 import { Check, RefreshCcw } from "lucide-react";
 import { updateApplicationStatus, reAnalyzeApplication } from "@/server/actions/applications";
 import { useRouter } from "next/navigation";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
 
-type ApplicationStatus =
-  | "PENDING"
-  | "QUALIFIED"
-  | "UNQUALIFIED"
-  | "WAITLISTED"
-  | "INTERVIEW";
+type ApplicationStatus = "PENDING" | "QUALIFIED" | "UNQUALIFIED" | "WAITLISTED" | "INTERVIEW";
 
 type ApplicantStatusControlsProps = {
   applicationId: string;
@@ -31,14 +26,14 @@ export function ApplicantStatusControls({
   const [isSaving, setIsSaving] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isInterviewModalOpen, setIsInterviewModalOpen] = useState(false);
-  
+
   const hasChanges = status !== initialStatus;
 
   // For archived applicants, restrict allowed statuses
   // Only allow "QUALIFIED", "WAITLISTED", and their current status
   const allowedStatuses: ApplicationStatus[] | undefined = isArchived
     ? (["QUALIFIED", "WAITLISTED", initialStatus] as ApplicationStatus[]).filter(
-        (value, index, self) => self.indexOf(value) === index
+        (value, index, self) => self.indexOf(value) === index,
       )
     : undefined;
 
@@ -78,8 +73,9 @@ export function ApplicantStatusControls({
   };
 
   const handleReAnalyze = async () => {
-    if (!confirm("This will trigger a new AI analysis based on the current documents. Continue?")) return;
-    
+    if (!confirm("This will trigger a new AI analysis based on the current documents. Continue?"))
+      return;
+
     setIsAnalyzing(true);
     try {
       const result = await reAnalyzeApplication({ applicationId });
@@ -104,8 +100,7 @@ export function ApplicantStatusControls({
   };
 
   return (
-    <div className="flex justify-between items-center bg-white border-t border-slate-200 p-6">
-      {/* Interview Modal */}
+    <div className="flex items-center justify-between border-t border-slate-200 bg-white p-6">
       <InterviewScheduleModal
         isOpen={isInterviewModalOpen}
         onClose={() => setIsInterviewModalOpen(false)}
@@ -113,22 +108,19 @@ export function ApplicantStatusControls({
         onSuccess={handleInterviewScheduled}
       />
 
-      {/* Left: Re-Analyze Button */}
       <div>
         <Button
           type="button"
-          variant="outlined" 
+          variant="outlined"
           onClick={handleReAnalyze}
           disabled={isSaving || isAnalyzing || isArchived}
-          leftIcon={<RefreshCcw className={`w-4 h-4 ${isAnalyzing ? "animate-spin" : ""}`} />}
+          leftIcon={<RefreshCcw className={`h-4 w-4 ${isAnalyzing ? "animate-spin" : ""}`} />}
         >
           {isAnalyzing ? "Analyzing..." : "Re-Analyze with AI"}
         </Button>
       </div>
 
-      {/* Right: Status Controls */}
-      <div className="flex justify-end items-center gap-4">
-        {/* Status Switcher */}
+      <div className="flex items-center justify-end gap-4">
         <div className="flex items-center gap-3">
           <label className="text-sm font-medium text-gray-700">Status:</label>
           <ApplicationStatusDropdown
@@ -139,7 +131,6 @@ export function ApplicantStatusControls({
           />
         </div>
 
-        {/* Action Buttons */}
         <div className="flex gap-2">
           <Button
             type="button"
@@ -155,7 +146,7 @@ export function ApplicantStatusControls({
             onClick={handleSave}
             disabled={!hasChanges || isSaving || isAnalyzing || isLocked}
             isLoading={isSaving}
-            rightIcon={!isSaving && <Check className="w-5 h-5" />}
+            rightIcon={!isSaving && <Check className="h-5 w-5" />}
           >
             {isSaving ? "Saving..." : "Save Changes"}
           </Button>

@@ -2,7 +2,13 @@ import { toCanonicalFieldKey } from "@/lib/form-fields";
 import "server-only";
 import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { db } from "@/db/drizzle";
-import { applicationFormGroup, applicationFormItem, jobPosting, jobQualification, jobRequirement } from "@/db/schema";
+import {
+  applicationFormGroup,
+  applicationFormItem,
+  jobPosting,
+  jobQualification,
+  jobRequirement,
+} from "@/db/schema";
 
 import { isPastDeadline } from "@/lib/dates";
 import type { ApplicationFormGroup } from "@/types/application-form";
@@ -11,8 +17,8 @@ import type {
   PublicFormGroup,
   PublicJobDetail,
   PublicJobSummary,
-} from "./contract";
-import { PublicApiError } from "./errors";
+} from "@/server/public-api/contract";
+import { PublicApiError } from "@/server/public-api/errors";
 
 const SUMMARY_LENGTH = 300;
 
@@ -96,7 +102,12 @@ export async function loadFormSchema(jobId: string): Promise<ApplicationFormGrou
     ? await db
         .select()
         .from(applicationFormItem)
-        .where(inArray(applicationFormItem.groupId, groups.map((group) => group.id)))
+        .where(
+          inArray(
+            applicationFormItem.groupId,
+            groups.map((group) => group.id),
+          ),
+        )
         .orderBy(asc(applicationFormItem.order))
     : [];
 
@@ -183,7 +194,9 @@ function toPublicFormSchema(schema: ApplicationFormGroup[]): PublicFormGroup[] {
   return first ? [normalizeFirstGroup(first), ...rest] : [];
 }
 
-export async function loadDocumentRequirements(jobId: string): Promise<PublicDocumentRequirement[]> {
+export async function loadDocumentRequirements(
+  jobId: string,
+): Promise<PublicDocumentRequirement[]> {
   const rows = await db
     .select({
       id: jobRequirement.id,
@@ -204,7 +217,8 @@ export async function loadDocumentRequirements(jobId: string): Promise<PublicDoc
     description: row.description,
     isMandatory: row.isMandatory ?? true,
     acceptsMultiple: row.acceptsMultiple ?? false,
-    fileTypes: Array.isArray(row.fileTypes) && row.fileTypes.length > 0 ? row.fileTypes : [row.fileType],
+    fileTypes:
+      Array.isArray(row.fileTypes) && row.fileTypes.length > 0 ? row.fileTypes : [row.fileType],
   }));
 }
 
@@ -247,7 +261,8 @@ export async function requireOpenJob(jobId: string): Promise<PublicJobRow> {
     .limit(1);
 
   if (!job || job.status === "DRAFT") throw new PublicApiError("NOT_FOUND");
-  if (job.status !== "ACTIVE" || isPastDeadline(job.deadline)) throw new PublicApiError("JOB_CLOSED");
+  if (job.status !== "ACTIVE" || isPastDeadline(job.deadline))
+    throw new PublicApiError("JOB_CLOSED");
   return job;
 }
 

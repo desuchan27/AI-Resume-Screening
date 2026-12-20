@@ -13,10 +13,15 @@ import {
   Send,
   KeyRound,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
-import { deleteAdmin, getAdminJobCount, resendAdminSetupLink, sendAdminResetLink } from "@/server/actions/admins";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  deleteAdmin,
+  getAdminJobCount,
+  resendAdminSetupLink,
+  sendAdminResetLink,
+} from "@/server/actions/admins";
 import { useRouter } from "next/navigation";
 import { canManage, ROLE_LABELS } from "@/lib/roles";
 import type { AdminListItem } from "@/server/data/admin-accounts";
@@ -51,7 +56,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
   const [jobCount, setJobCount] = useState<number | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
 
-  // Handle column header click for sorting
   const handleColumnSort = (column: SortOption) => {
     if (sortBy === column) {
       setSortDirection(sortDirection === "asc" ? "desc" : "asc");
@@ -61,19 +65,17 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     }
   };
 
-  // Render sort icon for table headers
   const renderSortIcon = (column: SortOption) => {
     if (sortBy !== column) {
-      return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
+      return <ArrowUpDown className="ml-1 inline-block h-4 w-4 opacity-40" />;
     }
     return sortDirection === "asc" ? (
-      <ArrowUp className="w-4 h-4 ml-1 inline-block" />
+      <ArrowUp className="ml-1 inline-block h-4 w-4" />
     ) : (
-      <ArrowDown className="w-4 h-4 ml-1 inline-block" />
+      <ArrowDown className="ml-1 inline-block h-4 w-4" />
     );
   };
 
-  // Filter admins
   const filteredAdmins = admins.filter((admin) => {
     if (
       searchTerm &&
@@ -85,7 +87,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     return true;
   });
 
-  // Sort admins
   const sortedAdmins = [...filteredAdmins].sort((a, b) => {
     let comparison = 0;
 
@@ -100,8 +101,7 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
         comparison = a.role.localeCompare(b.role);
         break;
       case "createdAt":
-        comparison =
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        comparison = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
         break;
       default:
         return 0;
@@ -110,13 +110,11 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     return sortDirection === "asc" ? comparison : -comparison;
   });
 
-  // Pagination
   const totalPages = Math.ceil(sortedAdmins.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const currentAdmins = sortedAdmins.slice(startIndex, endIndex);
 
-  // Format date
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -140,7 +138,11 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     if (!result.ok) {
       alert(result.message);
     } else {
-      alert(result.data.emailSent ? `A new setup link was emailed to ${admin.email}. Earlier links no longer work.` : "The setup email didn't send. Try again later.");
+      alert(
+        result.data.emailSent
+          ? `A new setup link was emailed to ${admin.email}. Earlier links no longer work.`
+          : "The setup email didn't send. Try again later.",
+      );
       router.refresh();
     }
   };
@@ -172,11 +174,11 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
   return (
     <>
       <div className="flex flex-col gap-[1.5rem]">
-        <div className="flex flex-row gap-[0.5rem] items-end">
+        <div className="flex flex-row items-end gap-[0.5rem]">
           <Input
             type="text"
             label="Search name/email:"
-            leftIcon={<SearchIcon className="w-4 h-4" />}
+            leftIcon={<SearchIcon className="h-4 w-4" />}
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
@@ -201,15 +203,14 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
           />
         </div>
         <TableContainer>
-          {/* Table */}
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:px-[0.875rem] [&>th]:py-[0.875rem]">
                   <th
-                    className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
+                    className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
                       sortBy === "name"
-                        ? "font-bold text-black bg-slate-50"
+                        ? "bg-slate-50 font-bold text-black"
                         : "font-medium text-slate-600"
                     }`}
                     onClick={() => handleColumnSort("name")}
@@ -217,20 +218,16 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
                     Name{renderSortIcon("name")}
                   </th>
                   <th
-                    className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                      sortBy === "email"
-                        ? "font-bold text-black"
-                        : "font-medium text-slate-600"
+                    className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
+                      sortBy === "email" ? "font-bold text-black" : "font-medium text-slate-600"
                     }`}
                     onClick={() => handleColumnSort("email")}
                   >
                     Email{renderSortIcon("email")}
                   </th>
                   <th
-                    className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                      sortBy === "role"
-                        ? "font-bold text-black"
-                        : "font-medium text-slate-600"
+                    className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
+                      sortBy === "role" ? "font-bold text-black" : "font-medium text-slate-600"
                     }`}
                     onClick={() => handleColumnSort("role")}
                   >
@@ -238,10 +235,8 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
                   </th>
                   <th className="font-medium text-slate-600">Status</th>
                   <th
-                    className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                      sortBy === "createdAt"
-                        ? "font-bold text-black"
-                        : "font-medium text-slate-600"
+                    className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
+                      sortBy === "createdAt" ? "font-bold text-black" : "font-medium text-slate-600"
                     }`}
                     onClick={() => handleColumnSort("createdAt")}
                   >
@@ -254,17 +249,19 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
                 {currentAdmins.map((admin) => (
                   <tr
                     key={admin.id}
-                    className="border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem]"
+                    className="border-b border-slate-100 text-left text-[1rem] font-medium transition-colors hover:bg-slate-50 [&>td]:px-[0.875rem] [&>td]:py-[0.875rem]"
                   >
-                    <td className="font-semibold text-slate-900 w-[25%]">
-                      {`${admin.firstName} ${admin.middleInitial ? admin.middleInitial.charAt(0) + '.' : ''} ${admin.lastName}`.trim()}
+                    <td className="w-[25%] font-semibold text-slate-900">
+                      {`${admin.firstName} ${admin.middleInitial ? admin.middleInitial.charAt(0) + "." : ""} ${admin.lastName}`.trim()}
                       {admin.id === me.id && (
                         <span className="ml-2 text-xs font-normal text-slate-500">(you)</span>
                       )}
                     </td>
-                    <td className="text-slate-600 w-[25%]">{admin.email}</td>
+                    <td className="w-[25%] text-slate-600">{admin.email}</td>
                     <td className="w-[10%]">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${ROLE_BADGE[admin.role]}`}>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${ROLE_BADGE[admin.role]}`}
+                      >
                         {ROLE_LABELS[admin.role]}
                       </span>
                     </td>
@@ -272,12 +269,19 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
                       {admin.status === "ACTIVE" ? (
                         <span className="text-green-700">Active</span>
                       ) : (
-                        <span className="text-amber-700" title={admin.setupLinkExpiresAt ? `Link expires ${new Date(admin.setupLinkExpiresAt).toLocaleString()}` : "No working link; resend one"}>
+                        <span
+                          className="text-amber-700"
+                          title={
+                            admin.setupLinkExpiresAt
+                              ? `Link expires ${new Date(admin.setupLinkExpiresAt).toLocaleString()}`
+                              : "No working link; resend one"
+                          }
+                        >
                           Waiting for setup{admin.setupLinkExpiresAt ? "" : " (link expired)"}
                         </span>
                       )}
                     </td>
-                    <td className="text-slate-500 font-normal w-[10%]">
+                    <td className="w-[10%] font-normal text-slate-500">
                       {formatDate(admin.createdAt)}
                     </td>
                     <td className="w-[15%]">
@@ -287,7 +291,7 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
                             variant="ghost"
                             size="sm"
                             onClick={() => onEdit(admin)}
-                            rightIcon={<Edit2 className="w-4 h-4" />}
+                            rightIcon={<Edit2 className="h-4 w-4" />}
                           >
                             Edit
                           </Button>
@@ -297,7 +301,7 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
                               size="sm"
                               onClick={() => handleResetLink(admin)}
                               disabled={sendingId === admin.id}
-                              rightIcon={<KeyRound className="w-4 h-4" />}
+                              rightIcon={<KeyRound className="h-4 w-4" />}
                             >
                               Reset password
                             </Button>
@@ -307,7 +311,7 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
                               size="sm"
                               onClick={() => handleResendLink(admin)}
                               disabled={sendingId === admin.id}
-                              rightIcon={<Send className="w-4 h-4" />}
+                              rightIcon={<Send className="h-4 w-4" />}
                             >
                               Resend link
                             </Button>
@@ -317,9 +321,7 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
                             size="sm"
                             onClick={() => handleDeleteClick(admin)}
                             disabled={deletingId === admin.id}
-                            rightIcon={
-                              <Trash2 className="w-4 h-4 text-red-500" />
-                            }
+                            rightIcon={<Trash2 className="h-4 w-4 text-red-500" />}
                           >
                             {deletingId === admin.id ? "Deleting..." : "Delete"}
                           </Button>
@@ -331,32 +333,28 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
               </tbody>
             </table>
           </div>
-          {/* Empty State */}
           {currentAdmins.length === 0 && (
             <div className="py-12 text-center text-slate-500">
               <p className="text-lg">No admins found</p>
-              <p className="text-sm mt-1">Try adjusting your search term</p>
+              <p className="mt-1 text-sm">Try adjusting your search term</p>
             </div>
           )}
         </TableContainer>
 
-        {/* Pagination */}
         <div className="flex items-center justify-between pt-4">
           <p className="text-sm text-slate-600">
-            {startIndex + 1}-{Math.min(endIndex, sortedAdmins.length)} of{" "}
-            {sortedAdmins.length} items
+            {startIndex + 1}-{Math.min(endIndex, sortedAdmins.length)} of {sortedAdmins.length}{" "}
+            items
           </p>
           <div className="flex items-center gap-1">
-            {/* Previous Button */}
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
-              className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="h-4 w-4" />
             </button>
 
-            {/* Page Numbers */}
             {(() => {
               const maxVisible = 5;
               const pages = [];
@@ -393,10 +391,7 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
               return pages.map((page, index) => {
                 if (page === "...") {
                   return (
-                    <span
-                      key={`ellipsis-${index}`}
-                      className="px-2 text-slate-400"
-                    >
+                    <span key={`ellipsis-${index}`} className="px-2 text-slate-400">
                       ...
                     </span>
                   );
@@ -409,10 +404,8 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
                   <button
                     key={pageNum}
                     onClick={() => setCurrentPage(pageNum)}
-                    className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
-                      isActive
-                        ? "bg-black text-white"
-                        : "border border-slate-200 hover:bg-slate-50"
+                    className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium transition-colors ${
+                      isActive ? "bg-black text-white" : "border border-slate-200 hover:bg-slate-50"
                     }`}
                   >
                     {pageNum}
@@ -421,34 +414,31 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
               });
             })()}
 
-            {/* Next Button */}
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
-              className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
       {showDeleteConfirm && adminToDelete && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-            <h3 className="text-lg font-semibold mb-2">Confirm Delete</h3>
-            <p className="text-slate-600 mb-4">
-              Are you sure you want to delete{" "}
-              <strong>{adminToDelete.name}</strong>? This action cannot be
-              undone.
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="mx-4 w-full max-w-md rounded-lg bg-white p-6">
+            <h3 className="mb-2 text-lg font-semibold">Confirm Delete</h3>
+            <p className="mb-4 text-slate-600">
+              Are you sure you want to delete <strong>{adminToDelete.name}</strong>? This action
+              cannot be undone.
             </p>
-            <p className="text-slate-600 mb-4 text-sm">
+            <p className="mb-4 text-sm text-slate-600">
               {jobCount === null
                 ? "Checking their job postings..."
                 : jobCount === 0
-                ? "They haven't created any job postings."
-                : `They created ${jobCount} job posting${jobCount === 1 ? "" : "s"}. ${jobCount === 1 ? "It stays" : "They stay"}, with all applications.`}
+                  ? "They haven't created any job postings."
+                  : `They created ${jobCount} job posting${jobCount === 1 ? "" : "s"}. ${jobCount === 1 ? "It stays" : "They stay"}, with all applications.`}
             </p>
             <div className="flex justify-end gap-3">
               <Button

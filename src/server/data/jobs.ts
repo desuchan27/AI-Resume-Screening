@@ -53,7 +53,7 @@ export const listJobs = cache(async () => {
           closedAt: true,
           jobSlugSnapshot: true,
           id: true,
-        }
+        },
       },
     },
     orderBy: (jobPosting, { desc }) => [desc(jobPosting.updatedAt)],
@@ -70,10 +70,8 @@ export const listJobs = cache(async () => {
     createdBy: job.createdBy,
     createdAt: job.createdAt,
     updatedAt: job.updatedAt,
-    applicationCount: job.applications.filter(app => app.batchId === null).length,
-    updatedBy: job.creator
-      ? `${job.creator.firstName} ${job.creator.lastName}`
-      : "Unknown",
+    applicationCount: job.applications.filter((app) => app.batchId === null).length,
+    updatedBy: job.creator ? `${job.creator.firstName} ${job.creator.lastName}` : "Unknown",
     latestBatchClosedAt: job.batches[0]?.closedAt || null,
     latestBatchSlug: job.batches[0]?.jobSlugSnapshot || null,
     latestBatchId: job.batches[0]?.id || null,
@@ -129,7 +127,12 @@ export const getJobBySlug = cache(async (slug: string) => {
     ? await db
         .select()
         .from(applicationFormItem)
-        .where(inArray(applicationFormItem.groupId, formGroups.map((group) => group.id)))
+        .where(
+          inArray(
+            applicationFormItem.groupId,
+            formGroups.map((group) => group.id),
+          ),
+        )
         .orderBy(applicationFormItem.order)
     : [];
 
@@ -173,9 +176,7 @@ export const getJobBySlug = cache(async (slug: string) => {
     })
     .filter((group): group is ApplicationFormGroup => Boolean(group));
 
-  const normalizedSchema = normalizeAndDedupeFirstGroupSystemFields(
-    normalizedSchemaFromTables,
-  );
+  const normalizedSchema = normalizeAndDedupeFirstGroupSystemFields(normalizedSchemaFromTables);
 
   const storedBands = await db
     .select()
@@ -183,40 +184,40 @@ export const getJobBySlug = cache(async (slug: string) => {
     .where(eq(jobScoringBand.jobPostingId, job.id))
     .orderBy(jobScoringBand.order);
 
-  const scoringBands = storedBands.length > 0
-    ? storedBands.map((b) => ({
-        id: b.id,
-        minScore: b.minScore,
-        maxScore: b.maxScore,
-        label: b.label,
-        description: b.description,
-        order: b.order,
-      }))
-    : DEFAULT_BARS_SCORING_BANDS.map((b, i) => ({ ...b, id: "", order: i }));
+  const scoringBands =
+    storedBands.length > 0
+      ? storedBands.map((b) => ({
+          id: b.id,
+          minScore: b.minScore,
+          maxScore: b.maxScore,
+          label: b.label,
+          description: b.description,
+          order: b.order,
+        }))
+      : DEFAULT_BARS_SCORING_BANDS.map((b, i) => ({ ...b, id: "", order: i }));
 
   return {
     ...job,
-      scoringBands,
-      passingScore: clampPassingScore(job.passingScore),
-      qualifications: qualifications.map((q) => ({
-        id: q.id,
-        name: q.name,
-        description: q.description,
-        weight: q.weight,
-      })),
-      postingRequirements: requirements.map((req) => ({
-        id: req.id,
-        name: req.name,
-        description: req.description,
-        isMandatory: req.isMandatory,
-        acceptsMultiple: req.acceptsMultiple,
-        fileTypes:
-          (Array.isArray(req.fileTypes) && req.fileTypes.length > 0
-            ? req.fileTypes
-            : [req.fileType]) as ("image" | "pdf")[],
-        fileType: req.fileType,
-      })),
-      applicationFormSchema: normalizedSchema,
+    scoringBands,
+    passingScore: clampPassingScore(job.passingScore),
+    qualifications: qualifications.map((q) => ({
+      id: q.id,
+      name: q.name,
+      description: q.description,
+      weight: q.weight,
+    })),
+    postingRequirements: requirements.map((req) => ({
+      id: req.id,
+      name: req.name,
+      description: req.description,
+      isMandatory: req.isMandatory,
+      acceptsMultiple: req.acceptsMultiple,
+      fileTypes: (Array.isArray(req.fileTypes) && req.fileTypes.length > 0
+        ? req.fileTypes
+        : [req.fileType]) as ("image" | "pdf")[],
+      fileType: req.fileType,
+    })),
+    applicationFormSchema: normalizedSchema,
   };
 });
 

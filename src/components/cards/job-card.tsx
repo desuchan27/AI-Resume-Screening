@@ -35,7 +35,7 @@ export function JobCard({ job, variant = "default", onUnpin }: JobCardProps) {
     const now = new Date();
     const deadline = new Date(date);
     const diffDays = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    
+
     if (diffDays < 0) return "Expired";
     if (diffDays === 0) return "Today";
     if (diffDays === 1) return "Tomorrow";
@@ -59,56 +59,48 @@ export function JobCard({ job, variant = "default", onUnpin }: JobCardProps) {
 
   return (
     <>
-      <div
-        className="group shrink-0 relative flex flex-col w-[250px] p-5 bg-white border border-slate-200 rounded-xl hover:border-black hover:shadow-md transition-all"
-      >
-        {/* Unpin Button */}
+      <div className="group relative flex w-[250px] shrink-0 flex-col rounded-xl border border-slate-200 bg-white p-5 transition-all hover:border-black hover:shadow-md">
         {isPinned && onUnpin && (
           <button
             onClick={handleUnpinClick}
-            className="absolute top-2 right-2 p-1 text-slate-400 hover:text-red-500 transition-colors z-10"
+            className="absolute top-2 right-2 z-10 p-1 text-slate-400 transition-colors hover:text-red-500"
             title="Unpin"
           >
-            <XIcon className="w-3.5 h-3.5" />
+            <XIcon className="h-3.5 w-3.5" />
           </button>
         )}
 
-        {/* Job Title */}
         <Link
           href={`/recruitment/${job.slug}`}
-          className="text-lg font-semibold text-black group-hover:text-slate-700 mb-3 truncate pr-6 hover:underline"
+          className="mb-3 truncate pr-6 text-lg font-semibold text-black group-hover:text-slate-700 hover:underline"
         >
           {job.title}
         </Link>
 
-        {/* Stats Row */}
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          {/* Applicant Count */}
           <div className="flex items-center gap-1.5 text-slate-600">
-            <UsersIcon className="w-4 h-4" />
+            <UsersIcon className="h-4 w-4" />
             <span className="font-medium">{job.applicationCount}</span>
             <span className="text-slate-400">applicants</span>
           </div>
 
           {/* Today's Count */}
           {job.todayApplicants && job.todayApplicants > 0 && (
-            <div className="flex items-center gap-1 px-2 py-0.5 bg-green-50 text-green-700 rounded-full text-xs font-medium">
-              <TrendingUpIcon className="w-3 h-3" />
-              +{job.todayApplicants} today
+            <div className="flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
+              <TrendingUpIcon className="h-3 w-3" />+{job.todayApplicants} today
             </div>
           )}
         </div>
 
         {/* Deadline - only show for non-pinned or if deadline exists */}
         {!isPinned && (
-          <div className="flex items-center gap-1.5 mt-3 text-xs text-slate-500">
-            <CalendarIcon className="w-3.5 h-3.5" />
+          <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
+            <CalendarIcon className="h-3.5 w-3.5" />
             <span>{formatDeadline(job.deadline)}</span>
           </div>
         )}
       </div>
 
-      {/* Confirmation Modal */}
       <ConfirmationModal
         isOpen={showConfirmModal}
         onClose={() => setShowConfirmModal(false)}
@@ -122,6 +114,3 @@ export function JobCard({ job, variant = "default", onUnpin }: JobCardProps) {
     </>
   );
 }
-
-// Backwards compatibility alias
-export { JobCard as ActiveJobsCard };

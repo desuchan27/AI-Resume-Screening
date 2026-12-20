@@ -1,8 +1,18 @@
 import "server-only";
 import { generateValidated } from "@/lib/ai-output";
-import { buildBarsRubricText, DEFAULT_BARS_SCORING_BANDS, type ScoringBandInput } from "@/lib/scoring-bands";
+import {
+  buildBarsRubricText,
+  DEFAULT_BARS_SCORING_BANDS,
+  type ScoringBandInput,
+} from "@/lib/scoring-bands";
 import { detectInjectionSignals, UNTRUSTED_DATA_RULE, wrapUntrusted } from "@/lib/prompt-safety";
-import { DOCUMENT_AUTHENTICITY, screeningResponseSchema, screeningResult, type ScreeningResult } from "@/schemas/ai-screening";
+import {
+  type DOCUMENT_AUTHENTICITY,
+  screeningResponseSchema,
+  screeningResult,
+  type ScreeningResult,
+} from "@/schemas/ai-screening";
+import { logger } from "@/lib/logger";
 import { analysisModel, getGeminiClient } from "@/server/services/gemini";
 import { enforceLimit } from "@/server/services/rate-limit";
 import type { AIScreeningResult, RedFlagAnalysis } from "@/types/job";
@@ -38,7 +48,9 @@ function systemInstruction(input: AnalysisInput): string {
     `- ${UNTRUSTED_DATA_RULE}`,
     "- summary: two to four sentences for the recruiter.",
     "",
-    buildBarsRubricText(input.scoringBands.length > 0 ? input.scoringBands : DEFAULT_BARS_SCORING_BANDS),
+    buildBarsRubricText(
+      input.scoringBands.length > 0 ? input.scoringBands : DEFAULT_BARS_SCORING_BANDS,
+    ),
   ].join("\n");
 }
 
@@ -48,7 +60,10 @@ function jobContext(input: AnalysisInput): string {
     .map((q) => `- id: ${q.id} | ${q.name}${q.description ? ` | ${q.description}` : ""}`)
     .join("\n");
   const requirements = input.documentRequirements
-    .map((r) => `- ${r.name} (${r.isMandatory ? "mandatory" : "optional"})${r.description ? `: ${r.description}` : ""}`)
+    .map(
+      (r) =>
+        `- ${r.name} (${r.isMandatory ? "mandatory" : "optional"})${r.description ? `: ${r.description}` : ""}`,
+    )
     .join("\n");
   const submitted = input.applicant.documents.map((d) => `- ${d.fileName}`).join("\n");
 
@@ -80,7 +95,11 @@ function documentCheckFor(fileName: string, checks: ScreeningResult["documentChe
 }
 
 // Missing qualifications score 0; the average here is only a display value, the ranking uses SAW.
-function toStoredResult(input: AnalysisInput, output: ScreeningResult, signals: string[]): AIScreeningResult {
+function toStoredResult(
+  input: AnalysisInput,
+  output: ScreeningResult,
+  signals: string[],
+): AIScreeningResult {
   const scores = new Map(output.qualificationScores.map((entry) => [entry.qualificationId, entry]));
   const qualificationAnalysis = input.qualifications.map((qualification) => {
     const entry = scores.get(qualification.id);
@@ -97,8 +116,11 @@ function toStoredResult(input: AnalysisInput, output: ScreeningResult, signals: 
     return {
       fileName: document.fileName,
       analysis: check?.notes.trim() || "Document reviewed for qualification evidence.",
-      authenticityScore: check ? AUTHENTICITY_SCORE[check.authenticity] : AUTHENTICITY_SCORE.UNCERTAIN,
-      authenticityIssues: check?.authenticity === "SUSPICIOUS" && check.notes.trim() ? [check.notes.trim()] : [],
+      authenticityScore: check
+        ? AUTHENTICITY_SCORE[check.authenticity]
+        : AUTHENTICITY_SCORE.UNCERTAIN,
+      authenticityIssues:
+        check?.authenticity === "SUSPICIOUS" && check.notes.trim() ? [check.notes.trim()] : [],
     };
   });
 
@@ -114,21 +136,30 @@ function toStoredResult(input: AnalysisInput, output: ScreeningResult, signals: 
       trait: MANIPULATION_TRAIT,
       detected: true,
       evidence:
-        [...signals, output.injectionSuspected ? "the AI reported instructions addressed to it" : ""].filter(Boolean).join("; ") +
-        ". Review the documents before relying on these scores.",
+        [
+          ...signals,
+          output.injectionSuspected ? "the AI reported instructions addressed to it" : "",
+        ]
+          .filter(Boolean)
+          .join("; ") + ". Review the documents before relying on these scores.",
       severity: "HIGH",
     });
   }
 
   const score = qualificationAnalysis.length
-    ? Math.round(qualificationAnalysis.reduce((sum, item) => sum + item.rawScore, 0) / qualificationAnalysis.length)
+    ? Math.round(
+        qualificationAnalysis.reduce((sum, item) => sum + item.rawScore, 0) /
+          qualificationAnalysis.length,
+      )
     : 0;
 
   return {
     score,
     status: "WAITLISTED",
     title: "AI assessment (review before deciding)",
-    description: output.summary.trim() || `AI scored this applicant against ${qualificationAnalysis.length} qualification(s).`,
+    description:
+      output.summary.trim() ||
+      `AI scored this applicant against ${qualificationAnalysis.length} qualification(s).`,
     documentAnalysis,
     criteriaAnalysis: { mandatoryCriteria: [], softSkills: [] },
     qualificationAnalysis,
@@ -142,12 +173,18 @@ function toStoredResult(input: AnalysisInput, output: ScreeningResult, signals: 
 export async function analyzeApplication(input: AnalysisInput): Promise<AIScreeningResult> {
   const ai = getGeminiClient();
   await enforceLimit("gemini-global", "global");
-  const answers = JSON.stringify({ personalInfo: input.applicant.personalInfo, answers: input.applicant.answers }, null, 2);
+  const answers = JSON.stringify(
+    { personalInfo: input.applicant.personalInfo, answers: input.applicant.answers },
+    null,
+    2,
+  );
   const parts = [
     { text: jobContext(input) },
     { text: wrapUntrusted("applicant_answers", answers) },
     ...input.applicant.documents.map((document) => ({
-      text: wrapUntrusted("applicant_document", document.text || "(no text could be extracted)", { name: document.fileName }),
+      text: wrapUntrusted("applicant_document", document.text || "(no text could be extracted)", {
+        name: document.fileName,
+      }),
     })),
   ];
 
@@ -165,6 +202,9 @@ export async function analyzeApplication(input: AnalysisInput): Promise<AIScreen
     return response.text ?? "";
   }, screeningResult);
 
-  const signals = detectInjectionSignals([answers, ...input.applicant.documents.map((document) => document.text)].join("\n"));
+  const signals = detectInjectionSignals(
+    [answers, ...input.applicant.documents.map((document) => document.text)].join("\n"),
+  );
+  if (signals.length > 0) logger.warn("prompt.injection_suspected", { signals });
   return toStoredResult(input, output, signals);
 }

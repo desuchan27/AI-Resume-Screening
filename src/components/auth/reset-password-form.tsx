@@ -64,29 +64,26 @@ export function ResetPasswordForm({ token }: { token: string }) {
       } else {
         setError(result.message);
       }
-    } catch (error) {
+    } catch {
       setError("An unexpected error occurred");
-      console.error(error);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="w-full md:max-w-2xl xl:max-w-7xl mx-auto flex flex-col gap-[1rem] md:py-[2rem]">
+    <div className="mx-auto flex w-full flex-col gap-[1rem] md:max-w-2xl md:py-[2rem] xl:max-w-7xl">
       <form
         onSubmit={handleSubmit}
-        className="flex flex-col bg-white border border-slate-200 py-[1.5rem] px-[2rem] w-full max-w-2xl mx-auto rounded-[1.5rem] gap-[1.5rem]"
+        className="mx-auto flex w-full max-w-2xl flex-col gap-[1.5rem] rounded-[1.5rem] border border-slate-200 bg-white px-[2rem] py-[1.5rem]"
       >
-        <h2 className="text-[1.185rem] md:text-[1.5rem] font-semibold text-center pb-[0.5rem]">
+        <h2 className="pb-[0.5rem] text-center text-[1.185rem] font-semibold md:text-[1.5rem]">
           Reset Your Password
         </h2>
 
         {!success ? (
           <>
-            <p className="text-slate-600 text-sm text-center">
-              Enter your new password below
-            </p>
+            <p className="text-center text-sm text-slate-600">Enter your new password below</p>
 
             <div className="flex flex-col gap-[1rem]">
               <div className="flex flex-col gap-[0.5rem]">
@@ -97,7 +94,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
                   type="password"
                   autoComplete="new-password"
                   required
-                  className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md"
+                  className="rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
                   placeholder="enter your new password"
                   value={formData.password}
                   onChange={handleInputChange}
@@ -112,7 +109,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
                   type="password"
                   autoComplete="new-password"
                   required
-                  className="px-[1.5rem] py-[0.5rem] border-[0.5px] border-slate-300 rounded-md"
+                  className="rounded-md border-[0.5px] border-slate-300 px-[1.5rem] py-[0.5rem]"
                   placeholder="confirm your new password"
                   value={formData.confirmPassword}
                   onChange={handleInputChange}
@@ -128,14 +125,14 @@ export function ResetPasswordForm({ token }: { token: string }) {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-[1rem] group relative w-full flex justify-center px-[1.5rem] py-[0.5rem] text-slate-50 font-semibold rounded-full bg-accent hover:bg-accent/75 focus:ring-2 focus:ring-offset-2 focus:ring-slate-950 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
+                className="group bg-accent hover:bg-accent/75 relative mt-[1rem] flex w-full cursor-pointer justify-center rounded-full px-[1.5rem] py-[0.5rem] font-semibold text-slate-50 transition-all focus:ring-2 focus:ring-slate-950 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading ? "Resetting..." : "Reset Password"}
               </button>
 
               <Link
                 href="/login"
-                className="font-medium text-slate-500 hover:underline text-center"
+                className="text-center font-medium text-slate-500 hover:underline"
               >
                 Back to Login
               </Link>
@@ -143,20 +140,14 @@ export function ResetPasswordForm({ token }: { token: string }) {
           </>
         ) : (
           <div className="flex flex-col gap-[1.5rem] text-center">
-            <div className="bg-green-50 border border-green-200 rounded-md p-[1.5rem]">
-              <p className="text-green-800 font-medium mb-[0.5rem]">
-                Password Reset Successful!
-              </p>
-              <p className="text-slate-600 text-sm">
-                Your password has been reset successfully. Redirecting to
-                login...
+            <div className="rounded-md border border-green-200 bg-green-50 p-[1.5rem]">
+              <p className="mb-[0.5rem] font-medium text-green-800">Password Reset Successful!</p>
+              <p className="text-sm text-slate-600">
+                Your password has been reset successfully. Redirecting to login...
               </p>
             </div>
 
-            <Link
-              href="/login"
-              className="font-medium text-accent hover:underline"
-            >
+            <Link href="/login" className="text-accent font-medium hover:underline">
               Go to Login Now
             </Link>
           </div>

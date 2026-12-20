@@ -2,7 +2,8 @@ import { count, eq, gt } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { adminInvitation, user } from "@/db/schema";
 
-const USAGE = "Usage: npx tsx --env-file=<env file> scripts/promote-owner.ts --email <address> [--allow-admin] [--apply]";
+const USAGE =
+  "Usage: npx tsx --env-file=<env file> scripts/promote-owner.ts --email <address> [--allow-admin] [--apply]";
 
 function readArgs() {
   const args = process.argv.slice(2);
@@ -21,7 +22,11 @@ async function promoteOwner(): Promise<void> {
   console.log(apply ? "mode: APPLY (writes)\n" : "mode: dry run (add --apply to write)\n");
 
   await db.transaction(async (tx) => {
-    const [owner] = await tx.select({ email: user.email }).from(user).where(eq(user.role, "OWNER")).limit(1);
+    const [owner] = await tx
+      .select({ email: user.email })
+      .from(user)
+      .where(eq(user.role, "OWNER"))
+      .limit(1);
     if (owner) {
       throw new Error(`An owner already exists (${owner.email}). Nothing to do.`);
     }
@@ -37,7 +42,9 @@ async function promoteOwner(): Promise<void> {
     }
     if (target.role !== "SUPERADMIN") {
       if (!allowAdmin) {
-        throw new Error(`${email} is ${target.role}, not SUPERADMIN. Pass --allow-admin to promote it anyway.`);
+        throw new Error(
+          `${email} is ${target.role}, not SUPERADMIN. Pass --allow-admin to promote it anyway.`,
+        );
       }
       console.warn(`Warning: promoting an ${target.role} account because --allow-admin was given.`);
     }
@@ -52,8 +59,14 @@ async function promoteOwner(): Promise<void> {
     .select({ open: count() })
     .from(adminInvitation)
     .where(gt(adminInvitation.expiresAt, new Date()));
-  console.log(`\nOpen invitations from the old flow: ${open}. Re-add those people with "Add New Admin"; the old links no longer work.`);
-  console.log(apply ? "\nDone. The other superadmins keep their role and now manage admins only." : "\nDry run only; nothing was changed.");
+  console.log(
+    `\nOpen invitations from the old flow: ${open}. Re-add those people with "Add New Admin"; the old links no longer work.`,
+  );
+  console.log(
+    apply
+      ? "\nDone. The other superadmins keep their role and now manage admins only."
+      : "\nDry run only; nothing was changed.",
+  );
 }
 
 promoteOwner()

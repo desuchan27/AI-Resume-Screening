@@ -2,6 +2,8 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { RateLimitError } from "@/lib/rate-limit-error";
+import { env } from "@/env";
+import { logger } from "@/lib/logger";
 
 type Window = { max: number; seconds: number };
 
@@ -54,7 +56,7 @@ async function consumeWindow(
 }
 
 function enabled(): boolean {
-  return process.env.RATE_LIMIT_ENABLED !== "false";
+  return env.RATE_LIMIT_ENABLED;
 }
 
 // Fails open when the counter store is unreachable, so a database hiccup doesn't block applicants;
@@ -65,13 +67,20 @@ export async function enforceLimit(rule: RateLimitRule, identifier: string): Pro
   for (const window of RATE_LIMIT_RULES[rule]) {
     let result: { allowed: boolean; retryAfter: number };
     try {
-      result = await consumeWindow(`${rule}:${window.seconds}:${identifier.toLowerCase()}`, window.max, window.seconds);
+      result = await consumeWindow(
+        `${rule}:${window.seconds}:${identifier.toLowerCase()}`,
+        window.max,
+        window.seconds,
+      );
     } catch (error) {
       if (rule === "gemini-global") throw error;
-      console.warn(`[rate-limit] ${rule} not enforced, counter store failed:`, error);
+      logger.warn("rate_limit.store_failed", { rule, error });
       return;
     }
-    if (!result.allowed) throw new RateLimitError(result.retryAfter);
+    if (!result.allowed) {
+      logger.info("rate_limit.hit", { rule, windowSeconds: window.seconds });
+      throw new RateLimitError(result.retryAfter);
+    }
   }
 }
 
@@ -83,7 +92,7 @@ export const authRateLimitStorage = {
       const result = await consumeWindow(`auth:${rule.window}:${key}`, rule.max, rule.window);
       return { allowed: result.allowed, retryAfter: result.allowed ? null : result.retryAfter };
     } catch (error) {
-      console.warn("[rate-limit] auth limit not enforced, counter store failed:", error);
+      logger.warn("rate_limit.store_failed", { rule: "auth", error });
       return { allowed: true, retryAfter: null };
     }
   },

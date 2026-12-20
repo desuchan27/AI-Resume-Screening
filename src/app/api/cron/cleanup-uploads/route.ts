@@ -1,10 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { deleteAbandonedUploads } from "@/server/public-api/uploads";
+import { env } from "@/env";
+import { logger } from "@/lib/logger";
 
 // A GET despite deleting files because Vercel Cron only sends GET requests. It sends
 // "Authorization: Bearer <CRON_SECRET>", and nothing else may trigger a deletion run.
 function authorized(req: Request): boolean {
-  const secret = process.env.CRON_SECRET;
+  const secret = env.CRON_SECRET;
   if (!secret) return false;
   const expected = Buffer.from(`Bearer ${secret}`);
   const actual = Buffer.from(req.headers.get("authorization") ?? "");
@@ -16,7 +18,7 @@ export async function GET(req: Request) {
   try {
     return Response.json({ ok: true, deleted: await deleteAbandonedUploads() });
   } catch (error) {
-    console.error("[cron] upload cleanup failed:", error);
+    logger.error("upload.cleanup_failed", { error });
     return Response.json({ ok: false }, { status: 500 });
   }
 }

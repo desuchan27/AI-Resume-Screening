@@ -1,9 +1,9 @@
 import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
-import { FetchedApplicationFormGroup,FetchedApplicationFormItem } from "@/components/job/job-form/job-form-types";
-import type {
-ApplicationFormGroup,
-ApplicationFormItem,
-} from "@/types/application-form";
+import {
+  type FetchedApplicationFormGroup,
+  type FetchedApplicationFormItem,
+} from "@/components/job/job-form/job-form-types";
+import type { ApplicationFormGroup, ApplicationFormItem } from "@/types/application-form";
 
 export type BasicPersonalFieldDefinition = {
   fieldKey: string;
@@ -11,18 +11,18 @@ export type BasicPersonalFieldDefinition = {
   isMandatory: boolean;
 };
 
-export const LOCKED_NAME_FIELDS: BasicPersonalFieldDefinition[] = [
+const LOCKED_NAME_FIELDS: BasicPersonalFieldDefinition[] = [
   { fieldKey: "first_name", label: "First Name", isMandatory: true },
   { fieldKey: "middle_initial", label: "Middle Initial", isMandatory: false },
   { fieldKey: "last_name", label: "Last Name", isMandatory: true },
 ];
 
-export const TOGGLEABLE_CONTACT_FIELDS: BasicPersonalFieldDefinition[] = [
+const TOGGLEABLE_CONTACT_FIELDS: BasicPersonalFieldDefinition[] = [
   { fieldKey: "email", label: "Email", isMandatory: true },
   { fieldKey: "phone", label: "Phone Number", isMandatory: true },
 ];
 
-export const FIRST_GROUP_FIXED_FIELD_ORDER = [
+const FIRST_GROUP_FIXED_FIELD_ORDER = [
   "first_name",
   "middle_initial",
   "last_name",
@@ -32,17 +32,17 @@ export const FIRST_GROUP_FIXED_FIELD_ORDER = [
 
 export const LOCKED_NAME_FIELD_KEY_SET = new Set(LOCKED_NAME_FIELDS.map((field) => field.fieldKey));
 
-export const DEFAULT_AI_INDICATORS_BY_FIELD_KEY: Record<string, string[]> = {
+const DEFAULT_AI_INDICATORS_BY_FIELD_KEY: Record<string, string[]> = {
   email: ["contains @ symbol", "contains valid email domain like gmail.com"],
   phone: ["starts with 09", "has exactly 11 digits"],
 };
 
-export const getDefaultAiIndicators = (fieldKey: string): string[] =>
+const getDefaultAiIndicators = (fieldKey: string): string[] =>
   DEFAULT_AI_INDICATORS_BY_FIELD_KEY[fieldKey]
     ? [...DEFAULT_AI_INDICATORS_BY_FIELD_KEY[fieldKey]]
     : [];
 
-export const createSystemFieldItem = (
+const createSystemFieldItem = (
   field: BasicPersonalFieldDefinition,
   requirementNameOptions: string[],
 ): ApplicationFormItem => {
@@ -79,22 +79,29 @@ export const ensureApplicationFormSchema = (
     pageTitle: String(group.pageTitle || "").trim(),
     order: Number.isFinite(group.order) ? Number(group.order) : index,
     items: Array.isArray(group.items)
-      ? group.items.map((item) => ({
-          ...item,
-          id: item.id || crypto.randomUUID(),
-          label: String(item.label || "").trim(),
-          fieldKey: toCanonicalFieldKey(String(item.fieldKey || item.label || "")),
-          isEnabled: item.isEnabled === undefined ? true : Boolean(item.isEnabled),
-          description: String(item.description || "").trim(),
-          placeholder: String(item.placeholder || "").trim(),
-          aiIndicators: Array.isArray(item.aiIndicators)
-            ? item.aiIndicators.map((indicator) => String(indicator || "").trim()).filter(Boolean)
-            : getDefaultAiIndicators(toCanonicalFieldKey(String(item.fieldKey || item.label || ""))),
-          options: Array.isArray(item.options)
-            ? item.options.map((option) => String(option || "").trim())
-            : [],
-          autoFillRequirementName: String(item.autoFillRequirementName || "").trim(),
-        } as ApplicationFormItem))
+      ? group.items.map(
+          (item) =>
+            ({
+              ...item,
+              id: item.id || crypto.randomUUID(),
+              label: String(item.label || "").trim(),
+              fieldKey: toCanonicalFieldKey(String(item.fieldKey || item.label || "")),
+              isEnabled: item.isEnabled === undefined ? true : Boolean(item.isEnabled),
+              description: String(item.description || "").trim(),
+              placeholder: String(item.placeholder || "").trim(),
+              aiIndicators: Array.isArray(item.aiIndicators)
+                ? item.aiIndicators
+                    .map((indicator) => String(indicator || "").trim())
+                    .filter(Boolean)
+                : getDefaultAiIndicators(
+                    toCanonicalFieldKey(String(item.fieldKey || item.label || "")),
+                  ),
+              options: Array.isArray(item.options)
+                ? item.options.map((option) => String(option || "").trim())
+                : [],
+              autoFillRequirementName: String(item.autoFillRequirementName || "").trim(),
+            }) as ApplicationFormItem,
+        )
       : [],
   }));
 
@@ -114,10 +121,7 @@ export const ensureApplicationFormSchema = (
   firstGroup.pageTitle = firstGroup.pageTitle || "Personal Details";
 
   const systemFieldDefinitions = new Map(
-    [...LOCKED_NAME_FIELDS, ...TOGGLEABLE_CONTACT_FIELDS].map((field) => [
-      field.fieldKey,
-      field,
-    ]),
+    [...LOCKED_NAME_FIELDS, ...TOGGLEABLE_CONTACT_FIELDS].map((field) => [field.fieldKey, field]),
   );
 
   const dedupedFirstGroupItems: ApplicationFormItem[] = [];
@@ -228,9 +232,7 @@ export const ensureApplicationFormSchema = (
   }));
 };
 
-export const normalizeApplicationFormSchema = (
-  value: unknown,
-): ApplicationFormGroup[] => {
+export const normalizeApplicationFormSchema = (value: unknown): ApplicationFormGroup[] => {
   if (!Array.isArray(value)) return [];
 
   return value
@@ -256,9 +258,7 @@ export const normalizeApplicationFormSchema = (
                   : "text";
 
               const options = Array.isArray(parsedItem.options)
-                ? parsedItem.options
-                    .map((option) => String(option || "").trim())
-                    .filter(Boolean)
+                ? parsedItem.options.map((option) => String(option || "").trim()).filter(Boolean)
                 : [];
 
               return {
@@ -267,9 +267,7 @@ export const normalizeApplicationFormSchema = (
                 fieldKey: toCanonicalFieldKey(fieldKey),
                 type,
                 isEnabled:
-                  parsedItem.isEnabled === undefined
-                    ? true
-                    : Boolean(parsedItem.isEnabled),
+                  parsedItem.isEnabled === undefined ? true : Boolean(parsedItem.isEnabled),
                 isMandatory: Boolean(parsedItem.isMandatory),
                 description: String(parsedItem.description || "").trim(),
                 placeholder: String(parsedItem.placeholder || "").trim(),
@@ -284,9 +282,7 @@ export const normalizeApplicationFormSchema = (
                   parsedItem.autoFillEnabled === undefined
                     ? undefined
                     : Boolean(parsedItem.autoFillEnabled),
-                autoFillRequirementName: String(
-                  parsedItem.autoFillRequirementName || "",
-                ).trim(),
+                autoFillRequirementName: String(parsedItem.autoFillRequirementName || "").trim(),
               } as ApplicationFormItem;
             })
             .filter((item): item is ApplicationFormItem => Boolean(item))

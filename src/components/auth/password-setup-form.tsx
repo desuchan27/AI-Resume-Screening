@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { completeSetup } from "@/server/actions/admins";
-import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Eye, EyeOff } from "lucide-react";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
@@ -51,7 +51,7 @@ export function PasswordSetupForm({ token }: { token: string }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
       )}
@@ -68,9 +68,9 @@ export function PasswordSetupForm({ token }: { token: string }) {
         <button
           type="button"
           onClick={() => setShowPassword(!showPassword)}
-          className="absolute right-3 top-9 text-slate-400 hover:text-slate-600"
+          className="absolute top-9 right-3 text-slate-400 hover:text-slate-600"
         >
-          {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+          {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
         </button>
       </div>
 
@@ -86,14 +86,14 @@ export function PasswordSetupForm({ token }: { token: string }) {
         <button
           type="button"
           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-          className="absolute right-3 top-9 text-slate-400 hover:text-slate-600"
+          className="absolute top-9 right-3 text-slate-400 hover:text-slate-600"
         >
-          {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+          {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
         </button>
       </div>
 
       <div className="text-left">
-        <p className="text-xs text-slate-500 mb-4">
+        <p className="mb-4 text-xs text-slate-500">
           Password must be at least {MIN_PASSWORD_LENGTH} characters long
         </p>
 
@@ -107,11 +107,8 @@ export function PasswordSetupForm({ token }: { token: string }) {
         </Button>
       </div>
 
-      <div className="text-center pt-4">
-        <a
-          href="/login"
-          className="text-[0.875rem] text-black hover:underline font-bold"
-        >
+      <div className="pt-4 text-center">
+        <a href="/login" className="text-[0.875rem] font-bold text-black hover:underline">
           Already have an account? Log in
         </a>
       </div>

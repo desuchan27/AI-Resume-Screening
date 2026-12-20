@@ -11,7 +11,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <div className="flex">
       <Sidebar />
-      <main className="flex-1 p-[1rem] md:p-[2rem] 2xl:p-[4rem] bg-white min-h-screen">{children}</main>
+      <main className="min-h-screen flex-1 bg-white p-[1rem] md:p-[2rem] 2xl:p-[4rem]">
+        {children}
+      </main>
     </div>
   );
 }
