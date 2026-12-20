@@ -1,7 +1,7 @@
-import { test } from "node:test";
+import { test } from "vitest";
 import assert from "node:assert/strict";
 import { buildApplicantMessageEmail } from "@/emails/applicant-message";
-import { findUnknownPlaceholders, renderMessageHtml } from "./render-message";
+import { findUnknownPlaceholders, renderMessageHtml } from "@/lib/email/render-message";
 
 const render = (message: string) => String(renderMessageHtml(message));
 
@@ -12,7 +12,10 @@ test("markup in a message is shown as text", () => {
 });
 
 test("markup in a subject is shown as text, in the title and the heading", () => {
-  const { html } = buildApplicantMessageEmail({ subject: '"><script>alert(1)</script>', message: "Hi" });
+  const { html } = buildApplicantMessageEmail({
+    subject: '"><script>alert(1)</script>',
+    message: "Hi",
+  });
   assert.equal(html.includes("<script>"), false);
   assert.equal(html.split("&quot;&gt;&lt;script&gt;").length - 1, 2);
 });

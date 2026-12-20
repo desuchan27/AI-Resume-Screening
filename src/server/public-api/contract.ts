@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-// The portal keeps a copy of this file (job-screening-portal/server/api-contract.ts). Change both in the same pair of PRs.
+// Shared contract: identical in ai-resume-screening (src/server/public-api/contract.ts) and
+// job-screening-portal (src/server/api-contract.ts). scripts/check-shared-files.ts compares them; change both together.
 
 export const PUBLIC_API_ERROR_CODES = [
   "UNAUTHORIZED",
@@ -40,7 +41,11 @@ export const fileKeyParam = fileKey;
 export const registerUploadInput = z.object({
   key: fileKey,
   name: z.string().trim().min(1).max(300),
-  size: z.number().int().min(0).max(16 * 1024 * 1024),
+  size: z
+    .number()
+    .int()
+    .min(0)
+    .max(16 * 1024 * 1024),
   kind: z.enum(["photo", "document"]),
 });
 
