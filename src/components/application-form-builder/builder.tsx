@@ -13,7 +13,7 @@ import { arrayMove,SortableContext,verticalListSortingStrategy } from "@dnd-kit/
 import { ChevronDown,ChevronRight,Copy,GripVertical,Plus,Trash2 } from "lucide-react";
 import { useState } from "react";
 
-import { ApplicationFormBuilderProps,createEmptyGroup,createEmptyItem,FIELD_TYPE_OPTIONS,getItemFieldKey,getVisibleOptions,LOCKED_NAME_FIELD_KEYS,parseOptionIndex,PRIMARY_CONTACT_FIELD_KEYS,PROTECTED_PRIMARY_FIELD_KEYS,reorderFirstGroupPrimaryFields } from "@/components/application-form-builder/builder-helpers";
+import { ApplicationFormBuilderProps,createEmptyGroup,createEmptyItem,FIELD_TYPE_OPTIONS,getItemFieldKey,getVisibleOptions,LOCKED_NAME_FIELD_KEYS,parseOptionIndex,PRIMARY_CONTACT_FIELD_CANONICAL_MAP,PROTECTED_PRIMARY_FIELD_KEYS,reorderFirstGroupPrimaryFields } from "@/components/application-form-builder/builder-helpers";
 import { SortableContainer } from "@/components/application-form-builder/sortable-container";
 export function ApplicationFormBuilder({ groups, onChange, requirementOptions = [] }: ApplicationFormBuilderProps) {
   const [collapsedGroupIds, setCollapsedGroupIds] = useState<string[]>([]);
@@ -371,7 +371,7 @@ export function ApplicationFormBuilder({ groups, onChange, requirementOptions = 
                                     groupIndex === 0 && LOCKED_NAME_FIELD_KEYS.has(itemFieldKey);
                                   const isPrimaryContactField =
                                     groupIndex === 0 &&
-                                    PRIMARY_CONTACT_FIELD_KEYS.has(itemFieldKey);
+                                    PRIMARY_CONTACT_FIELD_CANONICAL_MAP.has(itemFieldKey);
                                   const isProtectedPrimaryField =
                                     isLockedNameField || isPrimaryContactField;
                                   const isItemEnabled = item.isEnabled !== false;

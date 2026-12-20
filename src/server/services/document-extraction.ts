@@ -1,3 +1,4 @@
+import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
 import "server-only";
 import { AiOutputError, generateValidated } from "@/lib/ai-output";
 import { wrapUntrusted } from "@/lib/prompt-safety";
@@ -12,13 +13,7 @@ import { StorageError, type AllowedMimeType } from "@/lib/uploaded-files";
 import { RateLimitError } from "@/lib/rate-limit-error";
 import { enforceLimit } from "@/server/services/rate-limit";
 import { downloadUploadedFile } from "@/server/services/storage";
-import {
-  PERSONAL_FIELD_ALIASES,
-  PERSONAL_FIELD_KEYS,
-  normalizeFieldKey,
-  pickFirstMatch,
-  toCanonicalFieldKey,
-} from "@/lib/applicant-fields";
+import { PERSONAL_FIELD_ALIASES, PERSONAL_FIELD_KEYS, pickFirstMatch } from "@/lib/applicant-fields";
 
 export type SourceMatcher = {
   sourceKey: string;
