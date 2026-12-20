@@ -237,10 +237,6 @@ export async function getPublicJob(slug: string): Promise<PublicJobDetail> {
   return toDetail(await findActiveJob(eq(jobPosting.slug, slug)));
 }
 
-export async function getPublicJobById(jobId: string): Promise<PublicJobDetail> {
-  return toDetail(await findActiveJob(eq(jobPosting.id, jobId)));
-}
-
 // Drafts were never public, so they look missing; jobs that were public but have ended say so.
 export async function requireOpenJob(jobId: string): Promise<PublicJobRow> {
   const [job] = await db
