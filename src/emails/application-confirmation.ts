@@ -1,5 +1,5 @@
 import { html } from "@/lib/email/html";
-import { APPLICANT_FOOTNOTE, emailLayout, PARAGRAPH_STYLE, type Email } from "./layout";
+import { APPLICANT_FOOTNOTE, emailLayout, PARAGRAPH_STYLE, type Email } from "@/emails/layout";
 
 const MANILA_DATE_TIME = new Intl.DateTimeFormat("en-PH", {
   dateStyle: "long",

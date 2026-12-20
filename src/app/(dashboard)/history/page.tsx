@@ -1,6 +1,6 @@
 import { Archive } from "lucide-react";
 import { BatchHistoryGroups } from "@/components/history/batch-history-groups";
-import { Title } from "@/components/typography/title";
+import { Title } from "@/components/ui/title";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { listBatches } from "@/server/data/batches";
 

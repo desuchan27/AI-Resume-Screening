@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
 import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
 import { RedFlagCard } from "@/components/applicant/red-flag-card";
-import { AnalysisBadge } from "@/components/ui/analysis-badge";
-import { ScoreBar } from "@/components/ui/score-bar";
+import { AnalysisBadge } from "@/components/screening/analysis-badge";
+import { ScoreBar } from "@/components/screening/score-bar";
 import { scoreBarColor,scoreCardColor } from "@/lib/score-styles";
 import { getApplicationDetail } from "@/server/data/applications";
 import {

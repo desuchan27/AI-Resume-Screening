@@ -13,16 +13,16 @@ import {
   ArrowRight,
   Mail,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { updateApplicationStatus } from "@/server/actions/applications";
-import { ScoreCircle } from "@/components/ui/score-circle";
+import { ScoreCircle } from "@/components/screening/score-circle";
 import { BatchEmailModal } from "@/components/modals/batch-email-modal";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
 

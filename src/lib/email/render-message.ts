@@ -1,4 +1,4 @@
-import { escapeHtml, html, raw, type SafeHtml } from "./html";
+import { escapeHtml, html, raw, type SafeHtml } from "@/lib/email/html";
 
 export const MESSAGE_PLACEHOLDERS = ["name", "jobTitle", "date", "time", "location", "notes"] as const;
 

@@ -5,12 +5,12 @@ import { StorageError } from "@/lib/uploaded-files";
 import { extractFieldValues, extractText, type SourceMatcher } from "@/server/services/document-extraction";
 import { downloadUploadedFile } from "@/server/services/storage";
 import type { ApplicationFormGroup, ApplicationFormItem } from "@/types/application-form";
-import type { PrefillInput, PrefillResult } from "./contract";
+import type { PrefillInput, PrefillResult } from "@/server/public-api/contract";
 import { enforceLimit } from "@/server/services/rate-limit";
-import type { ApplicantContext } from "./auth";
-import { PublicApiError } from "./errors";
-import { requireOwnedUploads } from "./uploads";
-import { loadDocumentRequirements, loadFormSchema, requireOpenJob } from "./jobs";
+import type { ApplicantContext } from "@/server/public-api/auth";
+import { PublicApiError } from "@/server/public-api/errors";
+import { requireOwnedUploads } from "@/server/public-api/uploads";
+import { loadDocumentRequirements, loadFormSchema, requireOpenJob } from "@/server/public-api/jobs";
 
 type PrefillValue = string | string[];
 

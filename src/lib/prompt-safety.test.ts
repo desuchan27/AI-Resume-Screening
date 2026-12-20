@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectInjectionSignals, stripTagLookalikes, wrapUntrusted } from "./prompt-safety";
+import { detectInjectionSignals, stripTagLookalikes, wrapUntrusted } from "@/lib/prompt-safety";
 
 test("content is wrapped in its tag with escaped attributes", () => {
   const wrapped = wrapUntrusted("applicant_document", "Line one", { name: 'Resume "final" <v2>' });

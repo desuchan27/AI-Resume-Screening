@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { completeSetup } from "@/server/actions/admins";
-import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Eye, EyeOff } from "lucide-react";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 

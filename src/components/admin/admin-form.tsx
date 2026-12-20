@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Input } from "./input";
-import { Button } from "../buttons/button";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
 import { createAdmin, updateAdmin } from "@/server/actions/admins";
 import { useRouter } from "next/navigation";

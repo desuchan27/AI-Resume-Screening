@@ -80,11 +80,12 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         onClick={onClick}
         disabled={isDisabled}
         title={title}
+        aria-label={iconOnly ? title : undefined}
         className={`${baseStyles} ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
       >
         {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
         {!isLoading && leftIcon && <span>{leftIcon}</span>}
-        {!iconOnly && children}
+        {children}
         {!isLoading && rightIcon && <span>{rightIcon}</span>}
       </button>
     );

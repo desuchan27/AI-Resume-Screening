@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { PublicFormGroup, PublicFormItem } from "./contract";
-import { buildResponsesSchema } from "./form-validation";
+import type { PublicFormGroup, PublicFormItem } from "@/server/public-api/contract";
+import { buildResponsesSchema } from "@/server/public-api/form-validation";
 
 function item(fieldKey: string, overrides: Partial<PublicFormItem> = {}): PublicFormItem {
   return {

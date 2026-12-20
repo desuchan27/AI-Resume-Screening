@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { TabButton } from "@/components/buttons/tab-button";
+import { TabButton } from "@/components/ui/tab-button";
 import { ApplicantApplicationsTable } from "@/components/tables/applicant-applications-table";
 import { ApplicantEmailView } from "@/components/applicant/applicant-email-view";
-import { Title } from "../typography/title";
+import { Title } from "@/components/ui/title";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Application = any;

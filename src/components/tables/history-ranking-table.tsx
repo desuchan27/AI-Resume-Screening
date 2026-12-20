@@ -11,13 +11,13 @@ import {
   ArrowDown,
   ArrowRight,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import Link from "next/link";
 import { ApplicationStatus } from "@/lib/application-status-config";
-import { ScoreCircle } from "@/components/ui/score-circle";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
+import { ScoreCircle } from "@/components/screening/score-circle";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
 
 // Application status options based on applicationStatusEnum
 const APPLICATION_STATUS_OPTIONS = [

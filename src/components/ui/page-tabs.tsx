@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { TabButton } from "@/components/buttons/tab-button";
+import { TabButton } from "@/components/ui/tab-button";
 import Link from "next/link";
 
 type PageTab = {
