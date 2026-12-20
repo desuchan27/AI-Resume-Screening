@@ -12,14 +12,16 @@ import { Users } from "lucide-react";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { TableBody, TableContainer, TableHeader, TableSection } from "@/components/container/table-container";
 
+type BatchDetails = Extract<Awaited<ReturnType<typeof getBatchByUrl>>, { ok: true }>["data"];
+
 export default function BatchHistoryPage() {
   const params = useParams();
   const slug = params.slug as string;
   const batchKey = params.batchKey as string;
 
   const [batches, setBatches] = useState<BatchWithCount[]>([]);
-  const [currentBatch, setCurrentBatch] = useState<any>(null);
-  const [applications, setApplications] = useState<any[]>([]);
+  const [currentBatch, setCurrentBatch] = useState<BatchDetails["batch"] | null>(null);
+  const [applications, setApplications] = useState<BatchDetails["applications"]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export default function BatchHistoryPage() {
     rank: index + 1,
     name: `${app.firstName} ${app.middleInitial ? app.middleInitial + "." : ""} ${app.lastName}`,
     email: app.email,
-    image: app.applicantImage,
+    image: app.image,
     grade: app.aiAnalysis?.score ?? null,
     gradeLabel: app.aiAnalysis
       ? app.aiAnalysis.score >= 80

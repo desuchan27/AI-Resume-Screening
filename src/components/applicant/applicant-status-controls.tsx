@@ -89,7 +89,7 @@ export function ApplicantStatusControls({
       } else {
         alert(result.message);
       }
-    } catch (e) {
+    } catch {
       alert("An error occurred during re-analysis");
     } finally {
       setIsAnalyzing(false);

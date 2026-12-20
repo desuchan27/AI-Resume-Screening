@@ -13,21 +13,14 @@ function ResetPasswordContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
-  const [isRedirecting, setIsRedirecting] = useState(false);
+  // Older reset emails linked to /reset-password?token=…; send those to the token page.
+  const legacyToken = searchParams.get("token");
 
-  // Check if there's a token in the URL - if so, redirect to the token page
   useEffect(() => {
-    const token = searchParams.get("token");
-    if (token) {
-      setIsRedirecting(true);
-      router.replace(`/reset-password/${token}`);
-    }
-  }, [searchParams, router]);
+    if (legacyToken) router.replace(`/reset-password/${encodeURIComponent(legacyToken)}`);
+  }, [legacyToken, router]);
 
-  // Don't render the form if we're redirecting
-  if (isRedirecting) {
-    return null;
-  }
+  if (legacyToken) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

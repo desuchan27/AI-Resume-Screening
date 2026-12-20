@@ -4,9 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { getApplicantDetails } from "@/server/applicant";
 import { getApplicantEmails } from "@/server/actions/email";
 import { ApplicantProfileCard } from "@/components/cards/applicant-profile-card";
-import { ApplicantApplicationsTable } from "@/components/tables/applicant-applications-table";
 import { ApplicantDetailsTabs } from "@/components/applicant/applicant-details-tabs";
-import Separator from "@/components/layout/separator";
 
 export default async function ApplicantDetailsPage({
   params,

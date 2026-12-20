@@ -2,7 +2,7 @@
 
 import { db } from "@/db/drizzle";
 import { jobPosting, jobApplication, pinnedJob, interviews } from "@/db/schema";
-import { eq, and, isNull, gte, desc } from "drizzle-orm";
+import { eq, and, isNull, desc } from "drizzle-orm";
 import { noInput } from "@/schemas/common";
 import { defineAction } from "@/server/actions/define-action";
 

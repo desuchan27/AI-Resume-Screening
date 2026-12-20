@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Input } from "./input";
 import { Button } from "../buttons/button";
 import { updateMyAccount, changeMyPassword } from "@/server/my-account";
@@ -77,7 +77,7 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
       } else {
         setError(result.message);
       }
-    } catch (err) {
+    } catch {
       setError("An error occurred. Please try again.");
     } finally {
       setIsSubmitting(false);
@@ -118,7 +118,7 @@ export function MyAccountForm({ user }: MyAccountFormProps) {
       } else {
         setPasswordError(result.message);
       }
-    } catch (err) {
+    } catch {
       setPasswordError("An error occurred. Please try again.");
     } finally {
       setIsChangingPassword(false);
