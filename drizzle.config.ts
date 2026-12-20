@@ -8,9 +8,13 @@ function resolveDatabaseUrl(): string {
   if (process.env.MIGRATE_DATABASE_URL) {
     return process.env.MIGRATE_DATABASE_URL;
   }
-  const localUrl = existsSync(".env.local") ? parse(readFileSync(".env.local")).DATABASE_URL : undefined;
+  const localUrl = existsSync(".env.local")
+    ? parse(readFileSync(".env.local")).DATABASE_URL
+    : undefined;
   if (!localUrl) {
-    throw new Error("Set DATABASE_URL in .env.local, or MIGRATE_DATABASE_URL to target another database.");
+    throw new Error(
+      "Set DATABASE_URL in .env.local, or MIGRATE_DATABASE_URL to target another database.",
+    );
   }
   return localUrl;
 }
