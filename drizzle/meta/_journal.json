@@ -50,6 +50,13 @@
       "when": 1797241221560,
       "tag": "0006_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797241540787,
+      "tag": "0007_applicant_upload",
+      "breakpoints": true
     }
   ]
 }
