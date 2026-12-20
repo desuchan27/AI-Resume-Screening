@@ -3,15 +3,13 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { RateLimitError } from "@/lib/rate-limit-error";
 
-export { RateLimitError };
-
 type Window = { max: number; seconds: number };
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-export const RATE_LIMIT_RULES = {
+const RATE_LIMIT_RULES = {
   "prefill-ip": [
     { max: 10, seconds: 10 * MINUTE },
     { max: 40, seconds: DAY },
@@ -28,11 +26,11 @@ export const RATE_LIMIT_RULES = {
   "reset-email": [{ max: 3, seconds: 15 * MINUTE }],
 } satisfies Record<string, Window[]>;
 
-export type RateLimitRule = keyof typeof RATE_LIMIT_RULES;
+type RateLimitRule = keyof typeof RATE_LIMIT_RULES;
 
 // A fixed window per key: one atomic upsert counts the request, restarting the window once it has
 // passed, so concurrent requests on any server instance can't slip past the limit together.
-export async function consumeWindow(
+async function consumeWindow(
   key: string,
   max: number,
   seconds: number,
@@ -45,6 +43,7 @@ export async function consumeWindow(
     returning count, greatest(1, ceil(extract(epoch from (window_start + make_interval(secs => ${seconds}) - now()))))::int as retry_after
   `);
 
+  // Roughly one call in a hundred prunes old counters, so the table stays small without a cron job.
   if (Math.random() < 0.01) {
     await db.execute(sql`delete from rate_limit where window_start < now() - interval '2 days'`);
   }
