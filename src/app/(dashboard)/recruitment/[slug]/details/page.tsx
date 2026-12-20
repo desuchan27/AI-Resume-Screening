@@ -1,6 +1,6 @@
 import { getJobBySlug } from "@/server/data/jobs";
 import { notFound } from "next/navigation";
-import { JobForm } from "@/components/forms/job-form";
+import { JobForm } from "@/components/job/job-form/job-form";
 
 type PageProps = {
   params: Promise<{

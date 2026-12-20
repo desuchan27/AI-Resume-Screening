@@ -1,88 +1,30 @@
+import { ApplicantMessageButton } from "@/components/applicant/applicant-message-button";
+import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
+import { AnalysisSection } from "@/components/applicant/detail/analysis-section";
+import { DocumentList } from "@/components/applicant/detail/document-list";
+import { InterviewDetails } from "@/components/applicant/interview-details";
+import Separator from "@/components/layout/separator";
+import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
+import { SawMcdmFormulaModalButton } from "@/components/ui/saw-mcdm-formula-modal-button";
+import { ScoreBar } from "@/components/ui/score-bar";
+import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
+import { normalizeFieldKey } from "@/lib/applicant-fields";
+import { findFirstStringByPattern,formatResponseValue } from "@/lib/application-responses";
+import { formatBatchUrl } from "@/lib/batch-utils";
+import { clampScore,scoreBarColor } from "@/lib/score-styles";
 import { getApplicationDetail } from "@/server/data/applications";
 import { getInterviewForApplication } from "@/server/data/interviews";
 import { getJobBySlug } from "@/server/data/jobs";
-import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ApplicantMessageButton } from "@/components/applicant/applicant-message-button";
 import {
-  ChevronLeft,
-  User,
-  Mail,
-  Phone,
-  Calendar,
-  FileText,
-  CheckCircle,
-  X,
-  ShieldCheck,
+Calendar,
+ChevronLeft,
+Mail,
+Phone,
+ShieldCheck,
+User
 } from "lucide-react";
-import { SetBreadcrumb } from "@/components/ui/set-breadcrumb";
-import { ApplicantStatusControls } from "@/components/applicant/applicant-status-controls";
-import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
-import Separator from "@/components/layout/separator";
-import { DocumentAuthenticityBadge } from "@/components/applicant/document-authenticity-badge";
-import { RedFlagCard } from "@/components/applicant/red-flag-card";
-import { AnalysisBadge } from "@/components/ui/analysis-badge";
-import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
-import { ScoreBar } from "@/components/ui/score-bar";
-import { formatBatchUrl } from "@/lib/batch-utils";
-import { InterviewDetails } from "@/components/applicant/interview-details";
-import { SawMcdmFormulaModalButton } from "@/components/ui/saw-mcdm-formula-modal-button";
-
-function normalizeFieldKey(value: string): string {
-  return value
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_\s-]/g, "")
-    .replace(/[\s-]+/g, "_");
-}
-
-function formatResponseValue(value: unknown): string {
-  if (value === null || value === undefined) return "N/A";
-
-  if (Array.isArray(value)) {
-    const cleaned = value
-      .map((entry) => (typeof entry === "string" ? entry.trim() : String(entry).trim()))
-      .filter(Boolean);
-    return cleaned.length > 0 ? cleaned.join(", ") : "N/A";
-  }
-
-  if (typeof value === "boolean") {
-    return value ? "Yes" : "No";
-  }
-
-  if (typeof value === "number") {
-    return Number.isFinite(value) ? String(value) : "N/A";
-  }
-
-  if (typeof value === "string") {
-    const cleaned = value.trim();
-    return cleaned || "N/A";
-  }
-
-  if (typeof value === "object") {
-    try {
-      return JSON.stringify(value);
-    } catch {
-      return "N/A";
-    }
-  }
-
-  return "N/A";
-}
-
-function findFirstStringByPattern(
-  values: Record<string, unknown>,
-  pattern: RegExp,
-): string {
-  for (const value of Object.values(values)) {
-    if (typeof value !== "string") continue;
-    const cleaned = value.trim();
-    if (!cleaned) continue;
-    if (pattern.test(cleaned)) return cleaned;
-  }
-
-  return "N/A";
-}
+import Link from "next/link";
+import { notFound } from "next/navigation";
 
 export default async function ApplicantDetailPage({
   params,
@@ -193,8 +135,6 @@ export default async function ApplicantDetailPage({
     };
   }
 
-  const clampScore = (value: number) => Math.max(0, Math.min(100, value));
-
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const jobAny = job as any;
   const jobPassingScore: number =
@@ -273,59 +213,13 @@ export default async function ApplicantDetailPage({
     return { name: q.name, weight: q.weight, rawScore: match?.score ?? null };
   });
 
-  const resolveAssessmentBarColor = (score: number | null) => {
-    if (score === null) return "bg-slate-400";
-    if (score < 40) return "bg-red-500";
-    if (score < 70) return "bg-amber-500";
-    return "bg-green-500";
-  };
 
-  const overallBarColorClass = resolveAssessmentBarColor(overallScore);
+  const overallBarColorClass = scoreBarColor(overallScore);
 
   const hasAIAssessmentBars = overallScore !== null || qualificationScoreRows.length > 0;
 
-  // Helper to map numeric scores to color classes (red → amber → green)
-  const getScoreColor = (score: number | undefined) => {
-    if (score === undefined || score === null)
-      return "bg-white border-slate-200";
-    if (score < 40) return "bg-red-50 border-red-300";
-    return "bg-white border-slate-200";
-  };
 
-  const getBarColor = (score: number | undefined) => {
-    if (score === undefined || score === null) return "bg-slate-400";
-    if (score < 40) return "bg-red-500";
-    if (score < 70) return "bg-amber-500";
-    return "bg-green-500";
-  };
 
-  const getDocumentCardStyles = (score: number | undefined) => {
-    if (score === undefined || score === null) {
-      return {
-        container: "border border-slate-200 bg-white",
-        iconColor: "text-slate-400",
-      };
-    }
-
-    if (score < 50) {
-      return {
-        container: "border border-red-300 bg-red-50",
-        iconColor: "text-red-500",
-      };
-    }
-
-    if (score < 70) {
-      return {
-        container: "border border-slate-200 bg-white",
-        iconColor: "text-amber-500",
-      };
-    }
-
-    return {
-      container: "border border-slate-200 bg-white",
-      iconColor: "text-green-500",
-    };
-  };
 
   return (
     <>
@@ -452,7 +346,7 @@ export default async function ApplicantDetailPage({
                               key={`${row.label}-${index}`}
                               label={row.label}
                               percent={row.score}
-                              barColorClass={resolveAssessmentBarColor(row.score)}
+                              barColorClass={scoreBarColor(row.score)}
                               heightClassName="h-3"
                               badge={
                                 <span className="text-xs font-semibold text-slate-700">
@@ -553,407 +447,10 @@ export default async function ApplicantDetailPage({
                   </div>
                 )}
               {/* AI Analysis */}
-              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <div className="flex items-center gap-3">
-                  <h2 className="text-xl font-bold text-slate-900">AI Analysis</h2>
-                  {app.analysisStatus === "PENDING" && <AnalysisBadge variant="info" text="Analysis running" />}
-                  {app.analysisStatus === "FAILED" && <AnalysisBadge variant="error" text="Analysis failed" />}
-                  {analysisData?.injectionSuspected && (
-                    <AnalysisBadge variant="warning" text="Possible manipulation attempt" />
-                  )}
-                </div>
-
-                {aiSummaryStats && (
-                  <div className="space-y-6">
-                    <AISummaryStats
-                      overallScore={aiSummaryStats.overallScore}
-                      totalDocuments={aiSummaryStats.totalDocuments}
-                      averageAuthenticityScore={
-                        aiSummaryStats.averageAuthenticityScore
-                      }
-                      redFlagsDetected={aiSummaryStats.redFlagsDetected}
-                      highSeverityFlags={aiSummaryStats.highSeverityFlags}
-                    />
-                  </div>
-                )}
-
-                {analysisData ? (
-                  <div className="space-y-6">
-                    {analysisData.title && (
-                      <div>
-                        <h3 className="text-lg font-semibold text-slate-900">
-                          {analysisData.title}
-                        </h3>
-                        {analysisData.description && (
-                          <p className="text-slate-600 mt-2">
-                            {analysisData.description}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Overall Analysis */}
-                    {analysisData.overallAnalysis && (
-                      <div className="mt-4">
-                        <h4 className="text-sm font-semibold text-slate-700 mb-2">
-                          Overall Assessment
-                        </h4>
-                        <p className="text-slate-600 leading-relaxed">
-                          {analysisData.overallAnalysis}
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Mandatory Criteria */}
-                    {analysisData.criteriaAnalysis?.mandatoryCriteria &&
-                      analysisData.criteriaAnalysis.mandatoryCriteria.length >
-                        0 && (
-                        <div className="mt-6">
-                          <h4 className="text-sm font-semibold text-slate-700 mb-3">
-                            Mandatory Criteria
-                          </h4>
-                          <div className="space-y-3">
-                            {analysisData.criteriaAnalysis.mandatoryCriteria.map(
-                              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                              (criteria: any, idx: number) => (
-                                <div
-                                  key={idx}
-                                  className={`p-4 rounded-lg ${
-                                    criteria.matched
-                                      ? "border border-slate-200 bg-white"
-                                      : "border border-red-500 border-l-4 bg-red-50"
-                                  }`}
-                                >
-                                  <div className="flex items-start justify-between">
-                                    <div className="flex-1">
-                                      <p className="font-medium text-slate-900">
-                                        {criteria.criteria}
-                                      </p>
-                                      <p className="text-sm text-slate-600 mt-1">
-                                        {criteria.evidence}
-                                      </p>
-                                    </div>
-                                    <div className="ml-4 flex items-center gap-2">
-                                      <AnalysisBadge
-                                        variant={
-                                          criteria.matched ? "success" : "error"
-                                        }
-                                        text={
-                                          criteria.matched ? "Met" : "Not Met"
-                                        }
-                                      />
-                                      {criteria.matched ? (
-                                        <CheckCircle className="w-5 h-5 text-green-600" />
-                                      ) : (
-                                        <X className="w-5 h-5 text-red-600" />
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              ),
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                    {/* Soft Skills */}
-                    {analysisData.criteriaAnalysis?.softSkills &&
-                      analysisData.criteriaAnalysis.softSkills.length > 0 && (
-                        <div className="mt-6">
-                          <h4 className="text-sm font-semibold text-slate-700 mb-3">
-                            Soft Skills Assessment
-                          </h4>
-                          <div className="space-y-3">
-                            {analysisData.criteriaAnalysis.softSkills.map(
-                              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                              (skill: any, idx: number) => (
-                                <div
-                                  key={idx}
-                                  className={`p-4 rounded-lg border ${getScoreColor(skill.score)}`}
-                                >
-                                  <div>
-                                    <p className="font-medium text-slate-900">
-                                      {skill.skill}
-                                    </p>
-                                    <p className="text-sm text-slate-600 mt-1">
-                                      {skill.evidence}
-                                    </p>
-                                  </div>
-                                  <div className="mt-4">
-                                    <ScoreBar
-                                      label="Score"
-                                      percent={skill.score ?? 0}
-                                      barColorClass={getBarColor(skill.score)}
-                                      badge={
-                                        <span className="text-xs font-semibold text-slate-700">
-                                          {skill.score}/100
-                                        </span>
-                                      }
-                                    />
-                                  </div>
-                                </div>
-                              ),
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                    {/* Red Flags Analysis */}
-                    {analysisData.redFlagAnalysis &&
-                      analysisData.redFlagAnalysis.length > 0 && (
-                        <div className="mt-6">
-                          <h4 className="text-sm font-semibold text-slate-700 mb-3">
-                            Red Flags Analysis
-                          </h4>
-                          <div className="space-y-3">
-                            {analysisData.redFlagAnalysis.map(
-                              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                              (flag: any, idx: number) => (
-                                <RedFlagCard
-                                  key={idx}
-                                  trait={flag.trait}
-                                  detected={flag.detected}
-                                  evidence={flag.evidence}
-                                  severity={flag.severity}
-                                />
-                              ),
-                            )}
-                          </div>
-                        </div>
-                      )}
-                  </div>
-                ) : (
-                  <div className="prose prose-slate max-w-none">
-                    <p className="text-slate-700 whitespace-pre-wrap">
-                      {app.analysisStatus === "PENDING"
-                        ? "The analysis is still running. Refresh this page in a minute."
-                        : app.analysisStatus === "FAILED"
-                          ? "The analysis didn't finish (or AI analysis isn't configured). Use Re-analyze to try again."
-                          : app.analysis}
-                    </p>
-                  </div>
-                )}
-              </div>
+              <AnalysisSection app={app} analysisData={analysisData} aiSummaryStats={aiSummaryStats} />
 
               {/* Documents */}
-              <div className="flex flex-col gap-[1rem] bg-white rounded-lg border border-slate-200 p-[2rem]">
-                <h2 className="text-xl font-bold text-slate-900">Documents</h2>
-                {app.attachments && app.attachments.length > 0 ? (
-                  <div className="space-y-3">
-                    {app.attachments.map((attachment) => {
-                      // Find AI analysis for this document if it exists
-                      // The AI analysis fileName format: "RequirementName - OriginalFileName" for multiple files
-                      // or just "RequirementName" for single files
-                      const documentAnalysis = analysisData
-                        ? analysisData.documentAnalysis?.find(
-                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                            (doc: any) => {
-                              // For multiple files: AI analysis uses format "Requirement - FileName"
-                              if (
-                                attachment.fileName &&
-                                attachment.requirementName
-                              ) {
-                                const expectedName = `${attachment.requirementName} - ${attachment.fileName}`;
-                                if (doc.fileName === expectedName) {
-                                  return true;
-                                }
-                              }
-
-                              // For single files: AI analysis uses just the requirement name
-                              if (doc.fileName === attachment.requirementName) {
-                                return true;
-                              }
-
-                              // Fallback: check if the document filename ends with our attachment filename
-                              if (
-                                attachment.fileName &&
-                                doc.fileName &&
-                                doc.fileName.endsWith(attachment.fileName)
-                              ) {
-                                return true;
-                              }
-
-                              return false;
-                            },
-                          )
-                        : null;
-
-                      const authenticityScore =
-                        documentAnalysis?.authenticityScore;
-                      const cardStyles =
-                        getDocumentCardStyles(authenticityScore);
-
-                      return (
-                        <div
-                          key={attachment.id}
-                          className={`rounded-lg overflow-hidden ${cardStyles.container}`}
-                        >
-                          <div className="p-4 space-y-3">
-                            {/* Document Header */}
-                            <div className="flex items-start justify-between">
-                              <div className="flex items-center gap-3 flex-1">
-                                <FileText className="w-5 h-5 text-gray-600 flex-shrink-0" />
-                                <div className="flex-1">
-                                  <p className="font-medium text-slate-900">
-                                    {/* Show clean requirement name, with file number for multiple files */}
-                                    {attachment.requirementName}
-                                    {app.attachments.filter(
-                                      (att) =>
-                                        att.requirementName ===
-                                        attachment.requirementName,
-                                    ).length > 1 && (
-                                      <span className="text-sm text-slate-500 ml-1">
-                                        (File{" "}
-                                        {
-                                          app.attachments.filter(
-                                            (att) =>
-                                              att.requirementName ===
-                                                attachment.requirementName &&
-                                              app.attachments.indexOf(att) <=
-                                                app.attachments.indexOf(
-                                                  attachment,
-                                                ),
-                                          ).length
-                                        }
-                                        )
-                                      </span>
-                                    )}
-                                  </p>
-                                </div>
-                              </div>
-                              <a
-                                href={attachment.fileUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline flex-shrink-0"
-                              >
-                                View
-                                <svg
-                                  className="w-4 h-4"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  viewBox="0 0 24 24"
-                                >
-                                  <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
-                                  />
-                                </svg>
-                              </a>
-                            </div>
-
-                            {/* Document Analysis */}
-                            {documentAnalysis && (
-                              <div className="space-y-3 pt-3 border-t border-slate-200">
-                                {/* Authenticity Badge */}
-                                {documentAnalysis.authenticityScore !==
-                                  undefined && (
-                                  <DocumentAuthenticityBadge
-                                    score={documentAnalysis.authenticityScore}
-                                    issues={
-                                      documentAnalysis.authenticityIssues || []
-                                    }
-                                    fileName={attachment.requirementName}
-                                  />
-                                )}
-
-                                {/* AI Analysis Text */}
-                                {(documentAnalysis.analysis ||
-                                  documentAnalysis.summary ||
-                                  documentAnalysis.findings) && (
-                                  <div>
-                                    <p className="text-sm font-medium text-slate-700 mb-1">
-                                      Analysis
-                                    </p>
-                                    <p className="text-sm text-slate-600 leading-relaxed">
-                                      {documentAnalysis.analysis ||
-                                        documentAnalysis.summary ||
-                                        documentAnalysis.findings}
-                                    </p>
-                                  </div>
-                                )}
-
-                                {/* Photo Verification (Only if photo was found) */}
-                                {documentAnalysis.photoVerification
-                                  ?.documentContainsPhoto && (
-                                  <div className="p-3 bg-slate-50 rounded border border-slate-200">
-                                    <p className="text-xs font-semibold text-slate-700 mb-1.5">
-                                      Photo Verification
-                                    </p>
-                                    <div className="flex items-start gap-2">
-                                      <div className="flex-1">
-                                        {documentAnalysis.photoVerification
-                                          .similarityToApplicant && (
-                                          <p className="text-sm">
-                                            <span className="font-medium">
-                                              Similarity:
-                                            </span>{" "}
-                                            <span
-                                              className={
-                                                documentAnalysis
-                                                  .photoVerification
-                                                  .similarityToApplicant ===
-                                                "MATCH"
-                                                  ? "text-green-700 font-semibold"
-                                                  : documentAnalysis
-                                                        .photoVerification
-                                                        .similarityToApplicant ===
-                                                      "LIKELY_MATCH"
-                                                    ? "text-green-600"
-                                                    : documentAnalysis
-                                                          .photoVerification
-                                                          .similarityToApplicant ===
-                                                        "MISMATCH"
-                                                      ? "text-red-700 font-semibold"
-                                                      : "text-yellow-700"
-                                              }
-                                            >
-                                              {documentAnalysis.photoVerification.similarityToApplicant.replace(
-                                                "_",
-                                                " ",
-                                              )}
-                                              {documentAnalysis
-                                                .photoVerification
-                                                .confidence !== undefined &&
-                                                ` (${documentAnalysis.photoVerification.confidence}%)`}
-                                            </span>
-                                          </p>
-                                        )}
-                                        {documentAnalysis.photoVerification
-                                          .concerns?.length > 0 && (
-                                          <div className="mt-2">
-                                            <p className="text-xs font-medium text-amber-900 mb-1">
-                                              Concerns:
-                                            </p>
-                                            <ul className="list-disc list-inside text-xs text-amber-700 space-y-0.5">
-                                              {documentAnalysis.photoVerification.concerns.map(
-                                                (
-                                                  concern: string,
-                                                  i: number,
-                                                ) => (
-                                                  <li key={i}>{concern}</li>
-                                                ),
-                                              )}
-                                            </ul>
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-slate-500">No documents uploaded</p>
-                )}
-              </div>
+              <DocumentList app={app} analysisData={analysisData} />
 
               {/* Conclusion - Rendered last after Documents */}
               {analysisData && analysisData.conclusion && (
