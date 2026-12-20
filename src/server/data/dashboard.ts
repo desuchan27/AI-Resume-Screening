@@ -1,0 +1,299 @@
+import "server-only";
+import { cache } from "react";
+import { db } from "@/db/drizzle";
+import { jobPosting, jobApplication, pinnedJob, interviews } from "@/db/schema";
+import { eq, and, isNull, desc } from "drizzle-orm";
+import { requireRole } from "@/server/auth/guards";
+
+export type DashboardJob = {
+  id: string;
+  title: string;
+  slug: string;
+  applicationCount: number;
+  todayApplicants: number;
+  latestApplicationDate: Date | null;
+  deadline: Date | null;
+};
+
+const listActiveJobs = cache(async (): Promise<DashboardJob[]> => {
+  await requireRole("ADMIN");
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const jobs = await db.query.jobPosting.findMany({
+    where: eq(jobPosting.status, "ACTIVE"),
+    with: {
+      applications: {
+        where: isNull(jobApplication.batchId), // Only current (non-archived) applications
+        columns: {
+          id: true,
+          createdAt: true,
+        },
+      },
+    },
+    columns: {
+      id: true,
+      title: true,
+      slug: true,
+      deadline: true,
+    },
+  });
+
+  const dashboardJobs: DashboardJob[] = jobs.map((job) => {
+    const applications = job.applications || [];
+    const todayApplicants = applications.filter((app) => new Date(app.createdAt) >= today).length;
+
+    const latestApplicationDate =
+      applications.length > 0
+        ? applications.reduce((latest, app) => {
+            const appDate = new Date(app.createdAt);
+            return appDate > latest ? appDate : latest;
+          }, new Date(0))
+        : null;
+
+    return {
+      id: job.id,
+      title: job.title,
+      slug: job.slug,
+      applicationCount: applications.length,
+      todayApplicants,
+      latestApplicationDate:
+        latestApplicationDate?.getTime() === new Date(0).getTime() ? null : latestApplicationDate,
+      deadline: job.deadline,
+    };
+  });
+
+  dashboardJobs.sort((a, b) => {
+    if (a.latestApplicationDate && b.latestApplicationDate) {
+      return b.latestApplicationDate.getTime() - a.latestApplicationDate.getTime();
+    }
+    if (a.latestApplicationDate) return -1;
+    if (b.latestApplicationDate) return 1;
+    return a.title.localeCompare(b.title);
+  });
+
+  return dashboardJobs;
+});
+
+export type DraftJob = {
+  id: string;
+  title: string;
+  slug: string;
+  updatedAt: Date;
+  createdAt: Date;
+};
+
+const listDraftJobs = cache(async (): Promise<DraftJob[]> => {
+  await requireRole("ADMIN");
+  const jobs = await db.query.jobPosting.findMany({
+    where: eq(jobPosting.status, "DRAFT"),
+    columns: {
+      id: true,
+      title: true,
+      slug: true,
+      updatedAt: true,
+      createdAt: true,
+    },
+    orderBy: [desc(jobPosting.updatedAt)],
+  });
+
+  const draftJobs: DraftJob[] = jobs.map((job) => ({
+    id: job.id,
+    title: job.title,
+    slug: job.slug,
+    updatedAt: job.updatedAt,
+    createdAt: job.createdAt,
+  }));
+
+  return draftJobs;
+});
+
+export type InterviewApplicant = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  applicantImage: string | null;
+  jobTitle: string;
+  jobSlug: string;
+  updatedAt: Date;
+  interviewDate: Date | null;
+  interviewId: string | null;
+  location: string | null;
+  notes: string | null;
+};
+
+const listInterviewApplicants = cache(async (): Promise<InterviewApplicant[]> => {
+  await requireRole("ADMIN");
+  const applications = await db.query.jobApplication.findMany({
+    where: and(eq(jobApplication.status, "INTERVIEW"), isNull(jobApplication.batchId)),
+    with: {
+      posting: {
+        columns: {
+          title: true,
+          slug: true,
+        },
+      },
+      interviews: {
+        orderBy: [desc(interviews.date)],
+        limit: 1,
+      },
+    },
+    columns: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      image: true,
+      updatedAt: true,
+    },
+    orderBy: [desc(jobApplication.updatedAt)],
+    limit: 50, // Increase limit to allow sorting by date in memory (most relevant first)
+  });
+
+  const interviewApplicants: InterviewApplicant[] = applications
+    .filter((app) => app.posting) // Only include if job still exists
+    .map((app) => {
+      const interview = app.interviews.length > 0 ? app.interviews[0] : null;
+      return {
+        id: app.id,
+        firstName: app.firstName,
+        lastName: app.lastName,
+        email: app.email,
+        applicantImage: app.image || null,
+        jobTitle: app.posting!.title,
+        jobSlug: app.posting!.slug,
+        updatedAt: app.updatedAt,
+        interviewDate: interview ? new Date(interview.date) : null,
+        interviewId: interview ? interview.id : null,
+        location: interview ? interview.location : null,
+        notes: interview ? interview.notes : null,
+      };
+    })
+    .sort((a, b) => {
+      // Scheduled interviews first, earliest first; unscheduled ones after, most recently updated first.
+
+      if (a.interviewDate && b.interviewDate) {
+        return a.interviewDate.getTime() - b.interviewDate.getTime();
+      }
+      if (a.interviewDate) return -1;
+      if (b.interviewDate) return 1;
+
+      return b.updatedAt.getTime() - a.updatedAt.getTime();
+    })
+    .slice(0, 10); // Return top 10 soonest
+
+  return interviewApplicants;
+});
+
+export type RecentApplication = {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  applicantImage: string | null;
+  jobTitle: string;
+  jobSlug: string;
+  createdAt: Date;
+};
+
+const listRecentApplications = cache(async (): Promise<RecentApplication[]> => {
+  await requireRole("ADMIN");
+  const applications = await db.query.jobApplication.findMany({
+    where: isNull(jobApplication.batchId),
+    with: {
+      posting: {
+        columns: {
+          title: true,
+          slug: true,
+          status: true,
+        },
+      },
+    },
+    columns: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      image: true,
+      createdAt: true,
+    },
+    orderBy: [desc(jobApplication.createdAt)],
+    limit: 20, // Limit for dashboard timeline
+  });
+
+  const recentApps: RecentApplication[] = applications
+    .filter((app) => app.posting && app.posting.status === "ACTIVE") // Only active jobs
+    .map((app) => ({
+      id: app.id,
+      firstName: app.firstName,
+      lastName: app.lastName,
+      email: app.email,
+      applicantImage: app.image || null,
+      jobTitle: app.posting!.title,
+      jobSlug: app.posting!.slug,
+      createdAt: app.createdAt,
+    }));
+
+  return recentApps;
+});
+
+export type PinnedJobItem = {
+  id: string;
+  jobId: string;
+  title: string;
+  slug: string;
+  applicationCount: number;
+  pinnedAt: Date;
+};
+
+const listPinnedJobs = cache(async (): Promise<PinnedJobItem[]> => {
+  const session = await requireRole("ADMIN");
+  const pinned = await db.query.pinnedJob.findMany({
+    where: eq(pinnedJob.userId, session.user.id),
+    with: {
+      posting: {
+        columns: {
+          id: true,
+          title: true,
+          slug: true,
+        },
+        with: {
+          applications: {
+            where: isNull(jobApplication.batchId),
+            columns: { id: true },
+          },
+        },
+      },
+    },
+    orderBy: [desc(pinnedJob.pinnedAt)],
+  });
+
+  const pinnedJobs: PinnedJobItem[] = pinned
+    .filter((p) => p.posting) // Only include if job still exists
+    .map((p) => ({
+      id: p.id,
+      jobId: p.posting!.id,
+      title: p.posting!.title,
+      slug: p.posting!.slug,
+      applicationCount: p.posting!.applications?.length || 0,
+      pinnedAt: p.pinnedAt,
+    }));
+
+  return pinnedJobs;
+});
+
+export const listPinnedJobIds = cache(
+  async () => new Set((await listPinnedJobs()).map((pin) => pin.jobId)),
+);
+
+export const getDashboard = cache(async () => {
+  const [jobs, pinnedJobs, draftJobs, interviews, recentApplications] = await Promise.all([
+    listActiveJobs(),
+    listPinnedJobs(),
+    listDraftJobs(),
+    listInterviewApplicants(),
+    listRecentApplications(),
+  ]);
+  return { jobs, pinnedJobs, draftJobs, interviews, recentApplications };
+});

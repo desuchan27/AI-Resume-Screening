@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/db/drizzle";
 import { RateLimitError } from "@/lib/rate-limit-error";
+import { env } from "@/env";
 
 type Window = { max: number; seconds: number };
 
@@ -54,7 +55,7 @@ async function consumeWindow(
 }
 
 function enabled(): boolean {
-  return process.env.RATE_LIMIT_ENABLED !== "false";
+  return env.RATE_LIMIT_ENABLED;
 }
 
 // Fails open when the counter store is unreachable, so a database hiccup doesn't block applicants;
@@ -65,7 +66,11 @@ export async function enforceLimit(rule: RateLimitRule, identifier: string): Pro
   for (const window of RATE_LIMIT_RULES[rule]) {
     let result: { allowed: boolean; retryAfter: number };
     try {
-      result = await consumeWindow(`${rule}:${window.seconds}:${identifier.toLowerCase()}`, window.max, window.seconds);
+      result = await consumeWindow(
+        `${rule}:${window.seconds}:${identifier.toLowerCase()}`,
+        window.max,
+        window.seconds,
+      );
     } catch (error) {
       if (rule === "gemini-global") throw error;
       console.warn(`[rate-limit] ${rule} not enforced, counter store failed:`, error);

@@ -1,9 +1,9 @@
 "use server";
 
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/drizzle";
-import { emailLogs, jobApplication } from "@/db/schema";
+import { jobApplication } from "@/db/schema";
 import { email, id } from "@/schemas/common";
 import { ActionError, defineAction } from "@/server/actions/define-action";
 import { sendApplicantMessage as deliverApplicantMessage } from "@/server/services/email/applicant";
@@ -36,12 +36,4 @@ export const sendApplicantMessage = defineAction({
         : new ActionError("DELIVERY_FAILED", "The email couldn't be sent. Try again later.");
     }
   },
-});
-
-export const getApplicantEmails = defineAction({
-  name: "getApplicantEmails",
-  access: "ADMIN",
-  input: z.object({ email: z.string().trim().max(254) }),
-  handler: ({ email: recipient }) =>
-    db.select().from(emailLogs).where(eq(emailLogs.recipientEmail, recipient)).orderBy(desc(emailLogs.sentAt)),
 });

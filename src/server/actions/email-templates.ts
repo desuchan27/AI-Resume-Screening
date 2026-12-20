@@ -3,22 +3,15 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { findUnknownPlaceholders, MESSAGE_PLACEHOLDERS } from "@/lib/email/render-message";
-import { applicationStatus, noInput } from "@/schemas/common";
+import { applicationStatus } from "@/schemas/common";
 import { ActionError, defineAction } from "@/server/actions/define-action";
-import { findEmailTemplate, listEmailTemplates, saveEmailTemplate } from "@/server/data/email-templates";
+import { findEmailTemplate, saveEmailTemplate } from "@/server/data/email-templates";
 
 export const getEmailTemplate = defineAction({
   name: "getEmailTemplate",
   access: "ADMIN",
   input: z.object({ status: applicationStatus }),
   handler: ({ status }) => findEmailTemplate(status),
-});
-
-export const getAllEmailTemplates = defineAction({
-  name: "getAllEmailTemplates",
-  access: "ADMIN",
-  input: noInput,
-  handler: () => listEmailTemplates(),
 });
 
 export const updateEmailTemplate = defineAction({

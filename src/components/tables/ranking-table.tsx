@@ -13,16 +13,16 @@ import {
   ArrowRight,
   Mail,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
-import { ApplicationStatus } from "@/lib/application-status-config";
-import { updateApplicationStatus } from "@/server/application";
-import { ScoreCircle } from "@/components/ui/score-circle";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
+import { type ApplicationStatus } from "@/lib/application-status-config";
+import { updateApplicationStatus } from "@/server/actions/applications";
+import { ScoreCircle } from "@/components/screening/score-circle";
 import { BatchEmailModal } from "@/components/modals/batch-email-modal";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
 
@@ -54,19 +54,12 @@ type RankingTableProps = {
   applications: Application[];
   jobSlug: string;
   jobTitle?: string;
-  onStatusChange?: (
-    applicationId: string,
-    newStatus: ApplicationStatus
-  ) => Promise<void>;
+  onStatusChange?: (applicationId: string, newStatus: ApplicationStatus) => Promise<void>;
 };
 
 type SortOption = "ranking" | "name" | "submission";
 
-export function RankingTable({
-  applications,
-  jobSlug,
-  jobTitle,
-}: RankingTableProps) {
+export function RankingTable({ applications, jobSlug, jobTitle }: RankingTableProps) {
   const router = useRouter();
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("All");
@@ -80,10 +73,7 @@ export function RankingTable({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBatchEmailOpen, setIsBatchEmailOpen] = useState(false);
 
-  // Track status changes locally
-  const [statusChanges, setStatusChanges] = useState<
-    Record<string, ApplicationStatus>
-  >({});
+  const [statusChanges, setStatusChanges] = useState<Record<string, ApplicationStatus>>({});
   const [isSaving, setIsSaving] = useState(false);
   const [interviewModalState, setInterviewModalState] = useState<{
     isOpen: boolean;
@@ -95,14 +85,8 @@ export function RankingTable({
 
   const hasChanges = Object.keys(statusChanges).length > 0;
 
-  // Handle status change for a specific application
-  const handleStatusChange = (
-    applicationId: string,
-    newStatus: ApplicationStatus
-  ) => {
-    const originalStatus = applications.find(
-      (app) => app.id === applicationId
-    )?.status;
+  const handleStatusChange = (applicationId: string, newStatus: ApplicationStatus) => {
+    const originalStatus = applications.find((app) => app.id === applicationId)?.status;
 
     if (newStatus === "INTERVIEW") {
       setInterviewModalState({
@@ -113,12 +97,10 @@ export function RankingTable({
     }
 
     if (originalStatus === newStatus) {
-      // Remove from changes if reverting to original
       const newChanges = { ...statusChanges };
       delete newChanges[applicationId];
       setStatusChanges(newChanges);
     } else {
-      // Add/update change
       setStatusChanges({
         ...statusChanges,
         [applicationId]: newStatus,
@@ -134,7 +116,7 @@ export function RankingTable({
       // But here we are in a "draft" mode until "Save Changes" is clicked?
       // Actually, createInterview action is instant.
       // So we should probably refresh data.
-      router.refresh(); 
+      router.refresh();
       // And we might want to update local state to reflect INTERVIEW status if router refresh is slow?
       setStatusChanges({
         ...statusChanges,
@@ -143,20 +125,17 @@ export function RankingTable({
     }
   };
 
-  // Save all status changes
   const handleSaveAll = async () => {
     setIsSaving(true);
     try {
-      // Update all changed statuses
       const results = await Promise.all(
         Object.entries(statusChanges).map(([applicationId, status]) =>
-          updateApplicationStatus({ applicationId, status })
-        )
+          updateApplicationStatus({ applicationId, status }),
+        ),
       );
       const failed = results.find((result) => !result.ok);
       if (failed && !failed.ok) throw new Error(failed.message);
 
-      // Clear changes and refresh
       setStatusChanges({});
       router.refresh();
     } catch (error) {
@@ -167,46 +146,37 @@ export function RankingTable({
     }
   };
 
-  // Cancel all changes
   const handleCancelAll = () => {
     setStatusChanges({});
   };
 
-  // Get current status for an application (changed or original)
   const getCurrentStatus = (applicationId: string): ApplicationStatus => {
     return (
-      statusChanges[applicationId] ||
-      applications.find((app) => app.id === applicationId)!.status
+      statusChanges[applicationId] || applications.find((app) => app.id === applicationId)!.status
     );
   };
 
-  // Handle column header click for sorting
   const handleColumnSort = (column: SortOption) => {
     if (sortBy === column) {
       setSortDirection(sortDirection === "asc" ? "desc" : "asc");
     } else {
       setSortBy(column);
-      setSortDirection(
-        column === "name" ? "asc" : column === "ranking" ? "asc" : "desc"
-      );
+      setSortDirection(column === "name" ? "asc" : column === "ranking" ? "asc" : "desc");
     }
   };
 
-  // Render sort icon for table headers
   const renderSortIcon = (column: SortOption) => {
     if (sortBy !== column) {
-      return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
+      return <ArrowUpDown className="ml-1 inline-block h-4 w-4 opacity-40" />;
     }
     return sortDirection === "asc" ? (
-      <ArrowUp className="w-4 h-4 ml-1 inline-block" />
+      <ArrowUp className="ml-1 inline-block h-4 w-4" />
     ) : (
-      <ArrowDown className="w-4 h-4 ml-1 inline-block" />
+      <ArrowDown className="ml-1 inline-block h-4 w-4" />
     );
   };
 
-  // Filter applications
   const filteredApplications = applications.filter((app) => {
-    // Search filter
     if (
       searchTerm &&
       !app.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
@@ -215,7 +185,6 @@ export function RankingTable({
       return false;
     }
 
-    // Status filter
     if (statusFilter !== "All" && app.status !== statusFilter) {
       return false;
     }
@@ -223,7 +192,6 @@ export function RankingTable({
     return true;
   });
 
-  // Sort applications
   const sortedApplications = [...filteredApplications].sort((a, b) => {
     let comparison = 0;
 
@@ -235,9 +203,14 @@ export function RankingTable({
         comparison = a.name.localeCompare(b.name);
         break;
       case "submission":
-
-        const dateA = statusFilter === "INTERVIEW" && a.interviewDate ? new Date(a.interviewDate).getTime() : new Date(a.submittedAt).getTime();
-        const dateB = statusFilter === "INTERVIEW" && b.interviewDate ? new Date(b.interviewDate).getTime() : new Date(b.submittedAt).getTime();
+        const dateA =
+          statusFilter === "INTERVIEW" && a.interviewDate
+            ? new Date(a.interviewDate).getTime()
+            : new Date(a.submittedAt).getTime();
+        const dateB =
+          statusFilter === "INTERVIEW" && b.interviewDate
+            ? new Date(b.interviewDate).getTime()
+            : new Date(b.submittedAt).getTime();
         comparison = dateB - dateA;
         break;
       default:
@@ -247,7 +220,6 @@ export function RankingTable({
     return sortDirection === "asc" ? comparison : -comparison;
   });
 
-  // Pagination
   const totalPages = Math.ceil(sortedApplications.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -258,39 +230,41 @@ export function RankingTable({
     if (checked) {
       // Select all visible on current page
       const newSelected = new Set(selectedIds);
-      currentApplications.forEach(app => newSelected.add(app.id));
+      currentApplications.forEach((app) => newSelected.add(app.id));
       setSelectedIds(newSelected);
     } else {
       // Deselect all visible on current page
       const newSelected = new Set(selectedIds);
-      currentApplications.forEach(app => newSelected.delete(app.id));
+      currentApplications.forEach((app) => newSelected.delete(app.id));
       setSelectedIds(newSelected);
     }
   };
 
   const handleSelectRow = (id: string, checked: boolean) => {
-      const newSelected = new Set(selectedIds);
-      if (checked) {
-          newSelected.add(id);
-      } else {
-          newSelected.delete(id);
-      }
-      setSelectedIds(newSelected);
+    const newSelected = new Set(selectedIds);
+    if (checked) {
+      newSelected.add(id);
+    } else {
+      newSelected.delete(id);
+    }
+    setSelectedIds(newSelected);
   };
-  
-  const isAllSelected = currentApplications.length > 0 && currentApplications.every(app => selectedIds.has(app.id));
-  const isSomeSelected = currentApplications.some(app => selectedIds.has(app.id)) && !isAllSelected;
 
-  // Prepare selected applicants for modal
-  const selectedApplicantsData = applications.filter(app => selectedIds.has(app.id)).map(app => ({
+  const isAllSelected =
+    currentApplications.length > 0 && currentApplications.every((app) => selectedIds.has(app.id));
+  const isSomeSelected =
+    currentApplications.some((app) => selectedIds.has(app.id)) && !isAllSelected;
+
+  const selectedApplicantsData = applications
+    .filter((app) => selectedIds.has(app.id))
+    .map((app) => ({
       id: app.id,
       name: app.name,
       email: app.email,
       status: getCurrentStatus(app.id), // Use *current* status including unsaved checks if any, though likely user saves first
       image: app.image, // Include image field for profile pictures
-  }));
+    }));
 
-  // Format date
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -301,11 +275,9 @@ export function RankingTable({
 
   return (
     <div className="flex flex-col gap-[1.5rem]">
-      <div className="flex flex-row gap-[0.5rem] items-end flex-wrap">
+      <div className="flex flex-row flex-wrap items-end gap-[0.5rem]">
         <div className="flex flex-col gap-2">
-          <label className="text-[0.875rem] font-medium text-slate-600">
-            Status:
-          </label>
+          <label className="text-[0.875rem] font-medium text-slate-600">Status:</label>
           <FilterDropdown
             options={APPLICATION_STATUS_OPTIONS}
             value={statusFilter}
@@ -318,68 +290,65 @@ export function RankingTable({
         <Input
           type="text"
           label="Search name/email:"
-          leftIcon={<SearchIcon className="w-4 h-4" />}
+          leftIcon={<SearchIcon className="h-4 w-4" />}
           value={searchTerm}
           onChange={(e) => {
             setSearchTerm(e.target.value);
             setCurrentPage(1);
           }}
-          className="flex-1 min-w-[200px]"
+          className="min-w-[200px] flex-1"
         />
         <div className="flex items-end gap-2">
-            <Input
+          <Input
             id="itemsPerPage"
             label="Applicants per page:"
             type="text"
             value={itemsPerPageInput}
             onChange={(e) => {
-                setItemsPerPageInput(e.target.value);
-                const value = parseInt(e.target.value);
-                if (!isNaN(value) && value >= 1 && value <= 100) {
+              setItemsPerPageInput(e.target.value);
+              const value = parseInt(e.target.value);
+              if (!isNaN(value) && value >= 1 && value <= 100) {
                 setItemsPerPage(value);
                 setCurrentPage(1);
-                }
+              }
             }}
             className="w-40"
-            />
-            
-            <div className="h-[42px] flex items-end">
-                <Button 
-                    variant="accent" 
-                    onClick={() => setIsBatchEmailOpen(true)}
-                    disabled={selectedIds.size === 0}
-                    leftIcon={<Mail className="w-4 h-4" />}
-                >
-                    Email {selectedIds.size > 0 ? `(${selectedIds.size})` : ''}
-                </Button>
-            </div>
+          />
+
+          <div className="flex h-[42px] items-end">
+            <Button
+              variant="accent"
+              onClick={() => setIsBatchEmailOpen(true)}
+              disabled={selectedIds.size === 0}
+              leftIcon={<Mail className="h-4 w-4" />}
+            >
+              Email {selectedIds.size > 0 ? `(${selectedIds.size})` : ""}
+            </Button>
+          </div>
         </div>
       </div>
       <TableContainer>
-        {/* Filter and Search Bar */}
-
-        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-200 text-left text-[0.875rem] [&>th]:px-[0.875rem] [&>th]:py-[0.875rem]">
                 <th className="w-10">
-                    <div className="flex items-center justify-center">
-                        <input 
-                            type="checkbox" 
-                            className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                            checked={isAllSelected}
-                            ref={input => {
-                                if (input) input.indeterminate = isSomeSelected;
-                            }}
-                            onChange={(e) => handleSelectAll(e.target.checked)}
-                        />
-                    </div>
+                  <div className="flex items-center justify-center">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 cursor-pointer rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      checked={isAllSelected}
+                      ref={(input) => {
+                        if (input) input.indeterminate = isSomeSelected;
+                      }}
+                      onChange={(e) => handleSelectAll(e.target.checked)}
+                    />
+                  </div>
                 </th>
                 <th
-                  className={`w-24 cursor-pointer hover:bg-slate-50 transition-colors select-none ${
+                  className={`w-24 cursor-pointer transition-colors select-none hover:bg-slate-50 ${
                     sortBy === "ranking"
-                      ? "font-bold text-black bg-slate-50"
+                      ? "bg-slate-50 font-bold text-black"
                       : "font-medium text-slate-600"
                   }`}
                   onClick={() => handleColumnSort("ranking")}
@@ -387,20 +356,16 @@ export function RankingTable({
                   Rank{renderSortIcon("ranking")}
                 </th>
                 <th
-                  className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                    sortBy === "name"
-                      ? "font-bold text-black"
-                      : "font-medium text-slate-600"
+                  className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
+                    sortBy === "name" ? "font-bold text-black" : "font-medium text-slate-600"
                   }`}
                   onClick={() => handleColumnSort("name")}
                 >
                   Name{renderSortIcon("name")}
                 </th>
                 <th
-                  className={`cursor-pointer hover:bg-slate-50 transition-colors select-none ${
-                    sortBy === "submission"
-                      ? "font-bold text-black"
-                      : "font-medium text-slate-600"
+                  className={`cursor-pointer transition-colors select-none hover:bg-slate-50 ${
+                    sortBy === "submission" ? "font-bold text-black" : "font-medium text-slate-600"
                   }`}
                   onClick={() => handleColumnSort("submission")}
                 >
@@ -416,97 +381,83 @@ export function RankingTable({
               {currentApplications.map((app) => (
                 <tr
                   key={app.id}
-                  className={`border-b border-slate-100 hover:bg-slate-50 transition-colors text-[1rem] text-left font-medium [&>td]:py-[0.875rem] [&>td]:px-[0.875rem] [&>td]:align-top ${
-                      selectedIds.has(app.id) ? "bg-blue-50/30" : ""
+                  className={`border-b border-slate-100 text-left text-[1rem] font-medium transition-colors hover:bg-slate-50 [&>td]:px-[0.875rem] [&>td]:py-[0.875rem] [&>td]:align-top ${
+                    selectedIds.has(app.id) ? "bg-blue-50/30" : ""
                   }`}
                 >
                   <td className="w-10 align-middle">
-                    <div className="flex items-center justify-center h-full pt-3">
-                         <input 
-                            type="checkbox" 
-                            className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-                            checked={selectedIds.has(app.id)}
-                            onChange={(e) => handleSelectRow(app.id, e.target.checked)}
-                        />
+                    <div className="flex h-full items-center justify-center pt-3">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 cursor-pointer rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                        checked={selectedIds.has(app.id)}
+                        onChange={(e) => handleSelectRow(app.id, e.target.checked)}
+                      />
                     </div>
                   </td>
                   <td className="font-bold text-slate-700">{app.rank}</td>
                   <td>
                     <Link
                       href={`/recruitment/${jobSlug}/applicants/${app.id}`}
-                      className="flex items-start justify-start gap-3 hover:opacity-80 transition-opacity group"
+                      className="group flex items-start justify-start gap-3 transition-opacity hover:opacity-80"
                     >
-                      {/* Avatar */}
                       <div className="flex-shrink-0">
                         {app.image ? (
                           <img
                             src={app.image}
                             alt={app.name}
-                            className="w-12 h-12 rounded-full object-cover"
+                            className="h-12 w-12 rounded-full object-cover"
                           />
                         ) : (
-                          <div className="w-12 h-12 rounded-full bg-slate-200 flex items-center justify-center">
-                            <User className="w-6 h-6 text-slate-500" />
+                          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-200">
+                            <User className="h-6 w-6 text-slate-500" />
                           </div>
                         )}
                       </div>
-                      {/* Name and Email */}
                       <div className="flex flex-col items-start justify-start">
-                        <span className="font-semibold text-black group-hover:text-blue-600 transition-colors">
+                        <span className="font-semibold text-black transition-colors group-hover:text-blue-600">
                           {app.name}
                         </span>
-                        <span className="text-sm text-slate-500 font-normal">
-                          {app.email}
-                        </span>
+                        <span className="text-sm font-normal text-slate-500">{app.email}</span>
                       </div>
                     </Link>
                   </td>
-                  <td className="!text-slate-500 !font-light">
+                  <td className="!font-light !text-slate-500">
                     {statusFilter === "INTERVIEW" && app.interviewDate ? (
-                        <div className="flex flex-col">
-                            <span className="font-medium text-slate-700">{formatDate(app.interviewDate)}</span>
-                            <span className="text-xs text-slate-400">Scheduled</span>
-                        </div>
+                      <div className="flex flex-col">
+                        <span className="font-medium text-slate-700">
+                          {formatDate(app.interviewDate)}
+                        </span>
+                        <span className="text-xs text-slate-400">Scheduled</span>
+                      </div>
                     ) : (
-                        formatDate(app.submittedAt)
+                      formatDate(app.submittedAt)
                     )}
                   </td>
                   <td>
                     <div className="flex flex-col items-start justify-start">
                       {app.grade !== null ? (
-                        <ScoreCircle
-                          score={app.grade}
-                          size="small"
-                          showLabel={false}
-                        />
+                        <ScoreCircle score={app.grade} size="small" showLabel={false} />
                       ) : (
-                        <span className="text-sm text-slate-400">
-                          Not scored
-                        </span>
+                        <span className="text-sm text-slate-400">Not scored</span>
                       )}
                     </div>
                   </td>
-                  <td className="w-full max-w-md flex flex-col justify-end items-start gap-[0.5rem]">
-                    <span className="text-[1rem] font-semibold">
-                      {app.gradeLabel}
-                    </span>
-                    <p className="line-clamp-2 text-sm text-slate-500">
-                      {app.remarks}
-                    </p>
+                  <td className="flex w-full max-w-md flex-col items-start justify-end gap-[0.5rem]">
+                    <span className="text-[1rem] font-semibold">{app.gradeLabel}</span>
+                    <p className="line-clamp-2 text-sm text-slate-500">{app.remarks}</p>
                     <Link
                       href={`/recruitment/${jobSlug}/applicants/${app.id}`}
-                      className="text-sm text-blue-500 font-semibold hover:underline justify-self-end"
+                      className="justify-self-end text-sm font-semibold text-blue-500 hover:underline"
                     >
                       Read more
-                      <ArrowRight className="w-4 h-4 ml-4 inline-block" />
+                      <ArrowRight className="ml-4 inline-block h-4 w-4" />
                     </Link>
                   </td>
                   <td onClick={(e) => e.stopPropagation()}>
                     <ApplicationStatusDropdown
                       value={getCurrentStatus(app.id)}
-                      onChange={(newStatus) =>
-                        handleStatusChange(app.id, newStatus)
-                      }
+                      onChange={(newStatus) => handleStatusChange(app.id, newStatus)}
                       disabled={isSaving}
                     />
                   </td>
@@ -515,52 +466,43 @@ export function RankingTable({
             </tbody>
           </table>
         </div>
-        {/* Empty State */}
         {currentApplications.length === 0 && (
           <div className="py-12 text-center text-slate-500">
             <p className="text-lg">No applications found</p>
-            <p className="text-sm mt-1">
-              Try adjusting your filters or search term
-            </p>
+            <p className="mt-1 text-sm">Try adjusting your filters or search term</p>
           </div>
         )}
       </TableContainer>
 
-      {/* Pagination - Always visible, outside table */}
       <div className="flex items-center justify-between pt-4">
         <p className="text-sm text-slate-600">
           {startIndex + 1}-{Math.min(endIndex, sortedApplications.length)} of{" "}
           {sortedApplications.length} items
         </p>
         <div className="flex items-center gap-1">
-          {/* Previous Button */}
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
-            className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="h-4 w-4" />
           </button>
 
-          {/* Page Numbers */}
           {(() => {
             const maxVisible = 5;
             const pages = [];
 
             if (totalPages <= maxVisible) {
-              // Show all pages if total is less than max
               for (let i = 1; i <= totalPages; i++) {
                 pages.push(i);
               }
             } else {
-              // Always show first page
               pages.push(1);
 
               if (currentPage > 3) {
                 pages.push("...");
               }
 
-              // Show pages around current page
               const start = Math.max(2, currentPage - 1);
               const end = Math.min(totalPages - 1, currentPage + 1);
 
@@ -574,7 +516,6 @@ export function RankingTable({
                 pages.push("...");
               }
 
-              // Always show last page
               if (!pages.includes(totalPages)) {
                 pages.push(totalPages);
               }
@@ -583,10 +524,7 @@ export function RankingTable({
             return pages.map((page, index) => {
               if (page === "...") {
                 return (
-                  <span
-                    key={`ellipsis-${index}`}
-                    className="px-2 text-slate-400"
-                  >
+                  <span key={`ellipsis-${index}`} className="px-2 text-slate-400">
                     ...
                   </span>
                 );
@@ -599,10 +537,8 @@ export function RankingTable({
                 <button
                   key={pageNum}
                   onClick={() => setCurrentPage(pageNum)}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-black text-white"
-                      : "border border-slate-200 hover:bg-slate-50"
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium transition-colors ${
+                    isActive ? "bg-black text-white" : "border border-slate-200 hover:bg-slate-50"
                   }`}
                 >
                   {pageNum}
@@ -611,19 +547,17 @@ export function RankingTable({
             });
           })()}
 
-          {/* Next Button */}
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
-            className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {/* Global Save/Cancel Buttons - Always visible */}
-      <div className="flex justify-end items-center gap-4 border-t border-slate-200 pt-[1.5rem]">
+      <div className="flex items-center justify-end gap-4 border-t border-slate-200 pt-[1.5rem]">
         {hasChanges && (
           <span className="text-sm text-slate-600">
             {Object.keys(statusChanges).length} unsaved change
@@ -645,13 +579,13 @@ export function RankingTable({
             onClick={handleSaveAll}
             disabled={!hasChanges || isSaving}
             isLoading={isSaving}
-            rightIcon={!isSaving && <Check className="w-5 h-5" />}
+            rightIcon={!isSaving && <Check className="h-5 w-5" />}
           >
             {isSaving ? "Saving..." : "Save Changes"}
           </Button>
         </div>
       </div>
-      
+
       {isBatchEmailOpen && (
         <BatchEmailModal
           onClose={() => setIsBatchEmailOpen(false)}
@@ -659,7 +593,7 @@ export function RankingTable({
           jobTitle={jobTitle}
         />
       )}
-      
+
       <InterviewScheduleModal
         isOpen={interviewModalState.isOpen}
         onClose={() => setInterviewModalState({ ...interviewModalState, isOpen: false })}

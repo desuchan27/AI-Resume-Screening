@@ -1,9 +1,4 @@
-export type ApplicationFormFieldType =
-  | "text"
-  | "textarea"
-  | "radio"
-  | "consent"
-  | "multiCheckbox";
+export type ApplicationFormFieldType = "text" | "textarea" | "radio" | "consent" | "multiCheckbox";
 
 export interface ApplicationFormItem {
   id: string;

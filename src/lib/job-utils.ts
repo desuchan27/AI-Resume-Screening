@@ -1,4 +1,4 @@
-import { JobStatus } from "@/types/job";
+import { type JobStatus } from "@/types/job";
 
 // Extended job status type that includes DEADLINE for UI display
 export type DisplayJobStatus = JobStatus | "DEADLINE";
@@ -51,5 +51,4 @@ export const JOB_SORT_OPTIONS = [
   { label: "Job Title", value: "title" },
 ] as const;
 
-export type JobSortOption = typeof JOB_SORT_OPTIONS[number]["value"];
-
+export type JobSortOption = (typeof JOB_SORT_OPTIONS)[number]["value"];
