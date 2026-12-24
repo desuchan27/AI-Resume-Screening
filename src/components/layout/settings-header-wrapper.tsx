@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { SettingsHeader } from "./settings-header";
+import { SettingsHeader } from "@/components/layout/settings-header";
 import { useBreadcrumb } from "@/contexts/breadcrumb-context";
 import { useEffect } from "react";
 
@@ -29,7 +29,6 @@ export function SettingsHeaderWrapper() {
   const pathname = usePathname();
   const { items, setItems } = useBreadcrumb();
   
-  // Find the config that matches the current path
   const config = PAGE_CONFIG[pathname] || {
     title: "Settings",
     description: "Manage your system configuration",

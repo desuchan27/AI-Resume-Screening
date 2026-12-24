@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Calendar, MapPin, Edit2, Clock } from "lucide-react";
+import { Calendar, Edit2 } from "lucide-react";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
-import { Button } from "@/components/buttons/button";
+import { Button } from "@/components/ui/button";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { useRouter } from "next/navigation";
 
@@ -26,7 +26,7 @@ export function InterviewDetails({
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const handleSuccess = (newStatus: ApplicationStatus) => {
+  const handleSuccess = () => {
     router.refresh();
   };
 

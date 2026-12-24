@@ -6,9 +6,8 @@ import {
   ChevronLeft,
 } from "lucide-react";
 import Link from "next/link";
-import Separator from "@/components/layout/separator";
-import { ApplicationStatusBadge } from "@/components/ui/application-status-badge";
-import { ScoreCircle } from "@/components/ui/score-circle";
+import { Separator } from "@/components/ui/separator";
+import { ScoreCircle } from "@/components/screening/score-circle";
 
 type ApplicantProfile = {
     name: string;
@@ -30,7 +29,6 @@ type ApplicantProfile = {
 
 export function ApplicantProfileCard({ profile }: { profile: ApplicantProfile }) {
     
-  // Format date
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -49,7 +47,6 @@ export function ApplicantProfileCard({ profile }: { profile: ApplicantProfile })
         Back to Applicants
       </Link>
       <div className="flex flex-col gap-[0.5rem]">
-        {/* Avatar */}
         <div className="flex justify-center">
           {profile.image ? (
             <img
@@ -63,14 +60,12 @@ export function ApplicantProfileCard({ profile }: { profile: ApplicantProfile })
             </div>
           )}
         </div>
-        {/* Name */}
         <h1 className="text-2xl font-bold text-center text-slate-900 break-words">
           {profile.name}
         </h1>
 
       </div>
 
-      {/* Contact Info */}
       <div className="flex flex-col gap-[1rem]">
         <div className="flex items-center gap-3 text-slate-600">
           <Mail className="w-5 h-5 flex-shrink-0" />
@@ -101,7 +96,6 @@ export function ApplicantProfileCard({ profile }: { profile: ApplicantProfile })
 
       <Separator />
 
-      {/* AI Score - Latest */}
       {profile.latestGrade !== undefined && profile.latestGrade !== null && (
         <div className="flex flex-col gap-[1rem]">
           <h3 className="text-sm font-medium text-slate-600 mb-4 text-center">

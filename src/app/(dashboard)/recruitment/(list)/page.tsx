@@ -1,5 +1,5 @@
 import { RecruitmentHeader } from "@/components/job/recruitment-header";
-import Separator from "@/components/layout/separator";
+import { Separator } from "@/components/ui/separator";
 import { JobListTable } from "@/components/tables/job-list-table";
 import { listPinnedJobIds } from "@/server/data/dashboard";
 import { listJobs } from "@/server/data/jobs";

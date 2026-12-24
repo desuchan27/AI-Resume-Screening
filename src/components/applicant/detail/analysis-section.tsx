@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
 import { AISummaryStats } from "@/components/applicant/ai-summary-stats";
 import { RedFlagCard } from "@/components/applicant/red-flag-card";
-import { AnalysisBadge } from "@/components/ui/analysis-badge";
-import { ScoreBar } from "@/components/ui/score-bar";
+import { AnalysisBadge } from "@/components/screening/analysis-badge";
+import { ScoreBar } from "@/components/screening/score-bar";
 import { scoreBarColor,scoreCardColor } from "@/lib/score-styles";
 import { getApplicationDetail } from "@/server/data/applications";
 import {
@@ -18,7 +18,7 @@ export function AnalysisSection({
   aiSummaryStats,
 }: {
   app: ApplicationDetail;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the stored AI result JSON is untyped until ARCH-06
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stored AI results have had several shapes; typing them is follow-up work
   analysisData: any;
   aiSummaryStats: ComponentProps<typeof AISummaryStats> | null;
 }) {
@@ -62,7 +62,6 @@ export function AnalysisSection({
             </div>
           )}
 
-          {/* Overall Analysis */}
           {analysisData.overallAnalysis && (
             <div className="mt-4">
               <h4 className="text-sm font-semibold text-slate-700 mb-2">
@@ -74,7 +73,6 @@ export function AnalysisSection({
             </div>
           )}
 
-          {/* Mandatory Criteria */}
           {analysisData.criteriaAnalysis?.mandatoryCriteria &&
             analysisData.criteriaAnalysis.mandatoryCriteria.length >
               0 && (
@@ -84,7 +82,7 @@ export function AnalysisSection({
                 </h4>
                 <div className="space-y-3">
                   {analysisData.criteriaAnalysis.mandatoryCriteria.map(
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- items of the untyped stored AI result
                     (criteria: any, idx: number) => (
                       <div
                         key={idx}
@@ -126,7 +124,6 @@ export function AnalysisSection({
               </div>
             )}
 
-          {/* Soft Skills */}
           {analysisData.criteriaAnalysis?.softSkills &&
             analysisData.criteriaAnalysis.softSkills.length > 0 && (
               <div className="mt-6">
@@ -135,7 +132,7 @@ export function AnalysisSection({
                 </h4>
                 <div className="space-y-3">
                   {analysisData.criteriaAnalysis.softSkills.map(
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- items of the untyped stored AI result
                     (skill: any, idx: number) => (
                       <div
                         key={idx}
@@ -168,7 +165,6 @@ export function AnalysisSection({
               </div>
             )}
 
-          {/* Red Flags Analysis */}
           {analysisData.redFlagAnalysis &&
             analysisData.redFlagAnalysis.length > 0 && (
               <div className="mt-6">
@@ -177,7 +173,7 @@ export function AnalysisSection({
                 </h4>
                 <div className="space-y-3">
                   {analysisData.redFlagAnalysis.map(
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- items of the untyped stored AI result
                     (flag: any, idx: number) => (
                       <RedFlagCard
                         key={idx}

@@ -11,18 +11,18 @@ export type BasicPersonalFieldDefinition = {
   isMandatory: boolean;
 };
 
-export const LOCKED_NAME_FIELDS: BasicPersonalFieldDefinition[] = [
+const LOCKED_NAME_FIELDS: BasicPersonalFieldDefinition[] = [
   { fieldKey: "first_name", label: "First Name", isMandatory: true },
   { fieldKey: "middle_initial", label: "Middle Initial", isMandatory: false },
   { fieldKey: "last_name", label: "Last Name", isMandatory: true },
 ];
 
-export const TOGGLEABLE_CONTACT_FIELDS: BasicPersonalFieldDefinition[] = [
+const TOGGLEABLE_CONTACT_FIELDS: BasicPersonalFieldDefinition[] = [
   { fieldKey: "email", label: "Email", isMandatory: true },
   { fieldKey: "phone", label: "Phone Number", isMandatory: true },
 ];
 
-export const FIRST_GROUP_FIXED_FIELD_ORDER = [
+const FIRST_GROUP_FIXED_FIELD_ORDER = [
   "first_name",
   "middle_initial",
   "last_name",
@@ -32,17 +32,17 @@ export const FIRST_GROUP_FIXED_FIELD_ORDER = [
 
 export const LOCKED_NAME_FIELD_KEY_SET = new Set(LOCKED_NAME_FIELDS.map((field) => field.fieldKey));
 
-export const DEFAULT_AI_INDICATORS_BY_FIELD_KEY: Record<string, string[]> = {
+const DEFAULT_AI_INDICATORS_BY_FIELD_KEY: Record<string, string[]> = {
   email: ["contains @ symbol", "contains valid email domain like gmail.com"],
   phone: ["starts with 09", "has exactly 11 digits"],
 };
 
-export const getDefaultAiIndicators = (fieldKey: string): string[] =>
+const getDefaultAiIndicators = (fieldKey: string): string[] =>
   DEFAULT_AI_INDICATORS_BY_FIELD_KEY[fieldKey]
     ? [...DEFAULT_AI_INDICATORS_BY_FIELD_KEY[fieldKey]]
     : [];
 
-export const createSystemFieldItem = (
+const createSystemFieldItem = (
   field: BasicPersonalFieldDefinition,
   requirementNameOptions: string[],
 ): ApplicationFormItem => {

@@ -15,7 +15,7 @@ export type DashboardJob = {
   deadline: Date | null;
 };
 
-export const listActiveJobs = cache(async (): Promise<DashboardJob[]> => {
+const listActiveJobs = cache(async (): Promise<DashboardJob[]> => {
   await requireRole("ADMIN");
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -87,7 +87,7 @@ export type DraftJob = {
   createdAt: Date;
 };
 
-export const listDraftJobs = cache(async (): Promise<DraftJob[]> => {
+const listDraftJobs = cache(async (): Promise<DraftJob[]> => {
   await requireRole("ADMIN");
     const jobs = await db.query.jobPosting.findMany({
       where: eq(jobPosting.status, "DRAFT"),
@@ -127,7 +127,7 @@ export type InterviewApplicant = {
   notes: string | null;
 };
 
-export const listInterviewApplicants = cache(async (): Promise<InterviewApplicant[]> => {
+const listInterviewApplicants = cache(async (): Promise<InterviewApplicant[]> => {
   await requireRole("ADMIN");
     const applications = await db.query.jobApplication.findMany({
       where: and(
@@ -204,7 +204,7 @@ export type RecentApplication = {
   createdAt: Date;
 };
 
-export const listRecentApplications = cache(async (): Promise<RecentApplication[]> => {
+const listRecentApplications = cache(async (): Promise<RecentApplication[]> => {
   await requireRole("ADMIN");
     const applications = await db.query.jobApplication.findMany({
       where: isNull(jobApplication.batchId),
@@ -254,7 +254,7 @@ export type PinnedJobItem = {
   pinnedAt: Date;
 };
 
-export const listPinnedJobs = cache(async (): Promise<PinnedJobItem[]> => {
+const listPinnedJobs = cache(async (): Promise<PinnedJobItem[]> => {
   const session = await requireRole("ADMIN");
     const pinned = await db.query.pinnedJob.findMany({
       where: eq(pinnedJob.userId, session.user.id),

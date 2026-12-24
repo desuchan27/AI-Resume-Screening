@@ -1,5 +1,5 @@
 import { CheckCircle, X } from "lucide-react";
-import { AnalysisBadge } from "@/components/ui/analysis-badge";
+import { AnalysisBadge } from "@/components/screening/analysis-badge";
 
 interface RedFlagCardProps {
   trait: string;
@@ -14,7 +14,6 @@ export function RedFlagCard({
   evidence,
   severity,
 }: RedFlagCardProps) {
-  // Use consistent styling like mandatory criteria
   const getConfig = () => {
     if (!detected) {
       return {

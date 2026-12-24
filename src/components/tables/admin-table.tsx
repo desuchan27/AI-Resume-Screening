@@ -13,9 +13,9 @@ import {
   Send,
   KeyRound,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { deleteAdmin, getAdminJobCount, resendAdminSetupLink, sendAdminResetLink } from "@/server/actions/admins";
 import { useRouter } from "next/navigation";
 import { canManage, ROLE_LABELS } from "@/lib/roles";
@@ -51,7 +51,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
   const [jobCount, setJobCount] = useState<number | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
 
-  // Handle column header click for sorting
   const handleColumnSort = (column: SortOption) => {
     if (sortBy === column) {
       setSortDirection(sortDirection === "asc" ? "desc" : "asc");
@@ -61,7 +60,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     }
   };
 
-  // Render sort icon for table headers
   const renderSortIcon = (column: SortOption) => {
     if (sortBy !== column) {
       return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
@@ -73,7 +71,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     );
   };
 
-  // Filter admins
   const filteredAdmins = admins.filter((admin) => {
     if (
       searchTerm &&
@@ -85,7 +82,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     return true;
   });
 
-  // Sort admins
   const sortedAdmins = [...filteredAdmins].sort((a, b) => {
     let comparison = 0;
 
@@ -110,13 +106,11 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
     return sortDirection === "asc" ? comparison : -comparison;
   });
 
-  // Pagination
   const totalPages = Math.ceil(sortedAdmins.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const currentAdmins = sortedAdmins.slice(startIndex, endIndex);
 
-  // Format date
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -201,7 +195,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
           />
         </div>
         <TableContainer>
-          {/* Table */}
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
@@ -331,7 +324,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
               </tbody>
             </table>
           </div>
-          {/* Empty State */}
           {currentAdmins.length === 0 && (
             <div className="py-12 text-center text-slate-500">
               <p className="text-lg">No admins found</p>
@@ -340,14 +332,12 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
           )}
         </TableContainer>
 
-        {/* Pagination */}
         <div className="flex items-center justify-between pt-4">
           <p className="text-sm text-slate-600">
             {startIndex + 1}-{Math.min(endIndex, sortedAdmins.length)} of{" "}
             {sortedAdmins.length} items
           </p>
           <div className="flex items-center gap-1">
-            {/* Previous Button */}
             <button
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage === 1}
@@ -356,7 +346,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            {/* Page Numbers */}
             {(() => {
               const maxVisible = 5;
               const pages = [];
@@ -421,7 +410,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
               });
             })()}
 
-            {/* Next Button */}
             <button
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage === totalPages}
@@ -433,7 +421,6 @@ export function AdminTable({ admins, me, onEdit }: AdminTableProps) {
         </div>
       </div>
 
-      {/* Delete Confirmation Modal */}
       {showDeleteConfirm && adminToDelete && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
           <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">

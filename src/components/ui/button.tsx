@@ -1,98 +1,92 @@
 "use client";
 
-import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { forwardRef } from "react";
 
-type LinkButtonProps = {
+type ButtonProps = {
   children?: React.ReactNode;
   variant?: "primary" | "outlined" | "accent" | "ghost" | "destructive";
   size?: "sm" | "md" | "lg";
+  isLoading?: boolean;
+  disabled?: boolean;
   leftIcon?: React.ReactNode;
   rightIcon?: React.ReactNode;
   iconOnly?: boolean;
-  href: string;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
+  type?: "button" | "submit" | "reset";
   className?: string;
   title?: string;
-  disabled?: boolean;
 };
 
-export const LinkButton = forwardRef<HTMLAnchorElement, LinkButtonProps>(
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
       children,
       variant = "primary",
       size = "md",
+      isLoading = false,
+      disabled = false,
       leftIcon,
       rightIcon,
       iconOnly = false,
-      href,
+      onClick,
+      type = "button",
       className = "",
       title,
-      disabled = false,
     },
     ref
   ) => {
-    // Base styles
+    const isDisabled = disabled || isLoading;
+
     const baseStyles = `inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 ${
-      disabled ? "cursor-not-allowed pointer-events-none" : "cursor-pointer"
+      isDisabled ? "cursor-not-allowed" : "cursor-pointer"
     }`;
 
-    // Size variants
     const sizeStyles = {
       sm: iconOnly ? "p-2" : "px-3 py-1.5 text-sm",
       md: iconOnly ? "p-2.5" : "px-4 py-2 text-base",
       lg: iconOnly ? "p-3" : "px-6 py-3 text-lg",
     };
 
-    // Variant styles
     const variantStyles = {
       primary: `bg-black text-white hover:bg-gray-800 focus:ring-black ${
-        disabled ? "bg-gray-400 hover:bg-gray-400" : ""
+        isDisabled ? "bg-gray-400 cursor-not-allowed hover:bg-gray-400" : ""
       }`,
       outlined: `border-2 border-slate-200 bg-white text-black hover:bg-slate-50 focus:ring-slate-300 ${
-        disabled
-          ? "border-slate-100 text-gray-400 hover:bg-white"
+        isDisabled
+          ? "border-slate-100 text-gray-400 cursor-not-allowed hover:bg-white"
           : ""
       }`,
       accent: `bg-accent text-white font-semibold hover:bg-accent/90 focus:ring-accent ${
-        disabled ? "bg-accent/50 hover:bg-accent/50" : ""
+        isDisabled ? "bg-accent/50 cursor-not-allowed hover:bg-accent/50" : ""
       }`,
       ghost: `bg-slate-100 text-black hover:bg-slate-200 focus:ring-slate-300 ${
-        disabled
-          ? "bg-slate-50 text-gray-400 hover:bg-slate-50"
+        isDisabled
+          ? "bg-slate-50 text-gray-400 cursor-not-allowed hover:bg-slate-50"
           : ""
       }`,
       destructive: `bg-red-600 text-white font-bold hover:bg-red-700 focus:ring-red-500 ${
-        disabled ? "bg-red-400 hover:bg-red-400" : ""
+        isDisabled ? "bg-red-400 cursor-not-allowed hover:bg-red-400" : ""
       }`,
     };
 
-    if (disabled) {
-      return (
-        <span
-          title={title}
-          className={`${baseStyles} ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
-        >
-          {leftIcon && <span>{leftIcon}</span>}
-          {!iconOnly && children}
-          {rightIcon && <span>{rightIcon}</span>}
-        </span>
-      );
-    }
-
     return (
-      <Link
+      <button
         ref={ref}
-        href={href}
+        type={type}
+        onClick={onClick}
+        disabled={isDisabled}
         title={title}
+        aria-label={iconOnly ? title : undefined}
         className={`${baseStyles} ${sizeStyles[size]} ${variantStyles[variant]} ${className}`}
       >
-        {leftIcon && <span>{leftIcon}</span>}
-        {!iconOnly && children}
-        {rightIcon && <span>{rightIcon}</span>}
-      </Link>
+        {isLoading && <Loader2 className="w-4 h-4 animate-spin" />}
+        {!isLoading && leftIcon && <span>{leftIcon}</span>}
+        {children}
+        {!isLoading && rightIcon && <span>{rightIcon}</span>}
+      </button>
     );
   }
 );
 
-LinkButton.displayName = "LinkButton";
+Button.displayName = "Button";

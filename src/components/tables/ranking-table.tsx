@@ -13,16 +13,16 @@ import {
   ArrowRight,
   Mail,
 } from "lucide-react";
-import { TableContainer } from "@/components/container/table-container";
-import { Input } from "@/components/forms/input";
-import { Button } from "@/components/buttons/button";
+import { TableContainer } from "@/components/ui/table-container";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { FilterDropdown } from "@/components/ui/filter-dropdown";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ApplicationStatusDropdown } from "@/components/ui/application-status-dropdown";
+import { ApplicationStatusDropdown } from "@/components/application/application-status-dropdown";
 import { ApplicationStatus } from "@/lib/application-status-config";
 import { updateApplicationStatus } from "@/server/actions/applications";
-import { ScoreCircle } from "@/components/ui/score-circle";
+import { ScoreCircle } from "@/components/screening/score-circle";
 import { BatchEmailModal } from "@/components/modals/batch-email-modal";
 import { InterviewScheduleModal } from "@/components/modals/interview-schedule-modal";
 
@@ -80,7 +80,6 @@ export function RankingTable({
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBatchEmailOpen, setIsBatchEmailOpen] = useState(false);
 
-  // Track status changes locally
   const [statusChanges, setStatusChanges] = useState<
     Record<string, ApplicationStatus>
   >({});
@@ -95,7 +94,6 @@ export function RankingTable({
 
   const hasChanges = Object.keys(statusChanges).length > 0;
 
-  // Handle status change for a specific application
   const handleStatusChange = (
     applicationId: string,
     newStatus: ApplicationStatus
@@ -113,12 +111,10 @@ export function RankingTable({
     }
 
     if (originalStatus === newStatus) {
-      // Remove from changes if reverting to original
       const newChanges = { ...statusChanges };
       delete newChanges[applicationId];
       setStatusChanges(newChanges);
     } else {
-      // Add/update change
       setStatusChanges({
         ...statusChanges,
         [applicationId]: newStatus,
@@ -143,11 +139,9 @@ export function RankingTable({
     }
   };
 
-  // Save all status changes
   const handleSaveAll = async () => {
     setIsSaving(true);
     try {
-      // Update all changed statuses
       const results = await Promise.all(
         Object.entries(statusChanges).map(([applicationId, status]) =>
           updateApplicationStatus({ applicationId, status })
@@ -156,7 +150,6 @@ export function RankingTable({
       const failed = results.find((result) => !result.ok);
       if (failed && !failed.ok) throw new Error(failed.message);
 
-      // Clear changes and refresh
       setStatusChanges({});
       router.refresh();
     } catch (error) {
@@ -167,12 +160,10 @@ export function RankingTable({
     }
   };
 
-  // Cancel all changes
   const handleCancelAll = () => {
     setStatusChanges({});
   };
 
-  // Get current status for an application (changed or original)
   const getCurrentStatus = (applicationId: string): ApplicationStatus => {
     return (
       statusChanges[applicationId] ||
@@ -180,7 +171,6 @@ export function RankingTable({
     );
   };
 
-  // Handle column header click for sorting
   const handleColumnSort = (column: SortOption) => {
     if (sortBy === column) {
       setSortDirection(sortDirection === "asc" ? "desc" : "asc");
@@ -192,7 +182,6 @@ export function RankingTable({
     }
   };
 
-  // Render sort icon for table headers
   const renderSortIcon = (column: SortOption) => {
     if (sortBy !== column) {
       return <ArrowUpDown className="w-4 h-4 ml-1 inline-block opacity-40" />;
@@ -204,9 +193,7 @@ export function RankingTable({
     );
   };
 
-  // Filter applications
   const filteredApplications = applications.filter((app) => {
-    // Search filter
     if (
       searchTerm &&
       !app.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
@@ -215,7 +202,6 @@ export function RankingTable({
       return false;
     }
 
-    // Status filter
     if (statusFilter !== "All" && app.status !== statusFilter) {
       return false;
     }
@@ -223,7 +209,6 @@ export function RankingTable({
     return true;
   });
 
-  // Sort applications
   const sortedApplications = [...filteredApplications].sort((a, b) => {
     let comparison = 0;
 
@@ -247,7 +232,6 @@ export function RankingTable({
     return sortDirection === "asc" ? comparison : -comparison;
   });
 
-  // Pagination
   const totalPages = Math.ceil(sortedApplications.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -281,7 +265,6 @@ export function RankingTable({
   const isAllSelected = currentApplications.length > 0 && currentApplications.every(app => selectedIds.has(app.id));
   const isSomeSelected = currentApplications.some(app => selectedIds.has(app.id)) && !isAllSelected;
 
-  // Prepare selected applicants for modal
   const selectedApplicantsData = applications.filter(app => selectedIds.has(app.id)).map(app => ({
       id: app.id,
       name: app.name,
@@ -290,7 +273,6 @@ export function RankingTable({
       image: app.image, // Include image field for profile pictures
   }));
 
-  // Format date
   const formatDate = (date: Date) => {
     return new Date(date).toLocaleDateString("en-US", {
       month: "short",
@@ -356,9 +338,7 @@ export function RankingTable({
         </div>
       </div>
       <TableContainer>
-        {/* Filter and Search Bar */}
 
-        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
@@ -436,7 +416,6 @@ export function RankingTable({
                       href={`/recruitment/${jobSlug}/applicants/${app.id}`}
                       className="flex items-start justify-start gap-3 hover:opacity-80 transition-opacity group"
                     >
-                      {/* Avatar */}
                       <div className="flex-shrink-0">
                         {app.image ? (
                           <img
@@ -450,7 +429,6 @@ export function RankingTable({
                           </div>
                         )}
                       </div>
-                      {/* Name and Email */}
                       <div className="flex flex-col items-start justify-start">
                         <span className="font-semibold text-black group-hover:text-blue-600 transition-colors">
                           {app.name}
@@ -515,7 +493,6 @@ export function RankingTable({
             </tbody>
           </table>
         </div>
-        {/* Empty State */}
         {currentApplications.length === 0 && (
           <div className="py-12 text-center text-slate-500">
             <p className="text-lg">No applications found</p>
@@ -526,14 +503,12 @@ export function RankingTable({
         )}
       </TableContainer>
 
-      {/* Pagination - Always visible, outside table */}
       <div className="flex items-center justify-between pt-4">
         <p className="text-sm text-slate-600">
           {startIndex + 1}-{Math.min(endIndex, sortedApplications.length)} of{" "}
           {sortedApplications.length} items
         </p>
         <div className="flex items-center gap-1">
-          {/* Previous Button */}
           <button
             onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             disabled={currentPage === 1}
@@ -542,25 +517,21 @@ export function RankingTable({
             <ChevronLeft className="w-4 h-4" />
           </button>
 
-          {/* Page Numbers */}
           {(() => {
             const maxVisible = 5;
             const pages = [];
 
             if (totalPages <= maxVisible) {
-              // Show all pages if total is less than max
               for (let i = 1; i <= totalPages; i++) {
                 pages.push(i);
               }
             } else {
-              // Always show first page
               pages.push(1);
 
               if (currentPage > 3) {
                 pages.push("...");
               }
 
-              // Show pages around current page
               const start = Math.max(2, currentPage - 1);
               const end = Math.min(totalPages - 1, currentPage + 1);
 
@@ -574,7 +545,6 @@ export function RankingTable({
                 pages.push("...");
               }
 
-              // Always show last page
               if (!pages.includes(totalPages)) {
                 pages.push(totalPages);
               }
@@ -611,7 +581,6 @@ export function RankingTable({
             });
           })()}
 
-          {/* Next Button */}
           <button
             onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             disabled={currentPage === totalPages}
@@ -622,7 +591,6 @@ export function RankingTable({
         </div>
       </div>
 
-      {/* Global Save/Cancel Buttons - Always visible */}
       <div className="flex justify-end items-center gap-4 border-t border-slate-200 pt-[1.5rem]">
         {hasChanges && (
           <span className="text-sm text-slate-600">

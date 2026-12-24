@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/buttons/button";
-import { Input } from "@/components/forms/input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { updateEmailTemplate } from "@/server/actions/email-templates";
 import { Save, Edit2 } from "lucide-react";
 import { EmailPreview } from "@/components/email/email-preview";
@@ -85,7 +85,8 @@ export function EmailManagementForm({
   };
 
   return (
-    <div className="flex flex-col xl:flex-row gap-8 items-start h-[calc(100vh-140px)]">       <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
+    <div className="flex flex-col xl:flex-row gap-8 items-start h-[calc(100vh-140px)]">
+       <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 flex flex-col gap-6 h-full">
           <div className="flex flex-col gap-4 flex-1">
             <div className="flex flex-col gap-1.5">
@@ -119,7 +120,8 @@ export function EmailManagementForm({
                 {selectedStatus !== "INTERVIEW" && " (date, time, location and notes apply to interview emails)"}.
               </p>
             </div>
-          </div>          <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
+          </div>
+          <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
             <Button variant="outlined" onClick={handleCancel}>
               Cancel
             </Button>
@@ -133,7 +135,8 @@ export function EmailManagementForm({
             </Button>
           </div>
         </div>
-      </div>      <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
+      </div>
+      <div className="xl:col-span-4 flex flex-col gap-6 w-full h-full">
          <div className="flex items-center gap-2 mb-[-1rem]">
             <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Live Preview</span>
          </div>
@@ -149,7 +152,8 @@ export function EmailManagementForm({
                 } 
             />
          </div>
-      </div>      <div className="xl:col-span-4 flex flex-col gap-6 h-full">
+      </div>
+      <div className="xl:col-span-4 flex flex-col gap-6 h-full">
         <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col h-full">
             <div className="p-4 border-b border-slate-200 bg-slate-50">
                 <h3 className="font-semibold text-slate-900">Select Template</h3>
@@ -167,7 +171,8 @@ export function EmailManagementForm({
                     isSelected ? "bg-blue-50/50" : ""
                   }`}
                 >
-                  <div className="flex items-center gap-3">                    <div
+                  <div className="flex items-center gap-3">
+                    <div
                       className={`w-1 h-8 rounded-full transition-colors ${
                         isSelected ? "bg-accent" : "bg-transparent"
                       }`}
@@ -189,7 +194,8 @@ export function EmailManagementForm({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">                    <div
+                  <div className="flex items-center gap-2">
+                    <div
                       className={`p-2 rounded-lg ${
                         isSelected
                           ? "bg-white text-blue-600 shadow-sm"

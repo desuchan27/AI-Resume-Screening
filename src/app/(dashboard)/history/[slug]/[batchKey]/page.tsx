@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Users } from "lucide-react";
-import { TableBody, TableContainer, TableHeader, TableSection } from "@/components/container/table-container";
+import { TableBody, TableContainer, TableHeader, TableSection } from "@/components/ui/table-container";
 import { HistoryRankingTable } from "@/components/tables/history-ranking-table";
-import { Title } from "@/components/typography/title";
+import { Title } from "@/components/ui/title";
 import { Breadcrumb } from "@/components/ui/breadcrumb";
 import { formatBatchUrl } from "@/lib/batch-url";
 import { getBatch, listBatches, type BatchApplicationRow } from "@/server/data/batches";

@@ -1,4 +1,4 @@
-import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
+import { toCanonicalFieldKey } from "@/lib/form-fields";
 import type {
 ApplicationFormFieldType,
 ApplicationFormGroup,
@@ -20,7 +20,7 @@ export const PROTECTED_PRIMARY_FIELD_KEYS = new Set([
   "email",
   "phone",
 ]);
-export const FIRST_GROUP_FIXED_FIELD_ORDER = [
+const FIRST_GROUP_FIXED_FIELD_ORDER = [
   "first_name",
   "middle_initial",
   "last_name",

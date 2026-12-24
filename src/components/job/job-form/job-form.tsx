@@ -1,12 +1,12 @@
 "use client";
 
 import { normalizeFieldKey, toCanonicalFieldKey } from "@/lib/form-fields";
-import { Button } from "@/components/buttons/button";
-import { Switch } from "@/components/buttons/switch";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { ApplicationFormBuilder } from "@/components/application-form-builder/builder";
-import { Input } from "@/components/forms/input";
+import { Input } from "@/components/ui/input";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
-import { StatusDropdown } from "@/components/ui/status-dropdown";
+import { StatusDropdown } from "@/components/application/status-dropdown";
 import { DEFAULT_BARS_SCORING_BANDS } from "@/lib/scoring-bands";
 import { createJob,deleteJob,updateJob } from "@/server/actions/jobs";
 import {
@@ -616,7 +616,6 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
         </div>
       )}
 
-      {/* Job Information */}
       <div id="section-job-info" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
         <div className="flex items-center gap-3 px-5 py-4 bg-blue-50 border-b border-blue-100">
           <div className="w-1 h-5 rounded-full bg-blue-400 flex-shrink-0" />
@@ -655,7 +654,6 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
         </div>
       </div>
 
-      {/* Qualifications */}
       <div id="section-qualifications" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
         <button
           type="button"
@@ -746,7 +744,6 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
         )}
       </div>
 
-      {/* BARS Rubric */}
       <div id="section-bars" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
         <button
           type="button"
@@ -815,7 +812,6 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
         )}
       </div>
 
-      {/* Job Requirements */}
       <div id="section-requirements" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
         <button
           type="button"
@@ -884,7 +880,6 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
         )}
       </div>
 
-      {/* Application Form Builder */}
       <div id="section-form-builder" className="border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
         <button
           type="button"
@@ -929,7 +924,6 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
         </div>
       )}
 
-      {/* Add mode bottom actions (in-page) */}
       {!isEditMode && (
         <div className="flex flex-row gap-6 justify-between items-center">
           <div className="flex flex-row gap-4 items-start">
@@ -981,7 +975,6 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
         </div>
       )}
 
-      {/* Edit mode sticky bottom bar */}
       {isEditMode && (
         <div className="fixed bottom-0 left-48 xl:left-64 right-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.06)]">
           <div className="px-6 py-3 flex items-center justify-between gap-4">
@@ -1097,7 +1090,6 @@ export function JobForm({ type, slug, job: initialJob }: JobFormProps) {
 
     </form>
 
-    {/* Quick-access section nav */}
     <div className="sticky top-6 w-44 flex-shrink-0 self-start flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
       <p className="px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">Sections</p>
       {(

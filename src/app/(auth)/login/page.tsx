@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { LoginForm } from "@/components/forms/admin-forms";
+import { LoginForm } from "@/components/auth/auth-forms";
 import { isFirstRun } from "@/server/data/admin-accounts";
 
 export default async function LoginPage() {

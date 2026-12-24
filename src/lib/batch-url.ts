@@ -1,13 +1,6 @@
 /**
  * Format closedAt date for URL (YYYY-MM-DD)
  */
-export function formatClosedAtForUrl(date: Date): string {
-  return date.toISOString().split('T')[0]; // e.g., "2026-02-05"
-}
-
-/**
- * Parse closedAt from URL format back to Date range for querying
- */
 export function parseClosedAtFromUrl(dateStr: string): { start: Date; end: Date } {
   const date = new Date(dateStr);
   const start = new Date(date);
@@ -38,7 +31,6 @@ export function parseBatchUrl(urlSlug: string): { dateStr: string; suffix: strin
     const dateStr = parts.join('-');
     return { dateStr, suffix };
   }
-  // Fallback for unexpected formats
   return { dateStr: urlSlug, suffix: "" };
 }
 

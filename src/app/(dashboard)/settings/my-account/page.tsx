@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { MyAccountForm } from "@/components/forms/my-account-form";
-import Separator from "@/components/layout/separator";
+import { Separator } from "@/components/ui/separator";
 import { getMyAccount } from "@/server/data/account";
 
 export default async function MyAccountPage() {

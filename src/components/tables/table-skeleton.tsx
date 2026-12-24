@@ -1,4 +1,4 @@
-import { TableContainer } from "../container/table-container";
+import { TableContainer } from "@/components/ui/table-container";
 
 export function JobListTableSkeleton() {
   return (

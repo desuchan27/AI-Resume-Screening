@@ -1,7 +1,6 @@
 "use client";
 
 import { Breadcrumb } from "@/components/ui/breadcrumb";
-import { usePathname } from "next/navigation";
 
 type SettingsHeaderProps = {
   title: string;

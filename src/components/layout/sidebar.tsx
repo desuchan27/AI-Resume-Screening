@@ -6,10 +6,11 @@ import {
   BriefcaseIcon,
   UsersIcon,
   SettingsIcon,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogoutButton } from "@/components/buttons/logout-button";
+import { LogoutButton } from "@/components/layout/logout-button";
 
 const RecruitmentLinks = [
   {
@@ -40,11 +41,6 @@ const AccountLinks = [
     label: "Settings",
     icon: SettingsIcon,
   },
-  //   {
-  //     href: "/logout",
-  //     label: "Logout",
-  //     icon: LogOutIcon,
-  //   },
 ];
 
 function SidebarLink({
@@ -53,8 +49,7 @@ function SidebarLink({
   children,
 }: {
   href: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  icon: any;
+  icon: LucideIcon;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -84,7 +79,6 @@ export function Sidebar() {
       <h2 className="text-2xl font-bold">AI Job Screening</h2>
 
       <div className="flex flex-col gap-6">
-        {/* Recruitment Section */}
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-gray-600 px-3">
             Recruitment
@@ -98,7 +92,6 @@ export function Sidebar() {
           </ul>
         </div>
 
-        {/* Account Section */}
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-gray-600 px-3">Account</h3>
           <ul className="flex flex-col gap-1">

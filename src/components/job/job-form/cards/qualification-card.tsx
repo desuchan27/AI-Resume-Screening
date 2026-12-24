@@ -1,7 +1,7 @@
 "use client";
 
-import { Button } from "@/components/buttons/button";
-import { Input } from "@/components/forms/input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { QualificationInput } from "@/components/job/job-form/job-form-types";
 import {
 useSortable
@@ -12,7 +12,7 @@ GripVertical,
 Trash2
 } from "lucide-react";
 
-export function QualificationCard({
+function QualificationCard({
   index,
   qualification,
   maxWeight,

@@ -64,7 +64,6 @@ export function ApplicationStatusDropdown({
     setMounted(true);
   }, []);
 
-  // Calculate dropdown position
   const updatePosition = () => {
     if (buttonRef.current) {
       const rect = buttonRef.current.getBoundingClientRect();
@@ -110,7 +109,6 @@ export function ApplicationStatusDropdown({
     }
   }, [isOpen]);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (

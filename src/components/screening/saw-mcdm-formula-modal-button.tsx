@@ -104,7 +104,6 @@ export function SawMcdmFormulaModalButton({
             className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-xl bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header */}
             <div className="flex items-start justify-between border-b border-slate-200 px-5 py-4 flex-shrink-0">
               <div>
                 <h3 className="text-lg font-semibold text-slate-900">SAW / MCDM Score Breakdown</h3>
@@ -120,10 +119,8 @@ export function SawMcdmFormulaModalButton({
               </button>
             </div>
 
-            {/* Scrollable body */}
             <div className="overflow-y-auto flex-1 px-5 py-5 space-y-6">
 
-              {/* BARS band reference */}
               {sortedBands.length > 0 && (
                 <section>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
@@ -150,14 +147,12 @@ export function SawMcdmFormulaModalButton({
                 </section>
               )}
 
-              {/* Per-qualification breakdown */}
               {hasLiveData && (
                 <section>
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
                     Qualification Breakdown
                   </p>
                   <div className="border border-slate-200 rounded-lg overflow-hidden text-sm">
-                    {/* Header */}
                     <div className="grid grid-cols-[1fr_72px_120px_52px_76px] bg-slate-50 border-b border-slate-200 px-3 py-2 gap-2 text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
                       <div>Qualification</div>
                       <div className="text-center">Score</div>
@@ -184,7 +179,6 @@ export function SawMcdmFormulaModalButton({
                           </div>
                         </div>
 
-                        {/* BARS band badge */}
                         <div className="text-center">
                           {row.band && row.color ? (
                             <span
@@ -204,7 +198,6 @@ export function SawMcdmFormulaModalButton({
                       </div>
                     ))}
 
-                    {/* Total row */}
                     <div className="grid grid-cols-[1fr_72px_120px_52px_76px] px-3 py-2.5 gap-2 bg-slate-50 border-t border-slate-200 items-center">
                       <div className="text-xs font-bold text-slate-700 col-span-3">
                         Base total <span className="font-normal text-slate-400">(before normalization)</span>
@@ -235,7 +228,6 @@ export function SawMcdmFormulaModalButton({
                         <span className="font-bold text-slate-900 text-sm">{overallScore.toFixed(2)} / 100</span>
                       </div>
 
-                      {/* Score bar with threshold markers */}
                       <div className="relative h-4 rounded-full bg-slate-100">
                         <div
                           className={`h-full rounded-full transition-all ${
@@ -247,7 +239,6 @@ export function SawMcdmFormulaModalButton({
                           }`}
                           style={{ width: `${overallScore}%` }}
                         />
-                        {/* Qualified threshold */}
                         <div
                           className="absolute top-0 bottom-0 w-0.5 bg-slate-600 rounded-full"
                           style={{ left: `${passingScore}%` }}
@@ -256,7 +247,6 @@ export function SawMcdmFormulaModalButton({
                             ≥{passingScore} Qualified
                           </span>
                         </div>
-                        {/* Waitlisted threshold */}
                         <div
                           className="absolute top-0 bottom-0 w-0.5 bg-slate-400 rounded-full"
                           style={{ left: `${passingMin}%` }}
@@ -280,7 +270,6 @@ export function SawMcdmFormulaModalButton({
                 </section>
               )}
 
-              {/* Formula reference */}
               <section>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
                   Formula Reference
@@ -296,7 +285,6 @@ export function SawMcdmFormulaModalButton({
               </section>
             </div>
 
-            {/* Footer */}
             <div className="border-t border-slate-200 px-5 py-3 flex-shrink-0">
               <button
                 type="button"

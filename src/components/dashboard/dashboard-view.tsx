@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Title } from "@/components/typography/title";
+import { Title } from "@/components/ui/title";
 import type {
   DashboardJob,
   DraftJob,
@@ -12,7 +12,7 @@ import type {
 import { unpinJob } from "@/server/actions/jobs";
 import { JobCard } from "@/components/cards/job-card";
 import { ApplicationTimeline as ApplicationTimelineComponent } from "@/components/tables/application-timeline";
-import { LinkButton } from "@/components/buttons/link-button";
+import { LinkButton } from "@/components/ui/link-button";
 import {
   ArrowRightIcon,
   BriefcaseIcon,
@@ -25,7 +25,7 @@ import {
   TableBody,
   TableContainer,
   TableHeader,
-} from "@/components/container/table-container";
+} from "@/components/ui/table-container";
 import Link from "next/link";
 
 // Local component: Pinned Jobs Table
@@ -311,7 +311,6 @@ function InterviewTable({
               onClick={() => handleCardClick(applicant)}
               className="shrink-0 flex flex-col items-center justify-center w-[160px] p-4 bg-white border border-slate-200 rounded-xl hover:border-slate-400 hover:shadow-sm transition-all gap-3 cursor-pointer select-none"
             >
-              {/* Avatar */}
               <div className="shrink-0">
                 {applicant.applicantImage ? (
                   <img
@@ -329,17 +328,14 @@ function InterviewTable({
               </div>
 
               <div className="text-center">
-                {/* Big bold date */}
                 <div className="text-lg font-bold text-slate-900 leading-tight">
                   {applicant.interviewDate ? formatDate(applicant.interviewDate) : "TBD"}
                 </div>
-                {/* Small thin time */}
                 <div className="text-xs font-light text-slate-500 mt-1">
                   {applicant.interviewDate ? formatTime(applicant.interviewDate) : "Time not set"}
                 </div>
               </div>
 
-              {/* Applicant Name */}
               <div className="text-center w-full">
                 <p className="text-sm font-medium text-slate-700 w-full">
                   {applicant.firstName} {applicant.lastName}
@@ -432,7 +428,6 @@ export function DashboardView({
       />
 
       <div className="w-full flex flex-col md:flex-row gap-[2rem]">
-        {/* Left Column */}
         <div className="w-full md:w-2/3 flex flex-col gap-[2rem]">
           <PinnedJobsTable
             pinnedJobs={pinnedJobs}
@@ -443,7 +438,6 @@ export function DashboardView({
           <DraftJobsTable jobs={draftJobs} loading={false} />
         </div>
 
-        {/* Right Column - Sidebar */}
         <div className="w-full md:w-1/3 flex flex-col gap-[1rem]">
           <InterviewTable applicants={interviews} loading={false} />
           <ApplicationTimeline
